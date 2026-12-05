@@ -24,11 +24,16 @@ Container LXC terisolasi khusus untuk **Website DOSMAN** (Next.js Full-Stack + P
 | **Stack Runtime** | Node.js `v22.23.5` LTS, `npm 10.9.9`, `PM2 7.1.4` | Auto-start PM2 systemd untuk user `dosman` |
 | **Database** | MariaDB (`127.0.0.1:3306`), DB: `website_dosman` | User `dosman_web`; `DATABASE_URL` tersimpan aman di `/home/dosman/.env.db` (`chmod 600`) |
 | **Web Server** | Nginx (`/etc/nginx/sites-available/website-dosman`) | Reverse proxy port `80` → `127.0.0.1:3000`, `client_max_body_size 50M` |
+| **Git Repository** | `https://github.com/DosmanGianyar/WebDosman.git` | Branch `main` — semua update server di-pull dari repo ini |
+| **Skrip Deploy CT 115** | `/home/dosman/deploy.sh` | Otomatis `git pull`, `npm install`, `prisma generate/db push`, `npm run build`, & `pm2 reload` |
 
-### Perintah Cepat Akses & Aktivasi Tailscale CT 115:
+### Perintah Cepat Deploy (Pull dari GitHub) & Akses CT 115:
 ```powershell
-# Masuk via LAN (atau ganti dengan IP Tailscale setelah diaktivasi):
-.\plink.exe -batch -hostkey "SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY" dosman@192.168.50.249 "free -h; node -v; pm2 list"
+# Update server CT 115 dari GitHub via Proxmox (atau langsung via Tailscale setelah aktif):
+.\plink.exe -batch -hostkey "SHA256:kPS2jMSf03prCr465f77J2cRjNq/1Fbyaz24ULf+vN4" root@100.102.109.39 "pct exec 115 -- su - dosman -c '/home/dosman/deploy.sh'"
+
+# Masuk via LAN / Tailscale (setelah Tailscale diaktifkan):
+.\plink.exe -batch -hostkey "SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY" dosman@192.168.50.249 "/home/dosman/deploy.sh"
 
 # Aktivasi Tailscale dari host Proxmox (akan memunculkan tautan login Tailscale):
 .\plink.exe -batch -hostkey "SHA256:kPS2jMSf03prCr465f77J2cRjNq/1Fbyaz24ULf+vN4" root@100.102.109.39 "pct exec 115 -- tailscale up"
