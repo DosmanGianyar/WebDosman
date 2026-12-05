@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env
+.env.*
+!.env.example
+public/uploads/
+plink.exe
+*.log
+.DS_Store
+Thumbs.db

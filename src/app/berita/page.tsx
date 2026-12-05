@@ -1,0 +1,156 @@
+import React from 'react';
+import Link from 'next/link';
+import { Calendar, Search, ArrowRight, Newspaper } from 'lucide-react';
+import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
+import { getMenuTree, getPosts, getSiteSettings } from '@/lib/data';
+
+export const dynamic = 'force-dynamic';
+
+function formatDateID(iso: string) {
+  try {
+    return new Date(iso).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export default async function BeritaListPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; kategori?: string }>;
+}) {
+  const params = await searchParams;
+  const q = params.q || '';
+  const kategori = params.kategori || 'Semua';
+
+  const [settings, allPosts, filteredPosts] = await Promise.all([
+    getSiteSettings(),
+    getPosts({ limit: 200 }),
+    getPosts({ q, category: kategori, limit: 200 }),
+  ]);
+
+  const categories = ['Semua', ...Array.from(new Set(allPosts.map((p) => p.category)))];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white">
+      <SiteHeader settings={settings} menus={getMenuTree()} />
+
+      <main className="flex-1 bg-[#f8fafc] py-10">
+        <div className="max-w-7xl mx-auto px-4 space-y-8">
+          <div className="bg-[#16163f] text-white rounded-2xl p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#d3b574]">
+                <Newspaper className="w-4 h-4" />
+                <span>Warta &amp; Pengumuman Resmi</span>
+              </div>
+              <h1 className="text-2xl sm:text-4xl font-bold">Dosman Ter-Update</h1>
+              <p className="text-slate-300 text-sm">
+                Kumpulan berita kegiatan, prestasi, dan pengumuman resmi SMA Negeri 1 Gianyar.
+              </p>
+            </div>
+
+            <form method="GET" action="/berita" className="flex items-center gap-2 w-full md:w-80">
+              <input
+                type="text"
+                name="q"
+                defaultValue={q}
+                placeholder="Cari judul berita..."
+                className="flex-1 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 bg-white focus:outline-none"
+              />
+              {kategori !== 'Semua' && <input type="hidden" name="kategori" value={kategori} />}
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#02d3c9] text-white text-sm font-semibold inline-flex items-center gap-1"
+              >
+                <Search className="w-4 h-4" />
+                <span>Cari</span>
+              </button>
+            </form>
+          </div>
+
+          {/* Filter Kategori */}
+          <div className="flex flex-wrap gap-2">
+            {categories.map((cat) => {
+              const active = cat === kategori;
+              const href =
+                cat === 'Semua'
+                  ? q
+                    ? `/berita?q=${encodeURIComponent(q)}`
+                    : '/berita'
+                  : `/berita?kategori=${encodeURIComponent(cat)}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+              return (
+                <Link
+                  key={cat}
+                  href={href}
+                  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
+                    active
+                      ? 'bg-[#058fd3] text-white border-[#058fd3]'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#058fd3]'
+                  }`}
+                >
+                  {cat}
+                </Link>
+              );
+            })}
+          </div>
+
+          {filteredPosts.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+              Tidak ada berita yang cocok dengan pencarian Anda.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredPosts.map((post) => (
+                <article
+                  key={post.id}
+                  className="bg-white rounded-xl border border-slate-200 hover:border-[#058fd3] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
+                >
+                  <Link href={`/berita/${post.slug}`} className="block aspect-[16/10] bg-slate-100 overflow-hidden">
+                    <img
+                      src={post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'}
+                      alt={post.title}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                  </Link>
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#058fd3] bg-[#058fd3]/10 px-2.5 py-0.5 rounded-full">
+                          {post.category}
+                        </span>
+                        <span className="text-slate-500 inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {formatDateID(post.publishedAt)}
+                        </span>
+                      </div>
+                      <Link href={`/berita/${post.slug}`}>
+                        <h2 className="font-bold text-[#16163f] text-base line-clamp-2 hover:text-[#058fd3]">
+                          {post.title}
+                        </h2>
+                      </Link>
+                      <p className="text-sm text-slate-600 line-clamp-3">{post.excerpt}</p>
+                    </div>
+                    <Link
+                      href={`/berita/${post.slug}`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#058fd3] hover:text-[#16163f]"
+                    >
+                      <span>Baca Selengkapnya</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+
+      <SiteFooter settings={settings} />
+    </div>
+  );
+}

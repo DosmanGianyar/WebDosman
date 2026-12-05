@@ -1,0 +1,160 @@
+# CATATAN.MD — Panduan Infrastruktur & Deployment Server (WEBSITE DOSMAN)
+
+Panduan operasional dan akses server production untuk **Website Resmi SMAN 1 Gianyar (DOSMAN)**.
+
+---
+
+## 🆕 Server Production Baru: Proxmox LXC CT 115 (`website-dosman`)
+
+Container LXC terisolasi khusus untuk **Website DOSMAN** (Next.js Full-Stack + Prisma ORM + MariaDB) di node Proxmox `sman1gianyar` (`100.102.109.39`).
+
+| Parameter | Nilai Konfigurasi | Keterangan |
+| :--- | :--- | :--- |
+| **Container ID** | `115` | Proxmox LXC (`unprivileged=1`, `nesting=1,keyctl=1`, `onboot=1`) |
+| **Hostname** | `website-dosman` | Ubuntu 24.04 LTS (Noble) |
+| **Resource** | `2 vCPU`, `3 GB RAM`, `1 GB Swap`, `50 GB Disk` | Storage `local-lvm` |
+| **IP LAN** | `192.168.50.249/24` | Bridge `vmbr0`, Gateway `192.168.50.1`, DNS `8.8.8.8 1.1.1.1` |
+| **URL Akses Publik** | `http://36.93.15.146:8115` | MikroTik Dst-NAT port `8115` → `192.168.50.249:80` (+ Hairpin NAT) |
+| **URL Admin CMS** | `http://36.93.15.146:8115/admin` | Login username awal `admin` (segera ubah password setelah login) |
+| **Tailscale** | `tailscaled` aktif (menunggu login `tailscale up`) | `/dev/net/tun` sudah dipassthrough |
+| **SSH Username** | `dosman` | User non-root dengan hak `sudo` |
+| **SSH Host Key Fingerprint** | `SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY` | Ed25519 host key CT 115 |
+| **Path Aplikasi** | `/home/dosman/apps/website-dosman` | Direktori aplikasi Next.js |
+| **Path Upload Media** | `/home/dosman/uploads/website-dosman` | Dilayani Nginx via `/uploads/` (terpisah dari repo/build) |
+| **Stack Runtime** | Node.js `v22.23.5` LTS, `npm 10.9.9`, `PM2 7.1.4` | Auto-start PM2 systemd untuk user `dosman` |
+| **Database** | MariaDB (`127.0.0.1:3306`), DB: `website_dosman` | User `dosman_web`; `DATABASE_URL` tersimpan aman di `/home/dosman/.env.db` (`chmod 600`) |
+| **Web Server** | Nginx (`/etc/nginx/sites-available/website-dosman`) | Reverse proxy port `80` → `127.0.0.1:3000`, `client_max_body_size 50M` |
+
+### Perintah Cepat Akses & Aktivasi Tailscale CT 115:
+```powershell
+# Masuk via LAN (atau ganti dengan IP Tailscale setelah diaktivasi):
+.\plink.exe -batch -hostkey "SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY" dosman@192.168.50.249 "free -h; node -v; pm2 list"
+
+# Aktivasi Tailscale dari host Proxmox (akan memunculkan tautan login Tailscale):
+.\plink.exe -batch -hostkey "SHA256:kPS2jMSf03prCr465f77J2cRjNq/1Fbyaz24ULf+vN4" root@100.102.109.39 "pct exec 115 -- tailscale up"
+```
+
+---
+
+## 📦 Referensi Legacy: Server Lama VM `webdosman` (SIMAK / Server Bersama)
+
+> VM lama `webdosman` tetap melayani aplikasi lain (seperti SIMAK di `/www/wwwroot/36.93.15.146`). Informasi di bawah dipertahankan sebagai referensi.
+
+| Parameter | Nilai Konfigurasi | Keterangan |
+| :--- | :--- | :--- |
+| **Hostname** | `webdosman` | VM Ubuntu 24.04.3 LTS (Noble) di Proxmox |
+| **Host / IP Tailscale** | `100.73.61.126` | Akses privat via Tailscale VPN |
+| **IP Publik** | `36.93.15.146` | Akses jaringan luar / DNS |
+| **SSH Username** | `dosman` | User SSH dengan hak sudo |
+| **SSH & Sudo Password** | `$env:DOSMAN_SSH_PW` | Simpan di environment variable lokal, jangan commit ke Git |
+| **Host Key Fingerprint (`plink`)** | `SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU` | Host key fingerprint untuk batch script |
+| **Web Panel** | aaPanel (`/www/server/`) | Manajemen Nginx, Database, Cron & SSL |
+| **Path Webroot Proyek** | `/www/wwwroot/website-dosman` | Direktori aplikasi Next.js di server |
+| **Local Tool** | `./plink.exe` | Binary PuTTY Plink di root repositori lokal |
+
+---
+
+## ⚡ Perintah Eksekusi Cepat via PowerShell (Local to Server)
+
+Untuk mengeksekusi perintah di server dari terminal PowerShell lokal:
+
+```powershell
+.\plink.exe -batch -hostkey "SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU" -pw $env:DOSMAN_SSH_PW dosman@100.73.61.126 "<perintah_linux_di_sini>"
+```
+
+### Contoh Pengecekan Status Sistem:
+```powershell
+# Cek beban CPU & RAM server:
+.\plink.exe -batch -hostkey "SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU" -pw $env:DOSMAN_SSH_PW dosman@100.73.61.126 "free -h; uptime"
+
+# Cek daftar proses PM2 yang berjalan:
+.\plink.exe -batch -hostkey "SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU" -pw $env:DOSMAN_SSH_PW dosman@100.73.61.126 "pm2 list"
+
+# Cek status Nginx:
+.\plink.exe -batch -hostkey "SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU" -pw $env:DOSMAN_SSH_PW dosman@100.73.61.126 "systemctl status nginx"
+```
+
+---
+
+## 🛠️ Stack & Lingkungan Runtime di Server
+
+- **Sistem Operasi:** Ubuntu 24.04.3 LTS (Kernel 6.8, 4 vCPU Intel Xeon, RAM 8GB)
+- **Node.js Runtime:** Node.js v18.19.1 & npm 9.2.0
+- **Process Manager:** PM2 (`/usr/local/bin/pm2`)
+- **Web Server:** Nginx (HTTP/2 & HTTP/3 QUIC enabled, Let's Encrypt SSL)
+- **Database:** MariaDB / MySQL (Active di localhost port 3306)
+- **PHP Runtime (Sistem Lain):** PHP 8.4 (`php-fpm-84` melayani SIMS DOSMAN di `/www/wwwroot/36.93.15.146`)
+
+---
+
+## 🚀 Alur Deployment Aplikasi Next.js (Website DOSMAN)
+
+### 1. Build Lokal / Git Push
+```powershell
+# Build dan verifikasi di lokal:
+npm run build
+
+# Push ke repositori GitHub:
+git add .
+git commit -m "feat: pembaruan website dosman"
+git push origin main
+```
+
+### 2. Pull & Reload di Server Production (via PM2)
+```powershell
+.\plink.exe -batch -hostkey "SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU" -pw $env:DOSMAN_SSH_PW dosman@100.73.61.126 "cd /www/wwwroot/website-dosman && git pull origin main && npm install --production && npm run build && pm2 reload website-dosman || pm2 start npm --name 'website-dosman' -- start -- -p 3000"
+```
+
+---
+
+## 🌐 Konfigurasi Reverse Proxy Nginx (aaPanel)
+
+Lokasi vhost Nginx di server: `/www/server/panel/vhost/nginx/`
+
+Template konfigurasi blok Nginx untuk meneruskan traffic domain ke Next.js (Port 3000):
+
+```nginx
+server {
+    listen 80;
+    listen 443 ssl http2;
+    server_name sman1-gianyar.sch.id www.sman1-gianyar.sch.id;
+
+    # SSL Certificate Let's Encrypt
+    ssl_certificate /www/server/panel/vhost/cert/sman1-gianyar.sch.id/fullchain.pem;
+    ssl_certificate_key /www/server/panel/vhost/cert/sman1-gianyar.sch.id/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Security Headers
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Blokir akses berkas rahasia
+    location ~ /\. {
+        deny all;
+    }
+
+    access_log /www/wwwlogs/website-dosman.log;
+    error_log /www/wwwlogs/website-dosman.error.log;
+}
+```
+
+---
+
+## 🛡️ Kebijakan Keamanan Kritis
+1. Port Node.js (misal port 3000) **wajib bind di `127.0.0.1`**, jangan pernah expose ke IP publik `36.93.15.146` tanpa melalui Nginx.
+2. Selalu gunakan jaringan privat **Tailscale (`100.73.61.126`)** untuk SSH, pengelolaan server, dan rilis aplikasi.
+3. Database MariaDB diakses menggunakan user lokal terbatas, bukan user `root`.
