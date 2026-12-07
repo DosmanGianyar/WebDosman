@@ -124,7 +124,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               alt="Logo SMA Negeri 1 Gianyar"
               className="h-12 w-auto object-contain"
             />
-            <div className="hidden sm:block leading-tight">
+            <div className="hidden sm:block lg:hidden xl:block leading-tight">
               <div className="font-bold text-[#16163f] text-sm lg:text-base group-hover:text-[#058fd3] transition-colors">
                 {settings.siteName || 'SMA Negeri 1 Gianyar'}
               </div>
@@ -135,7 +135,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
           </Link>
 
           {/* Desktop Nav */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
             {displayMenus.map((item) => {
               const hasChildren = item.children && item.children.length > 0;
               return (
@@ -145,18 +145,18 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-[#16163f] hover:text-[#d3b574] transition-colors rounded-md"
+                      className="inline-flex items-center gap-1 whitespace-nowrap px-2 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-[#16163f] hover:text-[#d3b574] transition-colors rounded-md"
                     >
                       <span>{item.label}</span>
-                      {hasChildren && <ChevronDown className="w-3.5 h-3.5 opacity-70" />}
+                      {hasChildren && <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />}
                     </a>
                   ) : (
                     <Link
                       href={item.href}
-                      className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-[#16163f] hover:text-[#d3b574] transition-colors rounded-md"
+                      className="inline-flex items-center gap-1 whitespace-nowrap px-2 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-[#16163f] hover:text-[#d3b574] transition-colors rounded-md"
                     >
                       <span>{item.label}</span>
-                      {hasChildren && <ChevronDown className="w-3.5 h-3.5 opacity-70" />}
+                      {hasChildren && <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />}
                     </Link>
                   )}
 
@@ -192,7 +192,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
             })}
             <Link
               href="/berita"
-              className="ml-2 px-4 py-2 rounded-full bg-[#058fd3] hover:bg-[#16163f] text-white text-sm font-semibold transition-colors"
+              className="ml-2 shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-[#058fd3] hover:bg-[#16163f] text-white text-[13px] xl:text-sm font-semibold shadow-sm transition-colors"
             >
               Warta Dosman
             </Link>
