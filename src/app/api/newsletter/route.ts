@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { requireAdmin } from '@/lib/auth';
 
 export async function GET() {
@@ -7,6 +8,14 @@ export async function GET() {
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+
+  if (isLocalFallbackMode()) {
+    const subscribers = [...readLocalStore().subscribers].sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+    );
+    return NextResponse.json({ subscribers: subscribers.slice(0, 200) });
+  }
+
   const subscribers = await prisma.subscriber.findMany({
     orderBy: { createdAt: 'desc' },
     take: 200,
@@ -23,6 +32,31 @@ export async function POST(req: Request) {
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: 'Alamat email tidak valid' }, { status: 400 });
+    }
+
+    if (isLocalFallbackMode()) {
+      const store = readLocalStore();
+      const idx = store.subscribers.findIndex((s) => s.email === email);
+      if (idx !== -1) {
+        const updated = {
+          ...store.subscribers[idx],
+          ...(name ? { name } : {}),
+          ...(message ? { message } : {}),
+        };
+        store.subscribers[idx] = updated;
+        writeLocalStore(store);
+        return NextResponse.json({ ok: true, subscriber: updated }, { status: 201 });
+      }
+      const created = {
+        id: store.nextIds.subscriber++,
+        email,
+        name,
+        message,
+        createdAt: new Date().toISOString(),
+      };
+      store.subscribers.unshift(created);
+      writeLocalStore(store);
+      return NextResponse.json({ ok: true, subscriber: created }, { status: 201 });
     }
 
     const sub = await prisma.subscriber.upsert({

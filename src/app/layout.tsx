@@ -1,12 +1,7 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/cinzel';
 import './globals.css';
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-jakarta',
-});
 
 export const metadata: Metadata = {
   title: 'SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti',
@@ -31,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className={`scroll-smooth ${jakarta.variable}`}>
+    <html lang="id" className="scroll-smooth">
       <body className="min-h-screen bg-white font-sans antialiased text-slate-800 selection:bg-[#058fd3]/20 selection:text-[#16163f]">
         {children}
       </body>

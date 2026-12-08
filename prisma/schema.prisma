@@ -12,7 +12,9 @@ model AdminUser {
   username     String   @unique
   name         String
   passwordHash String
-  role         String   @default("admin")
+  role         String   @default("admin_guru")
+  unit         String   @default("")
+  isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 }
 
@@ -31,6 +33,10 @@ model Post {
   category    String   @default("Berita")
   coverImage  String   @default("/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png")
   status      String   @default("published")
+  authorId    Int?
+  authorName  String   @default("Admin DOSMAN")
+  reviewedBy  String   @default("")
+  reviewNote  String   @default("") @db.Text
   publishedAt DateTime @default(now())
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -48,14 +54,22 @@ model Page {
 }
 
 model GalleryItem {
-  id        Int      @id @default(autoincrement())
-  album     String   @default("TGM")
-  title     String
-  imageUrl  String
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
+  id         Int      @id @default(autoincrement())
+  album      String   @default("TGM")
+  title      String
+  imageUrl   String
+  year       Int      @default(2026)
+  eventDate  DateTime @default(now())
+  status     String   @default("published")
+  authorId   Int?
+  authorName String   @default("Admin DOSMAN")
+  reviewedBy String   @default("")
+  reviewNote String   @default("") @db.Text
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
 
   @@index([album, sortOrder])
+  @@index([status, year])
 }
 
 model AppShortcut {

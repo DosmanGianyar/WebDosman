@@ -1,9 +1,10 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
-import { getAdminSession } from '@/lib/auth';
+import { canApproveContent, getAdminSession, normalizeRole } from '@/lib/auth';
 import { getGalleries, getPosts, getSiteSettings } from '@/lib/data';
+import { isLocalFallbackMode, readLocalStore } from '@/lib/localStore';
 import { prisma } from '@/lib/prisma';
-import AdminDashboardClient from '@/components/AdminDashboardClient';
+import AdminDashboardClient, { type AdminUserDTO } from '@/components/AdminDashboardClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,30 +14,90 @@ export default async function AdminPage() {
     redirect('/admin/login');
   }
 
-  const [posts, galleries, settings, subscribersRaw] = await Promise.all([
-    getPosts({ limit: 200, includeDrafts: true }),
-    getGalleries(),
-    getSiteSettings(),
-    prisma.subscriber
-      .findMany({ orderBy: { createdAt: 'desc' }, take: 200 })
-      .catch(() => []),
-  ]);
+  const role = normalizeRole(session.role);
+  const canApprove = canApproveContent(role);
+  const localMode = isLocalFallbackMode();
 
-  const subscribers = subscribersRaw.map((s) => ({
-    id: s.id,
-    email: s.email,
-    name: s.name,
-    message: s.message,
-    createdAt: s.createdAt.toISOString(),
-  }));
+  const [posts, galleries, settings, subscribersRaw, usersRaw] = await Promise.all([
+    getPosts({ limit: 200, includeDrafts: true }),
+    getGalleries({ includeUnpublished: true }),
+    getSiteSettings(),
+    canApprove
+      ? localMode
+        ? Promise.resolve(
+            readLocalStore().subscribers.map((s) => ({
+              id: s.id,
+              email: s.email,
+              name: s.name,
+              message: s.message,
+              createdAt: s.createdAt,
+            }))
+          )
+        : prisma.subscriber
+            .findMany({ orderBy: { createdAt: 'desc' }, take: 200 })
+            .then((rows) =>
+              rows.map((s) => ({
+                id: s.id,
+                email: s.email,
+                name: s.name,
+                message: s.message,
+                createdAt: s.createdAt.toISOString(),
+              }))
+            )
+            .catch(() => [])
+      : Promise.resolve([]),
+    canApprove
+      ? localMode
+        ? Promise.resolve(
+            readLocalStore().users.map((u) => ({
+              id: u.id,
+              username: u.username,
+              name: u.name,
+              role: normalizeRole(u.role),
+              unit: u.unit || '',
+              isActive: u.isActive,
+              createdAt: u.createdAt,
+            }))
+          )
+        : prisma.adminUser
+            .findMany({
+              orderBy: { createdAt: 'desc' },
+              select: {
+                id: true,
+                username: true,
+                name: true,
+                role: true,
+                unit: true,
+                isActive: true,
+                createdAt: true,
+              },
+            })
+            .then((rows) =>
+              rows.map((u) => ({
+                id: u.id,
+                username: u.username,
+                name: u.name,
+                role: normalizeRole(u.role),
+                unit: u.unit || '',
+                isActive: u.isActive,
+                createdAt: u.createdAt.toISOString(),
+              }))
+            )
+            .catch(() => [])
+      : Promise.resolve<AdminUserDTO[]>([]),
+  ]);
 
   return (
     <AdminDashboardClient
       adminName={session.name || session.username}
+      adminRole={role}
+      adminUnit={session.unit || ''}
+      adminUserId={session.userId}
       initialPosts={posts}
       initialGalleries={galleries}
       initialSettings={settings}
-      initialSubscribers={subscribers}
+      initialSubscribers={subscribersRaw}
+      initialUsers={usersRaw}
     />
   );
 }

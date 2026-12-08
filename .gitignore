@@ -9,3 +9,5 @@ plink.exe
 *.log
 .DS_Store
 Thumbs.db
+.local-cms-store.json
+tsconfig.tsbuildinfo

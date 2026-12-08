@@ -6,7 +6,7 @@
     "phone": "(0361) 943034",
     "email": "sman1.gianyar1963@gmail.com",
     "address": "Jl. Ratna Tegal Tugu, Gianyar, Bali",
-    "logoUrl": "/uploads/2022/09/Picture1-2.png",
+    "logoUrl": "/images/logo-dosman.webp?v=2",
     "latestLogoUrl": "/uploads/2026/08/cropped-Screenshot-2026-08-06-at-11.32.25.webp",
     "siteIconUrl": "/uploads/2022/09/cropped-lOGO-dOSMAN-jpg-depositphotos-bgremover-1.png",
     "heroImage": "/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png",
@@ -14,10 +14,10 @@
     "kepsekTitle": "Sekapur Sirih Kepala SMA Negeri 1 Gianyar",
     "kepsekName": "I Wayan Sudra Astra, S.Pd., M.Pd",
     "kepsekPhoto": "/uploads/2023/01/319827950_841318756921097_5190525316758093564_n-1-1.jpg",
-    "kepsekAudio": "/uploads/2022/09/MARS-SMA-NEGERI-1-GIANYAR-fix.mp3",
+    "kepsekAudio": "/audio/mars-sman1-gianyar.mp3",
     "kepsekMessage": "SMA Negeri 1 Gianyar merupakan satuan pendidikan berkualitas di Bali. Tiap tahun selalu diminati oleh ribuan peserta didik. Berdasarkan pengelolaan yang akuntabel dan terbuka serta menyesuaikan dengan tuntutan kurikulum, harapannya #dosman akan selalu eksis dan semakin maju. Melalui media web ini, mari kita bersatu padu membangun bersama komunikasi untuk menciptakan kehidupan bangsa yang cerdas.",
     "footerQuote": "\"Tak kenal maka tak sayang, tiada gading yang tak retak, jikalau retak jadikanlah ukiran.\" Kunjungi kami di berbagai sosial media dan dapatkan informasi yang teraktual dari kegiatan Dosman.",
-    "popupEnabled": "true",
+    "popupEnabled": "false",
     "popupTitle": "Majalah Malini — Publikasi Literasi SMAN 1 Gianyar",
     "popupImage": "/uploads/2025/03/Screenshot-2025-03-16-at-20.34.52.png",
     "popupLink": "/halaman/majalah-malini",
@@ -734,64 +734,34 @@
   ],
   "apps": [
     {
-      "name": "Rumah Pendidikan Kemendikdasmen",
-      "img": "/uploads/2025/11/IRB.png",
-      "url": "https://rumah.belajar.id/"
-    },
-    {
-      "name": "Portal Pendidikan Indonesia",
-      "img": "/uploads/2023/01/Picture1.png",
-      "url": "https://www.kemdikbud.go.id/"
-    },
-    {
-      "name": "e-Learning Moodle DOSMAN",
-      "img": "/uploads/2023/01/download.jpg.png",
-      "url": "https://lms.sman1-gianyar.sch.id/"
-    },
-    {
       "name": "SIMAK DOSMAN",
-      "img": "/uploads/2022/09/cropped-lOGO-dOSMAN-jpg-depositphotos-bgremover-1.png",
-      "url": "https://sims.sman1-gianyar.sch.id/"
-    },
-    {
-      "name": "e-Rapor DOSMAN",
-      "img": "/uploads/2022/09/Picture1-2.png",
-      "url": "https://e-rapor.sman1-gianyar.sch.id/"
-    },
-    {
-      "name": "e-Pustaka DOSMAN",
-      "img": "/uploads/2022/09/cropped-logo-sman1-gianyar.png",
-      "url": "https://pustaka.sman1-gianyar.sch.id/"
-    },
-    {
-      "name": "e-Sarpras DOSMAN",
-      "img": "/uploads/2025/11/IRB.png",
-      "url": "https://e-sarpras.sman1-gianyar.sch.id/login.php"
-    },
-    {
-      "name": "e-Dapodik DOSMAN",
-      "img": "/uploads/2023/01/Picture1.png",
-      "url": "https://dapodik.sman1-gianyar.sch.id/"
-    },
-    {
-      "name": "Kurikulum Merdeka",
-      "img": "/uploads/2023/01/download.jpg.png",
-      "url": "https://kurikulum.kemdikbud.go.id/kurikulum-merdeka/"
-    },
-    {
-      "name": "OSIS & MPK DOSMAN",
-      "img": "/uploads/2022/09/cropped-lOGO-dOSMAN-jpg-depositphotos-bgremover-1.png",
-      "url": "https://osis-mpk.sman1-gianyar.sch.id/"
+      "img": "/images/simak/app-icon.webp?v=2",
+      "url": "/aplikasi/simak-dosman"
     },
     {
       "name": "Exam DOSMAN",
-      "img": "/uploads/2025/11/IRB.png",
-      "url": "/halaman/tes-kemampuan-akademik"
+      "img": "/images/exam-icon.webp",
+      "url": "/aplikasi/exam-dosman"
     },
     {
-      "name": "Info SPMB / PPDB",
-      "img": "/uploads/2022/09/cropped-logo-sman1-gianyar.png",
-      "url": "/halaman/sistem-penerimaan-murid-baru"
+      "name": "e-Rapor DOSMAN",
+      "img": "",
+      "url": "http://36.93.15.146:8240/"
+    },
+    {
+      "name": "si-DD (Dana Dosman)",
+      "img": "",
+      "url": "http://36.93.15.146:3000"
+    },
+    {
+      "name": "MathDosman (Web Guru)",
+      "img": "/images/mathdosman-icon.svg?v=2",
+      "url": "https://mathdosman.my.id/"
+    },
+    {
+      "name": "Web I Wayan Sumartika",
+      "img": "",
+      "url": "https://sumartikaiwayan.blogspot.com/"
     }
   ],
   "menus": [
@@ -814,13 +784,6 @@
       "parent": "0",
       "label": "Profil",
       "href": "/halaman/profil",
-      "order": 2
-    },
-    {
-      "id": "400",
-      "parent": "0",
-      "label": "e-learning",
-      "href": "https://e-learning.sman1-gianyar.sch.id/",
       "order": 2
     },
     {
@@ -918,7 +881,7 @@
       "id": "2202",
       "parent": "105",
       "label": "e-Rapor",
-      "href": "https://e-rapor.sman1-gianyar.sch.id",
+      "href": "http://36.93.15.146:8240/",
       "order": 16
     },
     {

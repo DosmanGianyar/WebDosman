@@ -2,11 +2,128 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Vimala';
+  src: url('/fonts/Vimala.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
+  :root {
+    --site-header-h: 116px;
+  }
+
   body {
     background-color: #ffffff;
     color: #1f2937;
     overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .text-gold-gradient {
+    background-image: linear-gradient(90deg, #C99A00, #FFE066, #F5C404, #FFE066, #C99A00);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .glass {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .ornament-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .ornament-divider::before,
+  .ornament-divider::after {
+    content: '';
+    height: 1px;
+    width: 4rem;
+    background: linear-gradient(90deg, transparent, #F5C404);
+  }
+
+  .ornament-divider::after {
+    background: linear-gradient(270deg, transparent, #F5C404);
+  }
+
+  .ornament-divider > span {
+    display: block;
+    width: 8px;
+    height: 8px;
+    background-color: #F5C404;
+    transform: rotate(45deg);
+  }
+
+  .bg-patra {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23F5C404' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M40 4 L76 40 L40 76 L4 40 Z'/%3E%3Cpath d='M40 20 C48 30 48 50 40 60 C32 50 32 30 40 20 Z'/%3E%3Cpath d='M20 40 C30 32 50 32 60 40 C50 48 30 48 20 40 Z'/%3E%3Ccircle cx='40' cy='40' r='3'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 80px 80px;
+  }
+
+  .text-royal-gradient {
+    background-image: linear-gradient(90deg, #061A2E, #015F91, #0192DC, #015F91, #061A2E);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .glass-light {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(1, 146, 220, 0.22);
+  }
+
+  .ornament-divider-light {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .ornament-divider-light::before,
+  .ornament-divider-light::after {
+    content: '';
+    height: 1.5px;
+    width: 4.5rem;
+    background: linear-gradient(90deg, transparent, #C99A00);
+  }
+
+  .ornament-divider-light::after {
+    background: linear-gradient(270deg, transparent, #C99A00);
+  }
+
+  .ornament-divider-light > span {
+    display: block;
+    width: 8px;
+    height: 8px;
+    background-color: #C99A00;
+    transform: rotate(45deg);
+    box-shadow: 0 0 0 3px rgba(245, 196, 4, 0.22);
+  }
+
+  .bg-patra-light {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%230192DC' stroke-opacity='0.11' stroke-width='1'%3E%3Cpath d='M40 4 L76 40 L40 76 L4 40 Z'/%3E%3Cpath d='M40 20 C48 30 48 50 40 60 C32 50 32 30 40 20 Z'/%3E%3Cpath d='M20 40 C30 32 50 32 60 40 C50 48 30 48 20 40 Z'/%3E%3Ccircle cx='40' cy='40' r='3'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 80px 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -124,4 +241,50 @@
   background-color: #f8fafc;
   color: #16163f;
   font-weight: 600;
+}
+
+/* Editor teks TipTap */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.tiptap mark {
+  background-color: #fff2a8;
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+}
+
+.tiptap blockquote {
+  border-left: 4px solid #f5c404;
+  background: #fffdf5;
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  color: #475569;
+}
+
+.tiptap hr {
+  border: 0;
+  border-top: 2px solid #e2e8f0;
+  margin: 1.25rem 0;
+}
+
+.tiptap img.ProseMirror-selectednode,
+.tiptap .selectedCell {
+  outline: 2px solid #058fd3;
+}
+
+.tiptap .selectedCell {
+  background-color: rgba(5, 143, 211, 0.12);
+}
+
+.tiptap table {
+  table-layout: fixed;
+}
+
+.tiptap a {
+  cursor: text;
 }

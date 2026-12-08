@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin } from '@/lib/auth';
+import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
+import { canApproveContent, normalizeRole, requireAdmin } from '@/lib/auth';
 import { getPosts } from '@/lib/data';
 
 function slugify(input: string): string {
@@ -39,8 +40,18 @@ export async function POST(req: Request) {
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
     const category = String(body.category || 'Berita').trim();
-    const coverImage = String(body.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png').trim();
-    const status = body.status === 'draft' ? 'draft' : 'published';
+    const coverImage = String(
+      body.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
+    ).trim();
+    const isApprover = canApproveContent(admin.role);
+    const requestedStatus = String(body.status || '');
+    const status = isApprover
+      ? ['published', 'draft', 'pending', 'rejected'].includes(requestedStatus)
+        ? requestedStatus
+        : 'published'
+      : requestedStatus === 'draft'
+        ? 'draft'
+        : 'pending';
     const rawExcerpt = String(body.excerpt || '').trim();
 
     if (!title || !content) {
@@ -48,11 +59,49 @@ export async function POST(req: Request) {
     }
 
     const baseSlug = slugify(String(body.slug || title)) || `berita-${Date.now()}`;
+    const plainText = content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const excerpt =
+      rawExcerpt || plainText.slice(0, 175) + (plainText.length > 175 ? '...' : '');
+
+    const role = normalizeRole(admin.role);
+    const authorLabel =
+      role === 'kontributor_siswa' && admin.unit
+        ? `${admin.name} (${admin.unit})`
+        : admin.name || admin.username;
+    const reviewedBy = isApprover && status === 'published' ? admin.name || admin.username : '';
+    const publishedAtIso = body.publishedAt
+      ? new Date(body.publishedAt).toISOString()
+      : new Date().toISOString();
+
+    if (isLocalFallbackMode()) {
+      const store = readLocalStore();
+      const exists = store.posts.some((p) => p.slug === baseSlug);
+      const slug = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+      const now = new Date().toISOString();
+      const post = {
+        id: store.nextIds.post++,
+        slug,
+        title,
+        excerpt,
+        content,
+        category,
+        coverImage,
+        status,
+        publishedAt: publishedAtIso,
+        authorId: admin.userId,
+        authorName: authorLabel,
+        reviewedBy,
+        reviewNote: '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.posts.unshift(post);
+      writeLocalStore(store);
+      return NextResponse.json({ post }, { status: 201 });
+    }
+
     const existing = await prisma.post.findUnique({ where: { slug: baseSlug } });
     const slug = existing ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
-
-    const plainText = content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    const excerpt = rawExcerpt || (plainText.slice(0, 175) + (plainText.length > 175 ? '...' : ''));
 
     const post = await prisma.post.create({
       data: {
@@ -63,11 +112,23 @@ export async function POST(req: Request) {
         category,
         coverImage,
         status,
-        publishedAt: body.publishedAt ? new Date(body.publishedAt) : new Date(),
+        authorId: admin.userId,
+        authorName: authorLabel,
+        reviewedBy,
+        reviewNote: '',
+        publishedAt: new Date(publishedAtIso),
       },
     });
 
-    return NextResponse.json({ post }, { status: 201 });
+    return NextResponse.json(
+      {
+        post: {
+          ...post,
+          publishedAt: post.publishedAt.toISOString(),
+        },
+      },
+      { status: 201 }
+    );
   } catch (err) {
     console.error('Create post error:', err);
     return NextResponse.json({ error: 'Gagal menyimpan berita' }, { status: 500 });

@@ -1,13 +1,14 @@
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, ArrowRight, Volume2, Newspaper, Quote } from 'lucide-react';
+import { Calendar, ArrowRight, Newspaper, Quote } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import HeroBanner from '@/components/HeroBanner';
 import {
   AppsCarousel,
   GallerySection,
   MaliniPopupModal,
-  StatsSlider,
+  MarsAudioPlayer,
 } from '@/components/HomeClientSections';
 import { getHomeData } from '@/lib/data';
 
@@ -26,7 +27,22 @@ function formatDateID(iso: string) {
 }
 
 export default async function HomePage() {
-  const { settings, stats, posts, galleries, apps, menus } = await getHomeData();
+  const { settings, posts, galleries, apps, menus } = await getHomeData();
+
+  const cleanVisi = (
+    settings.visiText ||
+    'Insan Cerdas, Sarat Prestasi, Berkarakter, Berbudaya, Peduli Lingkungan, dan Berwawasan Global'
+  ).replace(/^[“"'\s]+|[”"'\s]+$/g, '');
+
+  const cleanKepsekMessage = (
+    settings.kepsekMessage ||
+    'SMA Negeri 1 Gianyar merupakan satuan pendidikan berkualitas di Bali. Tiap tahun selalu diminati oleh ribuan peserta didik.'
+  ).replace(/^[“"'\s]+|[”"'\s]+$/g, '');
+
+  const marsAudioSrc =
+    settings.kepsekAudio === '/uploads/2022/09/MARS-SMA-NEGERI-1-GIANYAR-fix.mp3'
+      ? '/audio/mars-sman1-gianyar.mp3'
+      : settings.kepsekAudio;
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -34,153 +50,283 @@ export default async function HomePage() {
       <SiteHeader settings={settings} menus={menus} />
 
       <main className="flex-1">
-        {/* Section 2: Hero Banner Utama (SMAN-1-GIANYAR-2-scaled.png) */}
-        <section className="relative w-full bg-[#16163f]">
-          <div className="max-w-7xl mx-auto">
-            <img
-              src={settings.heroImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'}
-              alt="SMA Negeri 1 Gianyar — Widya Wahana Bhakti"
-              className="w-full h-auto max-h-[620px] object-cover block"
-            />
-          </div>
-        </section>
+        {/* Section 2: Hero Banner Utama Full-Viewport (CSS Murni) */}
+        <HeroBanner settings={settings} />
+        <div id="konten" style={{ scrollMarginTop: 'var(--site-header-h)' }} />
 
         {/* Section 3: Aplikasi Pendukung Pembelajaran (12 Slides) */}
         <AppsCarousel apps={apps} />
 
-        {/* Section 4 & 5: Visi Sekolah (Better, Bigger, Faster) */}
-        <section className="py-12 bg-gradient-to-r from-[#058fd3] to-[#02d3c9] text-white">
-          <div className="max-w-5xl mx-auto px-4 text-center space-y-4">
-            <div className="inline-flex items-center gap-2 bg-white/15 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest">
-              <span>Visi SMA Negeri 1 Gianyar</span>
-              <span className="text-[#d3b574]">• Better · Bigger · Faster</span>
+        {/* Section 4 & 5: Visi Sekolah (Plakat Royal Navy & Gold) */}
+        <section className="relative isolate overflow-hidden py-14 sm:py-16 bg-gradient-to-br from-brand-night via-brand-deep to-brand-blue-dark text-white">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 pointer-events-none bg-patra opacity-60"
+            style={{
+              maskImage: 'radial-gradient(ellipse at center, black 35%, transparent 82%)',
+              WebkitMaskImage: 'radial-gradient(ellipse at center, black 35%, transparent 82%)',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -z-10 pointer-events-none top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[38rem] h-[14rem] rounded-full bg-brand-gold/10 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-gold/55 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand-gold/55 to-transparent"
+          />
+
+          <div className="max-w-4xl mx-auto px-4 text-center space-y-5">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 px-4 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.2em]">
+              <span className="text-white/95">Visi SMA Negeri 1 Gianyar</span>
+              <span className="w-1.5 h-1.5 rotate-45 bg-brand-gold shrink-0" aria-hidden="true" />
+              <span className="text-brand-gold-light">Better · Bigger · Faster</span>
             </div>
-            <blockquote className="text-xl sm:text-2xl md:text-3xl font-bold leading-snug">
-              {settings.visiText ||
-                '“Insan Cerdas, Sarat Prestasi, Berkarakter, Berbudaya, Peduli Lingkungan, dan Berwawasan Global”'}
+
+            <blockquote className="font-display font-bold text-xl sm:text-2xl md:text-[29px] leading-[1.48] tracking-wide text-white drop-shadow-sm">
+              <span className="text-brand-gold-light">&ldquo;</span>
+              {cleanVisi}
+              <span className="text-brand-gold-light">&rdquo;</span>
             </blockquote>
+
+            <div className="ornament-divider justify-center pt-1">
+              <span />
+            </div>
           </div>
         </section>
 
         {/* Section 6: Sekapur Sirih Kepala Sekolah + Audio Mars DOSMAN */}
-        <section className="py-14 bg-[#f8fafc] border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-4 flex flex-col items-center space-y-4">
-              <div className="w-64 sm:w-72 aspect-[4/5] rounded-2xl overflow-hidden shadow-lg border-4 border-white bg-white">
-                <img
-                  src={
-                    settings.kepsekPhoto ||
-                    '/uploads/2023/01/319827950_841318756921097_5190525316758093564_n-1-1.jpg'
-                  }
-                  alt={settings.kepsekName || 'Kepala SMA Negeri 1 Gianyar'}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              {settings.kepsekAudio && (
-                <div className="w-full max-w-xs bg-white rounded-xl p-3 border border-slate-200 shadow-sm space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#16163f]">
-                    <Volume2 className="w-4 h-4 text-[#058fd3]" />
-                    <span>Mars SMA Negeri 1 Gianyar</span>
-                  </div>
-                  <audio controls className="w-full h-9">
-                    <source src={settings.kepsekAudio} type="audio/mpeg" />
-                  </audio>
-                </div>
-              )}
-            </div>
+        <section className="relative py-16 sm:py-20 bg-gradient-to-b from-[#F3F9FF] via-white to-[#F8FBFF] border-b border-slate-200/70 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none bg-patra-light opacity-45"
+            style={{
+              maskImage: 'radial-gradient(ellipse at center, black 25%, transparent 80%)',
+              WebkitMaskImage: 'radial-gradient(ellipse at center, black 25%, transparent 80%)',
+            }}
+          />
 
-            <div className="lg:col-span-8 space-y-4 bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#058fd3]">
-                <Quote className="w-4 h-4" />
-                <span>Sambutan Kepala Sekolah</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#16163f]">
-                {settings.kepsekTitle || 'Sekapur Sirih Kepala SMA Negeri 1 Gianyar'}
-              </h2>
-              <p className="text-slate-700 leading-relaxed text-base">
-                &ldquo;
-                {settings.kepsekMessage ||
-                  'SMA Negeri 1 Gianyar merupakan satuan pendidikan berkualitas di Bali. Tiap tahun selalu diminati oleh ribuan peserta didik.'}
-                &rdquo;
-              </p>
-              <div className="pt-2 border-t border-slate-100">
-                <p className="font-bold text-[#16163f] text-base">
-                  {settings.kepsekName || 'I Wayan Sudra Astra, S.Pd., M.Pd'}
-                </p>
-                <p className="text-xs text-slate-500">Kepala SMA Negeri 1 Gianyar</p>
+          <div className="relative max-w-6xl mx-auto px-4">
+            <div className="relative rounded-3xl bg-white border border-slate-200/85 shadow-[0_24px_60px_-15px_rgba(6,26,46,0.09)] overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="h-1 w-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-gold"
+              />
+              <Quote
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-2 right-6 w-36 h-36 text-brand-blue/[0.045]"
+              />
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+                {/* Kolom Kiri: Portrait Pedestal */}
+                <div className="relative lg:col-span-4 bg-gradient-to-b from-[#EDF6FF] via-[#F6FAFF] to-[#FFFDF6] border-b lg:border-b-0 lg:border-r border-slate-200/75 p-7 sm:p-9 flex flex-col items-center justify-center overflow-hidden">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none bg-patra-light opacity-50"
+                  />
+
+                  <div className="relative flex flex-col items-center gap-4">
+                    <div className="relative p-2.5 rounded-2xl bg-white shadow-[0_18px_38px_-10px_rgba(6,26,46,0.16)] ring-1 ring-brand-gold/40">
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-brand-gold-dark rounded-tl-md"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-brand-gold-dark rounded-tr-md"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-brand-gold-dark rounded-bl-md"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-brand-gold-dark rounded-br-md"
+                      />
+
+                      <div className="w-56 sm:w-60 aspect-[4/5] rounded-xl overflow-hidden bg-slate-100">
+                        <img
+                          src={
+                            settings.kepsekPhoto ||
+                            '/uploads/2023/01/319827950_841318756921097_5190525316758093564_n-1-1.jpg'
+                          }
+                          alt={settings.kepsekName || 'Kepala SMA Negeri 1 Gianyar'}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </div>
+                    </div>
+
+                    <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/95 border border-brand-gold/40 shadow-sm text-[11px] font-bold uppercase tracking-[0.16em] text-brand-night">
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-gold-dark" />
+                      <span>Kepala Sekolah</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Kolom Kanan: Editorial Sambutan & Pemutar Mars */}
+                <div className="relative lg:col-span-8 p-7 sm:p-10 lg:p-11 flex flex-col justify-between gap-6">
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-brand-gold/15 text-brand-gold-dark border border-brand-gold/30 shrink-0">
+                        <Quote className="w-4 h-4" />
+                      </span>
+                      <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-blue-dark">
+                        Sambutan Kepala Sekolah
+                      </span>
+                      <div className="hidden sm:block h-px flex-1 bg-gradient-to-r from-brand-gold/50 to-transparent" />
+                    </div>
+
+                    <h2 className="font-display text-2xl sm:text-[30px] font-bold text-brand-night leading-snug tracking-tight">
+                      {settings.kepsekTitle || 'Sekapur Sirih Kepala SMA Negeri 1 Gianyar'}
+                    </h2>
+
+                    <div className="pl-4 sm:pl-5 border-l-2 border-brand-gold/75">
+                      <p className="text-slate-600 leading-[1.85] text-[15px] sm:text-base">
+                        &ldquo;{cleanKepsekMessage}&rdquo;
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 pt-5 border-t border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-brand-night text-base sm:text-lg">
+                          {settings.kepsekName || 'I Wayan Sudra Astra, S.Pd., M.Pd'}
+                        </p>
+                        <p className="text-xs font-medium text-slate-500">
+                          Kepala SMA Negeri 1 Gianyar
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full bg-brand-blue/10 border border-brand-blue/20 text-[11px] font-semibold text-brand-blue-dark">
+                        Widya Wahana Bhakti
+                      </span>
+                    </div>
+
+                    {marsAudioSrc && (
+                      <MarsAudioPlayer
+                        src={marsAudioSrc}
+                        title="Mars SMA Negeri 1 Gianyar"
+                      />
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Section 7: Slider Data Warga Sekolah (Guru, Pegawai, Peserta Didik) */}
-        <StatsSlider stats={stats} />
+        {/* Section 8: Dosman Ter-Update (1 Baris 3 Kartu Elegan & Gambar Utuh) */}
+        <section className="relative py-16 sm:py-20 bg-gradient-to-b from-white via-[#F5FAFF] to-white overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none bg-patra-light opacity-40"
+            style={{
+              maskImage: 'radial-gradient(ellipse at center, black 25%, transparent 80%)',
+              WebkitMaskImage: 'radial-gradient(ellipse at center, black 25%, transparent 80%)',
+            }}
+          />
 
-        {/* Section 8: Dosman Ter-Update (Berita & Pengumuman Terbaru) */}
-        <section className="py-12 bg-white border-t border-slate-100">
-          <div className="max-w-7xl mx-auto px-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#058fd3] bg-[#058fd3]/10 px-3 py-1 rounded-full mb-2">
-                  <Newspaper className="w-3.5 h-3.5" />
+          <div className="relative max-w-7xl mx-auto px-4">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 sm:mb-12">
+              <div className="space-y-2.5">
+                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
+                  <Newspaper className="w-3.5 h-3.5 text-brand-blue" />
                   <span>Update · Aktual · Jaya</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#16163f]">
+                <h2 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
                   Dosman Ter-Update
                 </h2>
+                <p className="text-sm sm:text-base text-slate-600 max-w-2xl">
+                  Warta kegiatan terbaru, capaian prestasi siswa, dan pengumuman resmi SMA Negeri 1 Gianyar.
+                </p>
+                <div className="flex items-center gap-2 pt-1" aria-hidden="true">
+                  <span className="h-0.5 w-10 rounded-full bg-brand-gold-dark" />
+                  <span className="w-1.5 h-1.5 rotate-45 bg-brand-gold" />
+                  <span className="h-px w-20 bg-gradient-to-r from-brand-gold/60 to-transparent" />
+                </div>
               </div>
+
               <Link
                 href="/berita"
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-[#058fd3] hover:text-[#16163f] transition-colors"
+                className="inline-flex items-center gap-2 self-start md:self-auto rounded-full bg-white border border-brand-blue/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-brand-night shadow-sm hover:bg-brand-blue hover:text-white hover:border-brand-blue transition-all"
               >
                 <span>Lihat Semua Berita</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {posts.map((post) => (
-                <article
-                  key={post.id}
-                  className="group bg-white rounded-xl border border-slate-200 hover:border-[#058fd3] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
-                >
-                  <Link href={`/berita/${post.slug}`} className="block aspect-[16/10] bg-slate-100 overflow-hidden">
-                    <img
-                      src={post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'}
-                      alt={post.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </Link>
-                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#058fd3] bg-[#058fd3]/10 px-2.5 py-0.5 rounded-full">
-                          {post.category}
-                        </span>
-                        <span className="text-slate-500 inline-flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {formatDateID(post.publishedAt)}
-                        </span>
-                      </div>
-                      <Link href={`/berita/${post.slug}`}>
-                        <h3 className="font-bold text-[#16163f] text-sm sm:text-base line-clamp-2 group-hover:text-[#058fd3] transition-colors">
-                          {post.title}
-                        </h3>
-                      </Link>
-                      <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                        {post.excerpt}
-                      </p>
-                    </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-8">
+              {posts.slice(0, 3).map((post) => {
+                const coverSrc =
+                  post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+                return (
+                  <article
+                    key={post.id}
+                    className="group bg-white rounded-3xl border border-slate-200/85 shadow-[0_14px_38px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_24px_50px_-12px_rgba(1,146,220,0.18)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden flex flex-col"
+                  >
                     <Link
                       href={`/berita/${post.slug}`}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#058fd3] hover:text-[#16163f]"
+                      className="relative h-72 sm:h-80 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3.5 flex items-center justify-center"
                     >
-                      <span>Baca Selengkapnya</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <img
+                        src={coverSrc}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
+                      />
+                      <img
+                        src={coverSrc}
+                        alt={post.title}
+                        className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
+                      />
                     </Link>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-5">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3 py-1 rounded-full">
+                            {post.category}
+                          </span>
+                          <span className="text-slate-500 font-medium inline-flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
+                            {formatDateID(post.publishedAt)}
+                          </span>
+                        </div>
+
+                        <Link href={`/berita/${post.slug}`} className="block">
+                          <h3 className="font-bold text-brand-night text-lg sm:text-[19px] leading-snug line-clamp-2 group-hover:text-brand-blue transition-colors">
+                            {post.title}
+                          </h3>
+                        </Link>
+
+                        <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                          {post.excerpt}
+                        </p>
+                      </div>
+
+                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                        <Link
+                          href={`/berita/${post.slug}`}
+                          className="inline-flex items-center justify-between w-full text-xs sm:text-sm font-bold text-brand-blue-dark group-hover:text-brand-blue transition-colors"
+                        >
+                          <span>Baca Selengkapnya</span>
+                          <span className="w-8 h-8 rounded-full bg-brand-blue/10 text-brand-blue flex items-center justify-center group-hover:bg-brand-blue group-hover:text-white transition-all">
+                            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                          </span>
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>

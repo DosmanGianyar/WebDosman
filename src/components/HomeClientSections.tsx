@@ -1,100 +1,606 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   X,
   ZoomIn,
   Sparkles,
   BookOpen,
   Users,
   GraduationCap,
+  ArrowRight,
+  ArrowUpRight,
+  FileCheck2,
+  Library,
+  Building2,
+  Database,
+  ClipboardCheck,
+  UserPlus,
+  School,
+  Globe,
+  Layers,
+  Smartphone,
+  Calculator,
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Music,
+  Calendar,
+  Camera,
 } from 'lucide-react';
 import type { AppShortcutDTO, GalleryDTO, SiteSettingsMap, StatSlide } from '@/lib/data';
 
-export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
-  const [startIdx, setStartIdx] = useState(0);
-  const perView = 4;
+interface AppVisualMeta {
+  Icon: React.ComponentType<{ className?: string }>;
+  category: string;
+  description: string;
+  iconBoxClass: string;
+  badgeClass: string;
+}
 
-  const next = () => setStartIdx((prev) => (prev + perView >= apps.length ? 0 : prev + 1));
-  const prev = () => setStartIdx((prev) => (prev === 0 ? Math.max(0, apps.length - perView) : prev - 1));
+const APP_VISUAL_RULES: Array<{ keywords: string[]; meta: AppVisualMeta }> = [
+  {
+    keywords: ['simak'],
+    meta: {
+      Icon: Smartphone,
+      category: 'Super App • Mobile & Web',
+      description: 'Presensi GPS, SIPINTER karakter, akademik, sarpras QR & portal orang tua',
+      iconBoxClass: 'bg-brand-blue/10 text-brand-blue group-hover:bg-brand-blue group-hover:text-white',
+      badgeClass: 'bg-brand-blue/10 text-brand-blue-dark border-brand-blue/25',
+    },
+  },
+  {
+    keywords: ['e-learning', 'moodle', 'lms'],
+    meta: {
+      Icon: GraduationCap,
+      category: 'LMS Pembelajaran',
+      description: 'Ruang kelas daring, materi ajar, & penugasan terstruktur',
+      iconBoxClass: 'bg-brand-blue/10 text-brand-blue group-hover:bg-brand-blue group-hover:text-white',
+      badgeClass: 'bg-sky-50 text-brand-blue-dark border-sky-200/80',
+    },
+  },
+  {
+    keywords: ['rapor'],
+    meta: {
+      Icon: FileCheck2,
+      category: 'Penilaian Akademik',
+      description: 'Pelaporan capaian hasil belajar & rapor semester digital',
+      iconBoxClass: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    },
+  },
+  {
+    keywords: ['pustaka'],
+    meta: {
+      Icon: Library,
+      category: 'Literasi Digital',
+      description: 'Katalog koleksi buku & layanan perpustakaan sekolah',
+      iconBoxClass: 'bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+    },
+  },
+  {
+    keywords: ['sarpras'],
+    meta: {
+      Icon: Building2,
+      category: 'Manajemen Fasilitas',
+      description: 'Pendataan sarana, ruangan, & fasilitas penunjang',
+      iconBoxClass: 'bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white',
+      badgeClass: 'bg-violet-50 text-violet-700 border-violet-200/80',
+    },
+  },
+  {
+    keywords: ['dapodik'],
+    meta: {
+      Icon: Database,
+      category: 'Data Pokok Pendidikan',
+      description: 'Sinkronisasi data pokok pendidik & peserta didik',
+      iconBoxClass: 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white',
+      badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+    },
+  },
+  {
+    keywords: ['exam', 'ujian', 'tka'],
+    meta: {
+      Icon: ClipboardCheck,
+      category: 'Asesmen & Ujian',
+      description: 'Aplikasi ujian semi-offline anti-curang, scan QR peserta & live proctoring',
+      iconBoxClass: 'bg-rose-50 text-brand-red group-hover:bg-brand-red group-hover:text-white',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+    },
+  },
+  {
+    keywords: ['osis', 'mpk'],
+    meta: {
+      Icon: Users,
+      category: 'Organisasi Siswa',
+      description: 'Portal kegiatan kepemimpinan & aspirasi siswa',
+      iconBoxClass: 'bg-cyan-50 text-cyan-600 group-hover:bg-cyan-600 group-hover:text-white',
+      badgeClass: 'bg-cyan-50 text-cyan-800 border-cyan-200/80',
+    },
+  },
+  {
+    keywords: ['spmb', 'ppdb'],
+    meta: {
+      Icon: UserPlus,
+      category: 'Penerimaan Murid Baru',
+      description: 'Informasi jalur seleksi, jadwal, & syarat pendaftaran',
+      iconBoxClass: 'bg-brand-gold/15 text-brand-gold-dark group-hover:bg-brand-gold group-hover:text-brand-ink',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+    },
+  },
+  {
+    keywords: ['rumah pendidikan'],
+    meta: {
+      Icon: School,
+      category: 'Kemendikdasmen',
+      description: 'Super-app layanan pendidikan nasional terintegrasi',
+      iconBoxClass: 'bg-sky-50 text-brand-blue-dark group-hover:bg-brand-blue-dark group-hover:text-white',
+      badgeClass: 'bg-sky-50 text-brand-blue-dark border-sky-200/80',
+    },
+  },
+  {
+    keywords: ['kurikulum'],
+    meta: {
+      Icon: Sparkles,
+      category: 'Kurikulum Nasional',
+      description: 'Panduan perangkat ajar & implementasi pembelajaran',
+      iconBoxClass: 'bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200/80',
+    },
+  },
+  {
+    keywords: ['portal pendidikan', 'kemdikbud'],
+    meta: {
+      Icon: Globe,
+      category: 'Informasi Nasional',
+      description: 'Portal resmi berita & kebijakan pendidikan Indonesia',
+      iconBoxClass: 'bg-slate-100 text-brand-night group-hover:bg-brand-night group-hover:text-white',
+      badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    },
+  },
+  {
+    keywords: ['si-dd', 'sidd', 'dana dosman', 'rab', 'anggaran', 'keuangan'],
+    meta: {
+      Icon: Calculator,
+      category: 'Tata Kelola & Anggaran',
+      description: 'Aplikasi Dana Dosman (E-RAB): pengajuan anggaran, otorisasi, pencairan & LPJ',
+      iconBoxClass: 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white',
+      badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+    },
+  },
+  {
+    keywords: ['mathdosman', 'matematika'],
+    meta: {
+      Icon: BookOpen,
+      category: 'Website Guru DOSMAN',
+      description: 'Portal pembelajaran, bank soal, & latihan Matematika — I Putu Darma Putra',
+      iconBoxClass: 'bg-sky-50 text-brand-blue-dark group-hover:bg-brand-blue group-hover:text-white',
+      badgeClass: 'bg-sky-50 text-brand-blue-dark border-sky-200/80',
+    },
+  },
+  {
+    keywords: ['sumartika', 'blogspot', 'blog', 'guru'],
+    meta: {
+      Icon: Globe,
+      category: 'Website Guru DOSMAN',
+      description: 'Portal artikel pendidikan, materi ajar, & karya tulis — I Wayan Sumartika',
+      iconBoxClass: 'bg-teal-50 text-teal-700 group-hover:bg-teal-600 group-hover:text-white',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200/80',
+    },
+  },
+];
 
-  const visible = [];
-  for (let i = 0; i < Math.min(perView, apps.length); i++) {
-    visible.push(apps[(startIdx + i) % apps.length]);
-  }
-
+function getAppVisual(name: string): AppVisualMeta {
+  const lower = name.toLowerCase();
+  const found = APP_VISUAL_RULES.find((r) => r.keywords.some((k) => lower.includes(k)));
   return (
-    <section className="py-12 bg-white">
-      <div className="max-w-7xl mx-auto px-4">
-        <div className="text-center mb-8">
-          <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#058fd3] bg-[#058fd3]/10 px-3 py-1 rounded-full mb-2">
-            Aplikasi
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#16163f]">
-            Mendukung Pembelajaran di SMA Negeri 1 Gianyar
-          </h2>
-        </div>
+    found?.meta ?? {
+      Icon: Layers,
+      category: 'Layanan Digital',
+      description: 'Portal pendukung layanan akademik & administrasi sekolah',
+      iconBoxClass: 'bg-brand-blue/10 text-brand-blue group-hover:bg-brand-blue group-hover:text-white',
+      badgeClass: 'bg-sky-50 text-brand-blue-dark border-sky-200/80',
+    }
+  );
+}
 
-        <div className="relative">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {visible.map((app) => {
-              const isExt = app.targetUrl.startsWith('http');
-              const card = (
-                <div className="group h-full bg-white border border-slate-200 hover:border-[#058fd3] rounded-xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col items-center text-center gap-3">
-                  <div className="w-full h-24 flex items-center justify-center bg-slate-50 rounded-lg p-3 overflow-hidden">
-                    <img
-                      src={app.imageUrl}
-                      alt={app.name}
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
-                    />
-                  </div>
-                  <div className="font-semibold text-sm text-[#16163f] group-hover:text-[#058fd3] inline-flex items-center gap-1">
-                    <span>{app.name}</span>
-                    {isExt && <ExternalLink className="w-3.5 h-3.5 opacity-60" />}
-                  </div>
-                </div>
-              );
+const REMOVED_LEGACY_APP_KEYWORDS = [
+  'rumah pendidikan',
+  'portal pendidikan',
+  'moodle',
+  'e-learning',
+  'pustaka',
+  'sarpras',
+  'dapodik',
+  'kurikulum merdeka',
+  'osis',
+  'spmb',
+  'ppdb',
+];
 
-              return isExt ? (
-                <a key={app.id} href={app.targetUrl} target="_blank" rel="noopener noreferrer">
-                  {card}
-                </a>
-              ) : (
-                <Link key={app.id} href={app.targetUrl}>
-                  {card}
-                </Link>
-              );
-            })}
+export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
+  const activeApps = apps.filter((a) => {
+    const lower = a.name.toLowerCase();
+    return !REMOVED_LEGACY_APP_KEYWORDS.some((kw) => lower.includes(kw));
+  });
+
+  const existingSimak = activeApps.find((a) => a.name.toLowerCase().includes('simak'));
+  const existingExam = activeApps.find((a) => a.name.toLowerCase().includes('exam'));
+
+  const simakApp: AppShortcutDTO = {
+    id: existingSimak?.id ?? 0,
+    name: existingSimak?.name || 'SIMAK DOSMAN',
+    imageUrl: '/images/simak/app-icon.webp?v=2',
+    targetUrl: '/aplikasi/simak-dosman',
+    sortOrder: 0,
+  };
+
+  const examApp: AppShortcutDTO | null = existingExam
+    ? {
+        ...existingExam,
+        imageUrl: '/images/exam-icon.webp',
+        targetUrl: '/aplikasi/exam-dosman',
+      }
+    : null;
+
+  const restApps = activeApps
+    .filter((a) => {
+      const lower = a.name.toLowerCase();
+      return !lower.includes('simak') && !lower.includes('exam');
+    })
+    .map((a) =>
+      a.name.toLowerCase().includes('mathdosman')
+        ? { ...a, imageUrl: '/images/mathdosman-icon.svg?v=2' }
+        : a
+    );
+
+  const orderedApps: AppShortcutDTO[] = [
+    simakApp,
+    ...(examApp ? [examApp] : []),
+    ...restApps,
+  ];
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef({ active: false, startX: 0, scrollLeft: 0, moved: false });
+  const [isDragging, setIsDragging] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [stopCount, setStopCount] = useState(Math.max(1, orderedApps.length - 2));
+  const canScroll = orderedApps.length > 3;
+
+  const getStepWidth = (el: HTMLDivElement) => {
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    if (!firstCard) return el.clientWidth / 3;
+    return firstCard.getBoundingClientRect().width + 20;
+  };
+
+  useEffect(() => {
+    if (!canScroll) return;
+    const el = trackRef.current;
+    if (!el) return;
+    const updateStops = () => {
+      const step = getStepWidth(el);
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      if (step > 0) {
+        setStopCount(Math.max(1, Math.round(maxScroll / step) + 1));
+      }
+    };
+    updateStops();
+    const ro = new ResizeObserver(updateStops);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [canScroll, orderedApps.length]);
+
+  const scrollStep = (dir: 1 | -1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = getStepWidth(el);
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (dir === 1) {
+      if (el.scrollLeft >= maxScroll - 8) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: step, behavior: 'smooth' });
+      }
+    } else {
+      if (el.scrollLeft <= 8) {
+        el.scrollTo({ left: maxScroll, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: -step, behavior: 'smooth' });
+      }
+    }
+  };
+
+  const scrollToSlide = (idx: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = getStepWidth(el);
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    el.scrollTo({ left: Math.min(idx * step, maxScroll), behavior: 'smooth' });
+  };
+
+  const handleTrackScroll = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = getStepWidth(el);
+    if (step > 0) {
+      setActiveSlide(Math.min(stopCount - 1, Math.round(el.scrollLeft / step)));
+    }
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = trackRef.current;
+    if (!el || e.button !== 0) return;
+    dragRef.current = {
+      active: true,
+      startX: e.pageX,
+      scrollLeft: el.scrollLeft,
+      moved: false,
+    };
+    setIsDragging(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = trackRef.current;
+    if (!el || !dragRef.current.active) return;
+    const dx = e.pageX - dragRef.current.startX;
+    if (Math.abs(dx) > 6) {
+      dragRef.current.moved = true;
+    }
+    el.scrollLeft = dragRef.current.scrollLeft - dx;
+  };
+
+  const endMouseDrag = () => {
+    if (!dragRef.current.active) return;
+    dragRef.current.active = false;
+    setIsDragging(false);
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragRef.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      dragRef.current.moved = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!canScroll || paused || isDragging) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      const el = trackRef.current;
+      if (!el) return;
+      const firstCard = el.firstElementChild as HTMLElement | null;
+      const step = firstCard ? firstCard.getBoundingClientRect().width + 20 : el.clientWidth / 3;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (el.scrollLeft >= maxScroll - 8) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: step, behavior: 'smooth' });
+      }
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, [canScroll, paused, isDragging, orderedApps.length]);
+
+  const renderAppCard = (app: AppShortcutDTO) => {
+    const isExt = app.targetUrl.startsWith('http');
+    const isSimak = app.name.toLowerCase().includes('simak');
+    const hasCustomLogo = app.imageUrl.startsWith('/images/');
+    const { Icon, category, description, iconBoxClass, badgeClass } = getAppVisual(app.name);
+
+    const cardBody = (
+      <div
+        className={`group h-full rounded-2xl border p-5 shadow-sm hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(1,146,220,0.12)] hover:border-brand-blue/40 transition-all duration-200 flex flex-col justify-between gap-4 ${
+          isSimak
+            ? 'border-brand-blue/35 ring-1 ring-brand-blue/10 bg-gradient-to-b from-white to-[#F5FAFF]'
+            : 'bg-white border-slate-200/90'
+        }`}
+      >
+        <div className="space-y-3.5">
+          <div className="flex items-start justify-between gap-3">
+            {hasCustomLogo ? (
+              <div className="w-14 h-14 rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <img
+                  src={app.imageUrl}
+                  alt={app.name}
+                  width={56}
+                  height={56}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-200 ${iconBoxClass}`}
+              >
+                <Icon className="w-6 h-6" />
+              </div>
+            )}
+            <span
+              className={`text-[10.5px] font-bold px-2.5 py-1 rounded-full border text-right leading-tight ${badgeClass}`}
+            >
+              {category}
+            </span>
           </div>
 
-          {apps.length > perView && (
-            <div className="flex items-center justify-center gap-3 mt-6">
-              <button
-                type="button"
-                onClick={prev}
-                aria-label="Sebelumnya"
-                className="p-2 rounded-full border border-slate-300 hover:bg-[#058fd3] hover:text-white hover:border-[#058fd3] transition-colors"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <span className="text-xs text-slate-500 font-medium">
-                Menampilkan {apps.length} layanan digital
-              </span>
-              <button
-                type="button"
-                onClick={next}
-                aria-label="Berikutnya"
-                className="p-2 rounded-full border border-slate-300 hover:bg-[#058fd3] hover:text-white hover:border-[#058fd3] transition-colors"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
+          <div className="space-y-1">
+            <h3 className="font-bold text-[15px] text-brand-night group-hover:text-brand-blue transition-colors leading-snug">
+              {app.name}
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+              {description}
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-brand-blue-dark group-hover:text-brand-blue">
+          <span>
+            {isSimak || app.targetUrl.startsWith('/aplikasi/')
+              ? 'Detail & Fitur Aplikasi'
+              : isExt
+              ? 'Buka Layanan'
+              : 'Lihat Halaman'}
+          </span>
+          {isExt ? (
+            <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+          ) : (
+            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
           )}
         </div>
+      </div>
+    );
+
+    return isExt ? (
+      <a
+        key={app.id}
+        href={app.targetUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block h-full"
+      >
+        {cardBody}
+      </a>
+    ) : (
+      <Link key={app.id} href={app.targetUrl} className="block h-full">
+        {cardBody}
+      </Link>
+    );
+  };
+
+  return (
+    <section className="py-16 sm:py-20 bg-gradient-to-b from-white via-[#F4FAFF] to-white relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-patra-light opacity-40"
+        style={{
+          maskImage: 'radial-gradient(ellipse at center, black 20%, transparent 80%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at center, black 20%, transparent 80%)',
+        }}
+      />
+
+      <div className="relative max-w-7xl mx-auto px-4">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12 space-y-3">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
+            <Smartphone className="w-3.5 h-3.5 text-brand-blue" />
+            <span>Ekosistem Digital Sekolah</span>
+          </span>
+          <h2 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
+            Aplikasi Pendukung Pembelajaran
+          </h2>
+          <p className="text-sm sm:text-base text-slate-600">
+            Integrasi layanan digital SMA Negeri 1 Gianyar untuk mendukung pembelajaran, presensi cerdas, ujian, administrasi, dan transparansi informasi warga sekolah.
+          </p>
+          <div className="ornament-divider-light justify-center pt-1">
+            <span />
+          </div>
+        </div>
+
+        {/* Grid 3 Kolom Statis (<=3 card) atau Carousel Horizontal Auto-Scroll (>3 card) */}
+        {!canScroll ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl mx-auto gap-5">
+            {orderedApps.map((app) => renderAppCard(app))}
+          </div>
+        ) : (
+          <div
+            className="relative max-w-5xl mx-auto"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => {
+              setPaused(false);
+              endMouseDrag();
+            }}
+            onTouchStart={() => setPaused(true)}
+            onTouchEnd={() => setPaused(false)}
+          >
+            <button
+              type="button"
+              onClick={() => scrollStep(-1)}
+              aria-label="Geser aplikasi sebelumnya"
+              className="hidden md:flex items-center justify-center absolute -left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-brand-night shadow-md hover:border-brand-blue hover:text-brand-blue transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            <div
+              ref={trackRef}
+              onScroll={handleTrackScroll}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={endMouseDrag}
+              onClickCapture={handleClickCapture}
+              className={`flex gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-0.5 select-none ${
+                isDragging
+                  ? 'cursor-grabbing scroll-auto snap-none'
+                  : 'cursor-grab scroll-smooth snap-x snap-mandatory'
+              }`}
+            >
+              {orderedApps.map((app) => (
+                <div
+                  key={app.id}
+                  className="snap-start shrink-0 w-full sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)] py-2"
+                >
+                  {renderAppCard(app)}
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollStep(1)}
+              aria-label="Geser aplikasi berikutnya"
+              className="hidden md:flex items-center justify-center absolute -right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-brand-night shadow-md hover:border-brand-blue hover:text-brand-blue transition-colors"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => scrollStep(-1)}
+                  aria-label="Sebelumnya"
+                  className="p-2 rounded-full bg-white border border-slate-200 text-brand-night hover:border-brand-blue hover:text-brand-blue transition-colors shadow-sm"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="flex items-center gap-1.5">
+                  {Array.from({ length: stopCount }).map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => scrollToSlide(idx)}
+                      aria-label={`Geser ke posisi ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all ${
+                        idx === activeSlide
+                          ? 'w-6 bg-brand-blue'
+                          : 'w-2 bg-slate-300 hover:bg-slate-400'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollStep(1)}
+                  aria-label="Berikutnya"
+                  className="p-2 rounded-full bg-white border border-slate-200 text-brand-night hover:border-brand-blue hover:text-brand-blue transition-colors shadow-sm"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <span className="text-xs text-slate-500 font-medium">
+                Geser ke kiri / kanan • Menampilkan {orderedApps.length} aplikasi
+              </span>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -177,87 +683,352 @@ export function StatsSlider({ stats }: { stats: StatSlide[] }) {
   );
 }
 
-export function GallerySection({ galleries }: { galleries: GalleryDTO[] }) {
-  const [lightbox, setLightbox] = useState<GalleryDTO | null>(null);
+export function GallerySection({
+  galleries,
+  mode = 'home',
+}: {
+  galleries: GalleryDTO[];
+  mode?: 'home' | 'archive';
+}) {
+  const currentYear = new Date().getFullYear();
 
-  // Group by album (TGM, SISPALA, dll)
-  const albums = Array.from(new Set(galleries.map((g) => g.album)));
+  const availableYears = Array.from(
+    new Set(galleries.map((g) => g.year).filter((y) => Number.isFinite(y)))
+  ).sort((a, b) => b - a);
+
+  const hasCurrentYearPhotos = galleries.some((g) => g.year === currentYear);
+  const initialYear: number | 'all' = hasCurrentYearPhotos
+    ? currentYear
+    : availableYears[0] ?? currentYear;
+
+  const [selectedYear, setSelectedYear] = useState<number | 'all'>(initialYear);
+  const [selectedAlbum, setSelectedAlbum] = useState<string>('Semua');
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const yearTabs: Array<{ value: number | 'all'; label: string; count: number }> = [
+    ...Array.from(new Set([currentYear, ...availableYears]))
+      .sort((a, b) => b - a)
+      .map((y) => ({
+        value: y,
+        label: y === currentYear ? `${y} • Tahun Ini` : String(y),
+        count: galleries.filter((g) => g.year === y).length,
+      })),
+    {
+      value: 'all',
+      label: 'Semua Tahun',
+      count: galleries.length,
+    },
+  ];
+
+  const yearFiltered =
+    selectedYear === 'all'
+      ? galleries
+      : galleries.filter((g) => g.year === selectedYear);
+
+  const albumOptions = ['Semua', ...Array.from(new Set(yearFiltered.map((g) => g.album)))];
+  const effectiveAlbum = albumOptions.includes(selectedAlbum) ? selectedAlbum : 'Semua';
+
+  const filteredItems =
+    effectiveAlbum === 'Semua'
+      ? yearFiltered
+      : yearFiltered.filter((g) => g.album === effectiveAlbum);
+
+  const visibleItems = mode === 'home' ? filteredItems.slice(0, 8) : filteredItems;
+  const activeLightbox =
+    lightboxIdx !== null && visibleItems[lightboxIdx] ? visibleItems[lightboxIdx] : null;
+
+  useEffect(() => {
+    if (lightboxIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIdx(null);
+      if (e.key === 'ArrowLeft') {
+        setLightboxIdx((prev) =>
+          prev === null ? null : prev === 0 ? visibleItems.length - 1 : prev - 1
+        );
+      }
+      if (e.key === 'ArrowRight') {
+        setLightboxIdx((prev) =>
+          prev === null ? null : (prev + 1) % visibleItems.length
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIdx, visibleItems.length]);
+
+  const handleSelectYear = (y: number | 'all') => {
+    setSelectedYear(y);
+    setSelectedAlbum('Semua');
+    setLightboxIdx(null);
+  };
 
   return (
-    <section className="py-12 bg-[#f8fafc] border-t border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 space-y-10">
-        <div className="text-center">
-          <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#058fd3] bg-[#058fd3]/10 px-3 py-1 rounded-full mb-2">
-            Galeri Kegiatan
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#16163f]">
-            Dokumentasi Ekstrakurikuler &amp; Aktivitas Siswa
-          </h2>
+    <section className="relative py-16 sm:py-20 bg-gradient-to-b from-[#F4F9FF] via-white to-[#F8FBFF] border-t border-slate-200/70 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-patra-light opacity-40"
+        style={{
+          maskImage: 'radial-gradient(ellipse at center, black 20%, transparent 80%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at center, black 20%, transparent 80%)',
+        }}
+      />
+
+      <div className="relative max-w-7xl mx-auto px-4 space-y-8 sm:space-y-10">
+        {/* Heading + Link Arsip */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+          <div className="space-y-2.5">
+            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
+              <Camera className="w-3.5 h-3.5 text-brand-blue" />
+              <span>Galeri Kegiatan Siswa</span>
+            </span>
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
+              Dokumentasi Ekstrakurikuler &amp; Aktivitas Siswa
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl">
+              Arsip kegiatan OSIS, ekstrakurikuler, dan prestasi siswa SMA Negeri 1 Gianyar terkurasi per tahun terbit.
+            </p>
+            <div className="ornament-divider-light justify-start pt-1">
+              <span />
+            </div>
+          </div>
+
+          {mode === 'home' && (
+            <Link
+              href="/galeri"
+              className="inline-flex items-center gap-2 self-start md:self-auto rounded-full bg-white border border-brand-blue/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-brand-night shadow-sm hover:bg-brand-blue hover:text-white hover:border-brand-blue transition-all shrink-0"
+            >
+              <span>Lihat Seluruh Arsip Dokumentasi</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          )}
         </div>
 
-        {albums.map((album) => {
-          const items = galleries.filter((g) => g.album === album);
-          return (
-            <div key={album} className="space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <h3 className="text-xl font-bold text-[#16163f] border-l-4 border-[#02d3c9] pl-3">
-                  {album}
-                </h3>
-                <span className="text-xs text-slate-500">{items.length} foto</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {items.map((item) => (
+        {/* Panel Filter Tahun & Ekskul */}
+        <div className="rounded-2xl bg-white/95 backdrop-blur-sm border border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">
+                <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
+                <span>Tahun Terbit:</span>
+              </span>
+              {yearTabs.map((t) => {
+                const active = selectedYear === t.value;
+                return (
                   <button
-                    key={item.id}
+                    key={String(t.value)}
                     type="button"
-                    onClick={() => setLightbox(item)}
-                    className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-200 border border-slate-200 shadow-sm text-left"
+                    onClick={() => handleSelectYear(t.value)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                      active
+                        ? 'bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white border-brand-blue shadow-sm'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-brand-blue/40 hover:text-brand-blue-dark'
+                    }`}
                   >
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-3 text-white">
-                      <span className="text-xs font-medium line-clamp-1">{item.title}</span>
-                      <ZoomIn className="w-4 h-4 shrink-0" />
-                    </div>
+                    <span>{t.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                        active ? 'bg-white/20 text-white' : 'bg-white text-slate-500 border border-slate-200'
+                      }`}
+                    >
+                      {t.count}
+                    </span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
-          );
-        })}
+
+            <span className="text-xs font-medium text-slate-500">
+              Menampilkan {visibleItems.length}
+              {filteredItems.length > visibleItems.length ? ` dari ${filteredItems.length}` : ''} foto
+            </span>
+          </div>
+
+          {albumOptions.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+              <span className="text-xs font-semibold text-slate-500 mr-1">Ekskul / Kategori:</span>
+              {albumOptions.map((album) => {
+                const active = effectiveAlbum === album;
+                return (
+                  <button
+                    key={album}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAlbum(album);
+                      setLightboxIdx(null);
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                      active
+                        ? 'bg-brand-gold/20 text-brand-night border-brand-gold-dark/50'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-brand-blue/35 hover:text-brand-blue-dark'
+                    }`}
+                  >
+                    {album}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {!hasCurrentYearPhotos && availableYears.length > 0 && selectedYear !== currentYear && (
+            <div className="rounded-xl bg-[#F4F9FF] border border-brand-blue/20 px-3.5 py-2 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Dokumentasi tahun berjalan <strong className="text-brand-night">{currentYear}</strong> belum memiliki foto tayang — otomatis menampilkan arsip terbaru (<strong className="text-brand-blue-dark">{selectedYear}</strong>).
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Grid Foto */}
+        {visibleItems.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-slate-200/85 p-12 text-center space-y-3 shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-brand-blue/10 text-brand-blue mx-auto flex items-center justify-center">
+              <Camera className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-brand-night text-base">
+              Belum ada foto dokumentasi pada tahun {selectedYear === 'all' ? 'terpilih' : selectedYear}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+              Kiriman dokumentasi siswa akan tampil di sini setelah disetujui oleh Admin Guru. Pilih tab tahun lain untuk melihat arsip dokumentasi sebelumnya.
+            </p>
+            {availableYears.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleSelectYear(availableYears[0])}
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-blue text-white px-4 py-2 text-xs font-bold hover:bg-brand-blue-dark transition-colors"
+              >
+                <span>Lihat Arsip Tahun {availableYears[0]}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {visibleItems.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLightboxIdx(idx)}
+                className="group bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:-translate-y-1 hover:shadow-[0_18px_36px_-12px_rgba(1,146,220,0.20)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden text-left flex flex-col"
+              >
+                <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-brand-night/65 via-transparent to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
+
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[10.5px] font-bold text-brand-blue-dark border border-brand-blue/20 shadow-sm">
+                      {item.album}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-brand-night/75 backdrop-blur-sm text-[10.5px] font-bold text-brand-gold-light border border-white/15">
+                      {item.year}
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/90 text-brand-night flex items-center justify-center opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition-all shadow">
+                    <ZoomIn className="w-4 h-4" />
+                  </div>
+                </div>
+
+                <div className="p-3.5 space-y-1">
+                  <h3 className="font-bold text-sm text-brand-night line-clamp-1 group-hover:text-brand-blue transition-colors">
+                    {item.title}
+                  </h3>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Dokumentasi {item.album}</span>
+                    <span className="font-semibold text-brand-blue-dark">Lihat Foto →</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {mode === 'home' && filteredItems.length > 8 && (
+          <div className="text-center pt-2">
+            <Link
+              href="/galeri"
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white font-bold px-6 py-3 text-xs sm:text-sm shadow-[0_10px_25px_rgba(1,146,220,0.28)] hover:scale-[1.02] transition"
+            >
+              <span>Jelajahi Semua {filteredItems.length} Foto di Halaman Arsip Galeri</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* Lightbox Modal */}
-      {lightbox && (
+      {/* Lightbox Modal + Navigasi Prev/Next */}
+      {activeLightbox && lightboxIdx !== null && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
-          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-50 bg-brand-night/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxIdx(null)}
         >
           <div
-            className="relative max-w-4xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl"
+            className="relative max-w-4xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
-              onClick={() => setLightbox(null)}
-              className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/60 text-white hover:bg-red-600 transition-colors"
+              onClick={() => setLightboxIdx(null)}
+              className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full bg-black/65 text-white hover:bg-red-600 transition-colors"
               aria-label="Tutup"
             >
               <X className="w-5 h-5" />
             </button>
-            <img
-              src={lightbox.imageUrl}
-              alt={lightbox.title}
-              className="w-full max-h-[75vh] object-contain bg-slate-900"
-            />
-            <div className="p-4 flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-[#058fd3] uppercase">{lightbox.album}</span>
-                <h4 className="font-semibold text-[#16163f]">{lightbox.title}</h4>
+
+            <div className="relative bg-slate-950 flex items-center justify-center">
+              <img
+                src={activeLightbox.imageUrl}
+                alt={activeLightbox.title}
+                className="w-full max-h-[75vh] object-contain"
+              />
+              {visibleItems.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIdx((prev) =>
+                        prev === null ? 0 : prev === 0 ? visibleItems.length - 1 : prev - 1
+                      )
+                    }
+                    aria-label="Foto sebelumnya"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-brand-night hover:bg-brand-blue hover:text-white shadow-lg flex items-center justify-center transition"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxIdx((prev) =>
+                        prev === null ? 0 : (prev + 1) % visibleItems.length
+                      )
+                    }
+                    aria-label="Foto berikutnya"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-brand-night hover:bg-brand-blue hover:text-white shadow-lg flex items-center justify-center transition"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border-t border-slate-100">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-brand-blue-dark bg-brand-blue/10 px-2.5 py-0.5 rounded-full">
+                    {activeLightbox.album}
+                  </span>
+                  <span className="text-[11px] font-bold text-brand-gold-dark">
+                    Tahun {activeLightbox.year}
+                  </span>
+                </div>
+                <h4 className="font-bold text-brand-night text-base">{activeLightbox.title}</h4>
               </div>
+              <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                Foto {lightboxIdx + 1} dari {visibleItems.length}
+              </span>
             </div>
           </div>
         </div>
@@ -270,7 +1041,10 @@ export function MaliniPopupModal({ settings }: { settings: SiteSettingsMap }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (settings.popupEnabled !== 'true') return;
+    if (settings.popupEnabled !== 'true') {
+      setOpen(false);
+      return;
+    }
     try {
       const dismissed = sessionStorage.getItem('dosman_malini_popup_dismissed');
       if (!dismissed) {
@@ -291,7 +1065,7 @@ export function MaliniPopupModal({ settings }: { settings: SiteSettingsMap }) {
     }
   };
 
-  if (!open) return null;
+  if (!open || settings.popupEnabled !== 'true') return null;
 
   return (
     <div
@@ -335,6 +1109,150 @@ export function MaliniPopupModal({ settings }: { settings: SiteSettingsMap }) {
           </Link>
         </div>
       </div>
+    </div>
+  );
+}
+
+function formatAudioTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function MarsAudioPlayer({
+  src,
+  title = 'Mars SMA Negeri 1 Gianyar',
+}: {
+  src: string;
+  title?: string;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+
+    if (Number.isFinite(el.duration) && el.duration > 0) {
+      setDuration(el.duration);
+    }
+
+    const onLoadedMetadata = () => {
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        setDuration(el.duration);
+      }
+    };
+    const onTimeUpdate = () => setCurrentTime(el.currentTime || 0);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onEnded = () => {
+      setPlaying(false);
+      setCurrentTime(0);
+    };
+
+    el.addEventListener('loadedmetadata', onLoadedMetadata);
+    el.addEventListener('timeupdate', onTimeUpdate);
+    el.addEventListener('play', onPlay);
+    el.addEventListener('pause', onPause);
+    el.addEventListener('ended', onEnded);
+
+    return () => {
+      el.removeEventListener('loadedmetadata', onLoadedMetadata);
+      el.removeEventListener('timeupdate', onTimeUpdate);
+      el.removeEventListener('play', onPlay);
+      el.removeEventListener('pause', onPause);
+      el.removeEventListener('ended', onEnded);
+    };
+  }, [src]);
+
+  const togglePlay = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  };
+
+  const toggleMute = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    const next = !muted;
+    el.muted = next;
+    setMuted(next);
+  };
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const el = audioRef.current;
+    if (!el || !duration) return;
+    const nextTime = Number(e.target.value);
+    el.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  };
+
+  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+  return (
+    <div className="rounded-2xl bg-gradient-to-r from-[#F4F9FF] via-white to-[#FFFDF6] border border-brand-blue/20 shadow-[0_6px_20px_-6px_rgba(1,95,145,0.12)] px-4 py-3 flex items-center gap-3.5">
+      <audio ref={audioRef} src={src} preload="metadata" />
+
+      <button
+        type="button"
+        onClick={togglePlay}
+        aria-label={playing ? `Jeda ${title}` : `Putar ${title}`}
+        className="w-10 h-10 rounded-full bg-gradient-to-br from-brand-blue-dark via-brand-blue to-brand-blue-light text-white shadow-[0_6px_16px_rgba(1,146,220,0.32)] hover:scale-105 transition flex items-center justify-center shrink-0"
+      >
+        {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+      </button>
+
+      <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Music className="w-3.5 h-3.5 text-brand-blue shrink-0" />
+            <span className="text-xs font-bold text-brand-night truncate">{title}</span>
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-gold/15 text-brand-gold-dark border border-brand-gold/30 shrink-0">
+              Himne Resmi
+            </span>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">
+            {formatAudioTime(currentTime)} / {duration > 0 ? formatAudioTime(duration) : '--:--'}
+          </span>
+        </div>
+
+        <div className="relative h-2 flex items-center group">
+          <div className="w-full h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-gold transition-[width] duration-150"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            onChange={handleSeek}
+            disabled={!duration}
+            aria-label={`Posisi audio ${title}`}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
+          />
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={toggleMute}
+        aria-label={muted ? 'Aktifkan suara' : 'Bisukan suara'}
+        className="w-8 h-8 rounded-full border border-slate-200/80 bg-white text-slate-600 hover:border-brand-blue/40 hover:text-brand-blue transition flex items-center justify-center shrink-0"
+      >
+        {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+      </button>
     </div>
   );
 }

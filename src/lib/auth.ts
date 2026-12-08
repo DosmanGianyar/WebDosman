@@ -5,12 +5,30 @@ import { cookies } from 'next/headers';
 export const SESSION_COOKIE_NAME = 'dosman_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
+export type UserRole = 'superadmin' | 'admin_guru' | 'kontributor_siswa';
+
 export interface SessionPayload {
   userId: number;
   username: string;
   name: string;
   role: string;
+  unit?: string;
   exp: number;
+}
+
+export function normalizeRole(role?: string | null): UserRole {
+  if (role === 'superadmin') return 'superadmin';
+  if (role === 'kontributor_siswa') return 'kontributor_siswa';
+  return 'admin_guru';
+}
+
+export function canApproveContent(role?: string | null): boolean {
+  const r = normalizeRole(role);
+  return r === 'superadmin' || r === 'admin_guru';
+}
+
+export function isSuperAdmin(role?: string | null): boolean {
+  return normalizeRole(role) === 'superadmin';
 }
 
 function getSecret(): string {

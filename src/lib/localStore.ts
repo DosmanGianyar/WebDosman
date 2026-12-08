@@ -1,0 +1,229 @@
+import fs from 'fs';
+import path from 'path';
+import bcrypt from 'bcryptjs';
+import wpSeedRaw from '@/data/wp-seed.json';
+import { normalizeRole, type UserRole } from './auth';
+
+export interface LocalUserRecord {
+  id: number;
+  username: string;
+  name: string;
+  passwordHash: string;
+  role: UserRole;
+  unit: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface LocalPostRecord {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  category: string;
+  coverImage: string;
+  status: string;
+  publishedAt: string;
+  authorId: number | null;
+  authorName: string;
+  reviewedBy: string;
+  reviewNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocalGalleryRecord {
+  id: number;
+  album: string;
+  title: string;
+  imageUrl: string;
+  year: number;
+  eventDate: string;
+  status: string;
+  authorId: number | null;
+  authorName: string;
+  reviewedBy: string;
+  reviewNote: string;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface LocalSubscriberRecord {
+  id: number;
+  email: string;
+  name: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface LocalCmsStoreData {
+  users: LocalUserRecord[];
+  settings: Record<string, string>;
+  posts: LocalPostRecord[];
+  galleries: LocalGalleryRecord[];
+  subscribers: LocalSubscriberRecord[];
+  nextIds: {
+    user: number;
+    post: number;
+    gallery: number;
+    subscriber: number;
+  };
+}
+
+const STORE_PATH = path.join(process.cwd(), '.local-cms-store.json');
+
+export function isLocalFallbackMode(): boolean {
+  return !process.env.DATABASE_URL;
+}
+
+function inferYearFromUrl(imageUrl: string, fallbackYear?: number): number {
+  if (
+    typeof fallbackYear === 'number' &&
+    Number.isFinite(fallbackYear) &&
+    fallbackYear >= 2000 &&
+    fallbackYear <= 2100
+  ) {
+    return Math.round(fallbackYear);
+  }
+  const match = imageUrl.match(/\/uploads\/(20\d{2})\//);
+  if (match) return Number(match[1]);
+  return new Date().getFullYear();
+}
+
+function buildInitialStore(): LocalCmsStoreData {
+  const seed = wpSeedRaw as {
+    settings?: Record<string, string>;
+    posts?: Array<{
+      slug: string;
+      title: string;
+      excerpt?: string;
+      content?: string;
+      category?: string;
+      coverImage?: string;
+      status?: string;
+      publishedAt?: string;
+    }>;
+    galleries?: Array<{
+      album?: string;
+      title?: string;
+      imageUrl: string;
+      sortOrder?: number;
+      year?: number;
+    }>;
+  };
+
+  const now = new Date().toISOString();
+
+  const posts: LocalPostRecord[] = (seed.posts || []).map((p, idx) => ({
+    id: idx + 1,
+    slug: p.slug,
+    title: p.title,
+    excerpt: p.excerpt || '',
+    content: p.content || '',
+    category: p.category || 'Berita',
+    coverImage: p.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png',
+    status: p.status || 'published',
+    publishedAt: p.publishedAt || now,
+    authorId: null,
+    authorName: 'Admin DOSMAN',
+    reviewedBy: 'Admin DOSMAN',
+    reviewNote: '',
+    createdAt: p.publishedAt || now,
+    updatedAt: p.publishedAt || now,
+  }));
+
+  const galleries: LocalGalleryRecord[] = (seed.galleries || []).map((g, idx) => {
+    const year = inferYearFromUrl(g.imageUrl, g.year);
+    return {
+      id: idx + 1,
+      album: g.album || 'TGM',
+      title: g.title || `Dokumentasi ${idx + 1}`,
+      imageUrl: g.imageUrl,
+      year,
+      eventDate: new Date(Date.UTC(year, 0, 1)).toISOString(),
+      status: 'published',
+      authorId: null,
+      authorName: 'Admin DOSMAN',
+      reviewedBy: 'Admin DOSMAN',
+      reviewNote: '',
+      sortOrder: g.sortOrder ?? idx + 1,
+      createdAt: now,
+    };
+  });
+
+  const adminHash = bcrypt.hashSync('DosmanAdmin2026!', 10);
+
+  return {
+    users: [
+      {
+        id: 1,
+        username: 'admin',
+        name: 'Administrator DOSMAN',
+        passwordHash: adminHash,
+        role: 'superadmin',
+        unit: 'Tim IT DOSMAN',
+        isActive: true,
+        createdAt: now,
+      },
+    ],
+    settings: { ...(seed.settings || {}) },
+    posts,
+    galleries,
+    subscribers: [],
+    nextIds: {
+      user: 2,
+      post: posts.length + 1,
+      gallery: galleries.length + 1,
+      subscriber: 1,
+    },
+  };
+}
+
+export function writeLocalStore(data: LocalCmsStoreData): void {
+  fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
+}
+
+export function readLocalStore(): LocalCmsStoreData {
+  if (!fs.existsSync(STORE_PATH)) {
+    const initial = buildInitialStore();
+    writeLocalStore(initial);
+    return initial;
+  }
+
+  try {
+    const raw = fs.readFileSync(STORE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<LocalCmsStoreData>;
+    const users = Array.isArray(parsed.users)
+      ? parsed.users.map((u) => ({
+          ...u,
+          role: normalizeRole(u.role),
+          unit: u.unit || '',
+          isActive: u.isActive !== false,
+        }))
+      : buildInitialStore().users;
+
+    const posts = Array.isArray(parsed.posts) ? parsed.posts : [];
+    const galleries = Array.isArray(parsed.galleries) ? parsed.galleries : [];
+    const subscribers = Array.isArray(parsed.subscribers) ? parsed.subscribers : [];
+
+    return {
+      users,
+      settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {},
+      posts,
+      galleries,
+      subscribers,
+      nextIds: {
+        user: parsed.nextIds?.user ?? Math.max(2, ...users.map((u) => u.id + 1)),
+        post: parsed.nextIds?.post ?? Math.max(1, ...posts.map((p) => p.id + 1)),
+        gallery: parsed.nextIds?.gallery ?? Math.max(1, ...galleries.map((g) => g.id + 1)),
+        subscriber:
+          parsed.nextIds?.subscriber ?? Math.max(1, ...subscribers.map((s) => s.id + 1)),
+      },
+    };
+  } catch {
+    const initial = buildInitialStore();
+    writeLocalStore(initial);
+    return initial;
+  }
+}

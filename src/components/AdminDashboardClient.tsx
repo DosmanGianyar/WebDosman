@@ -16,7 +16,21 @@ import {
   ExternalLink,
   CheckCircle2,
   Save,
+  ShieldCheck,
+  Clock,
+  XCircle,
+  Users,
+  UserPlus,
+  AlertCircle,
+  Check,
+  Send,
+  Network,
 } from 'lucide-react';
+import RichTextEditor from '@/components/RichTextEditor';
+import GalleryEditModal from '@/components/GalleryEditModal';
+import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
+import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
+import type { UserRole } from '@/lib/auth';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
 
 interface SubscriberDTO {
@@ -27,27 +41,96 @@ interface SubscriberDTO {
   createdAt: string;
 }
 
+export interface AdminUserDTO {
+  id: number;
+  username: string;
+  name: string;
+  role: UserRole;
+  unit: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
 interface AdminDashboardClientProps {
   adminName: string;
+  adminRole: UserRole;
+  adminUnit: string;
+  adminUserId: number;
   initialPosts: PostDTO[];
   initialGalleries: GalleryDTO[];
   initialSettings: SiteSettingsMap;
   initialSubscribers: SubscriberDTO[];
+  initialUsers: AdminUserDTO[];
+}
+
+const DEFAULT_EKSKUL_OPTIONS = [
+  'OSIS',
+  'Jurnalistik',
+  'TGM',
+  'SISPALA',
+  'Paskibra',
+  'PRISMA',
+  'Kegiatan Sekolah',
+  'Prestasi',
+];
+
+function StatusBadge({ status }: { status: string }) {
+  if (status === 'published') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+        <CheckCircle2 className="w-3 h-3" />
+        Tayang
+      </span>
+    );
+  }
+  if (status === 'pending') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+        <Clock className="w-3 h-3" />
+        Menunggu Guru
+      </span>
+    );
+  }
+  if (status === 'rejected') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">
+        <XCircle className="w-3 h-3" />
+        Perlu Revisi
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+      Draf
+    </span>
+  );
 }
 
 export default function AdminDashboardClient({
   adminName,
+  adminRole,
+  adminUnit,
+  adminUserId,
   initialPosts,
   initialGalleries,
   initialSettings,
   initialSubscribers,
+  initialUsers,
 }: AdminDashboardClientProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<'posts' | 'gallery' | 'settings' | 'newsletter'>('posts');
+  const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
+  const isSuperAdmin = adminRole === 'superadmin';
+  const isStudent = adminRole === 'kontributor_siswa';
+
+  const [tab, setTab] = useState<
+    'moderation' | 'posts' | 'gallery' | 'struktur' | 'users' | 'settings' | 'newsletter'
+  >(canApprove ? 'moderation' : 'posts');
+  const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
   const [galleries, setGalleries] = useState<GalleryDTO[]>(initialGalleries);
   const [settings, setSettings] = useState<SiteSettingsMap>(initialSettings);
   const [subscribers] = useState<SubscriberDTO[]>(initialSubscribers);
+  const [users, setUsers] = useState<AdminUserDTO[]>(initialUsers);
   const [toast, setToast] = useState('');
 
   // Post Form State
@@ -55,15 +138,37 @@ export default function AdminDashboardClient({
   const [postTitle, setPostTitle] = useState('');
   const [postCategory, setPostCategory] = useState('Berita');
   const [postCover, setPostCover] = useState('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
-  const [postStatus, setPostStatus] = useState<'published' | 'draft'>('published');
+  const [postStatus, setPostStatus] = useState<'published' | 'pending' | 'draft'>(
+    canApprove ? 'published' : 'pending'
+  );
   const [postContent, setPostContent] = useState('');
+  const [editorKey, setEditorKey] = useState(0);
   const [savingPost, setSavingPost] = useState(false);
 
   // Gallery Form State
-  const [galAlbum, setGalAlbum] = useState('TGM');
+  const [galAlbum, setGalAlbum] = useState(
+    adminUnit && DEFAULT_EKSKUL_OPTIONS.includes(adminUnit) ? adminUnit : 'OSIS'
+  );
+  const [galCustomAlbum, setGalCustomAlbum] = useState('');
+  const [galYear, setGalYear] = useState<number>(new Date().getFullYear());
   const [galTitle, setGalTitle] = useState('');
-  const [galUrl, setGalUrl] = useState('');
+  const [galUrls, setGalUrls] = useState<string[]>([]);
+  const [galUrlInput, setGalUrlInput] = useState('');
   const [savingGal, setSavingGal] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+
+  // Moderation Notes State
+  const [rejectTargetKey, setRejectTargetKey] = useState<string | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
+  const [moderatingKey, setModeratingKey] = useState<string | null>(null);
+
+  // User Form State
+  const [newUsername, setNewUsername] = useState('');
+  const [newFullName, setNewFullName] = useState('');
+  const [newUnit, setNewUnit] = useState('OSIS');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('kontributor_siswa');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingUser, setSavingUser] = useState(false);
 
   // Settings Save State
   const [savingSettings, setSavingSettings] = useState(false);
@@ -73,17 +178,52 @@ export default function AdminDashboardClient({
     setTimeout(() => setToast(''), 3500);
   };
 
-  const handleUpload = async (file: File, onUrl: (url: string) => void) => {
+  const uploadSingleFile = async (file: File): Promise<string | null> => {
     const fd = new FormData();
     fd.append('file', file);
     const res = await fetch('/api/upload', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || 'Gagal mengunggah file');
+      alert(data.error || `Gagal mengunggah ${file.name}`);
+      return null;
+    }
+    return data.url as string;
+  };
+
+  const handleUpload = async (file: File, onUrl: (url: string) => void) => {
+    setUploadingFiles(true);
+    try {
+      const url = await uploadSingleFile(file);
+      if (url) {
+        onUrl(url);
+        notify('Foto otomatis dikompresi WebP & berhasil diunggah');
+      }
+    } finally {
+      setUploadingFiles(false);
+    }
+  };
+
+  const handleMultiGalleryUpload = async (files: FileList) => {
+    const remaining = 6 - galUrls.length;
+    if (remaining <= 0) {
+      alert('Maksimal 6 foto dalam sekali pengiriman.');
       return;
     }
-    onUrl(data.url);
-    notify('File berhasil diunggah');
+    const chosen = Array.from(files).slice(0, remaining);
+    setUploadingFiles(true);
+    try {
+      const uploaded: string[] = [];
+      for (const f of chosen) {
+        const url = await uploadSingleFile(f);
+        if (url) uploaded.push(url);
+      }
+      if (uploaded.length > 0) {
+        setGalUrls((prev) => [...prev, ...uploaded]);
+        notify(`${uploaded.length} foto dikompresi ke WebP & siap dikirim`);
+      }
+    } finally {
+      setUploadingFiles(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -97,8 +237,9 @@ export default function AdminDashboardClient({
     setPostTitle('');
     setPostCategory('Berita');
     setPostCover('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
-    setPostStatus('published');
+    setPostStatus(canApprove ? 'published' : 'pending');
     setPostContent('');
+    setEditorKey((k) => k + 1);
   };
 
   const startEditPost = (p: PostDTO) => {
@@ -106,12 +247,23 @@ export default function AdminDashboardClient({
     setPostTitle(p.title);
     setPostCategory(p.category);
     setPostCover(p.coverImage);
-    setPostStatus(p.status === 'draft' ? 'draft' : 'published');
+    setPostStatus(
+      p.status === 'draft'
+        ? 'draft'
+        : p.status === 'published' && canApprove
+          ? 'published'
+          : 'pending'
+    );
     setPostContent(p.content);
+    setEditorKey((k) => k + 1);
   };
 
   const savePost = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!postContent.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(postContent)) {
+      alert('Isi berita wajib diisi.');
+      return;
+    }
     setSavingPost(true);
     try {
       const url = editingPostId ? `/api/posts/${editingPostId}` : '/api/posts';
@@ -133,10 +285,18 @@ export default function AdminDashboardClient({
       } else {
         if (editingPostId) {
           setPosts((prev) => prev.map((p) => (p.id === editingPostId ? data.post : p)));
-          notify('Berita berhasil diperbarui');
+          notify(
+            data.post.status === 'pending'
+              ? 'Berita dikirim ulang untuk persetujuan Admin Guru'
+              : 'Berita berhasil diperbarui'
+          );
         } else {
           setPosts((prev) => [data.post, ...prev]);
-          notify('Berita baru berhasil diterbitkan');
+          notify(
+            data.post.status === 'pending'
+              ? 'Berita diajukan ke antrean persetujuan Admin Guru'
+              : 'Berita baru berhasil diterbitkan'
+          );
         }
         resetPostForm();
       }
@@ -148,29 +308,56 @@ export default function AdminDashboardClient({
   const deletePost = async (id: number) => {
     if (!confirm('Yakin ingin menghapus berita ini?')) return;
     const res = await fetch(`/api/posts/${id}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setPosts((prev) => prev.filter((p) => p.id !== id));
       notify('Berita dihapus');
+    } else {
+      alert(data.error || 'Gagal menghapus berita');
     }
   };
 
   const addGallery = async (e: React.FormEvent) => {
     e.preventDefault();
+    const albumName = galAlbum === '__custom__' ? galCustomAlbum.trim() || 'Kegiatan Sekolah' : galAlbum;
+    const combinedUrls = [
+      ...galUrls,
+      ...(galUrlInput.trim() ? [galUrlInput.trim()] : []),
+    ];
+    if (combinedUrls.length === 0) {
+      alert('Silakan unggah atau masukkan minimal 1 foto terlebih dahulu.');
+      return;
+    }
     setSavingGal(true);
     try {
       const res = await fetch('/api/gallery', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ album: galAlbum, title: galTitle, imageUrl: galUrl }),
+        body: JSON.stringify({
+          album: albumName,
+          title: galTitle,
+          year: galYear,
+          imageUrls: combinedUrls,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         alert(data.error || 'Gagal menambah galeri');
       } else {
-        setGalleries((prev) => [data.item, ...prev]);
+        const added: GalleryDTO[] = Array.isArray(data.items)
+          ? data.items
+          : data.item
+            ? [data.item]
+            : [];
+        setGalleries((prev) => [...added, ...prev]);
         setGalTitle('');
-        setGalUrl('');
-        notify('Foto berhasil ditambahkan ke galeri');
+        setGalUrls([]);
+        setGalUrlInput('');
+        notify(
+          canApprove
+            ? `${added.length} foto berhasil diterbitkan ke galeri`
+            : `${added.length} foto dikirim ke antrean persetujuan Admin Guru`
+        );
       }
     } finally {
       setSavingGal(false);
@@ -180,9 +367,121 @@ export default function AdminDashboardClient({
   const deleteGallery = async (id: number) => {
     if (!confirm('Hapus foto dari galeri?')) return;
     const res = await fetch(`/api/gallery/${id}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setGalleries((prev) => prev.filter((g) => g.id !== id));
       notify('Foto dihapus');
+    } else {
+      alert(data.error || 'Gagal menghapus foto');
+    }
+  };
+
+  const moderatePost = async (post: PostDTO, status: 'published' | 'rejected', note = '') => {
+    const key = `post-${post.id}`;
+    setModeratingKey(key);
+    try {
+      const res = await fetch(`/api/posts/${post.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status,
+          reviewNote: status === 'rejected' ? note : '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Gagal memproses moderasi berita');
+      } else {
+        setPosts((prev) => prev.map((p) => (p.id === post.id ? data.post : p)));
+        setRejectTargetKey(null);
+        setRejectNote('');
+        notify(status === 'published' ? 'Berita disetujui & ditayangkan' : 'Berita dikembalikan untuk revisi');
+      }
+    } finally {
+      setModeratingKey(null);
+    }
+  };
+
+  const moderateGallery = async (item: GalleryDTO, status: 'published' | 'rejected', note = '') => {
+    const key = `gal-${item.id}`;
+    setModeratingKey(key);
+    try {
+      const res = await fetch(`/api/gallery/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status,
+          reviewNote: status === 'rejected' ? note : '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Gagal memproses moderasi foto');
+      } else {
+        setGalleries((prev) => prev.map((g) => (g.id === item.id ? data.item : g)));
+        setRejectTargetKey(null);
+        setRejectNote('');
+        notify(status === 'published' ? 'Foto disetujui & tayang di galeri' : 'Foto dikembalikan untuk revisi');
+      }
+    } finally {
+      setModeratingKey(null);
+    }
+  };
+
+  const createUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingUser(true);
+    try {
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: newUsername,
+          name: newFullName,
+          unit: newUnit,
+          role: isSuperAdmin ? newUserRole : 'kontributor_siswa',
+          password: newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Gagal membuat akun');
+      } else {
+        setUsers((prev) => [data.user, ...prev]);
+        setNewUsername('');
+        setNewFullName('');
+        setNewPassword('');
+        notify(`Akun ${data.user.username} berhasil dibuat`);
+      }
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const toggleUserActive = async (u: AdminUserDTO) => {
+    const res = await fetch(`/api/users/${u.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive: !u.isActive }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Gagal mengubah status akun');
+    } else {
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? data.user : x)));
+      notify(data.user.isActive ? `Akun ${u.username} diaktifkan` : `Akun ${u.username} dinonaktifkan`);
+    }
+  };
+
+  const deleteUser = async (u: AdminUserDTO) => {
+    if (!confirm(`Hapus permanen akun ${u.username}?`)) return;
+    const res = await fetch(`/api/users/${u.id}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert(data.error || 'Gagal menghapus akun');
+    } else {
+      setUsers((prev) => prev.filter((x) => x.id !== u.id));
+      notify(`Akun ${u.username} dihapus`);
     }
   };
 
@@ -198,12 +497,72 @@ export default function AdminDashboardClient({
       if (res.ok) {
         notify('Pengaturan beranda tersimpan');
       } else {
-        alert('Gagal menyimpan pengaturan');
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Gagal menyimpan pengaturan');
       }
     } finally {
       setSavingSettings(false);
     }
   };
+
+  const visiblePosts = isStudent ? posts.filter((p) => p.authorId === adminUserId) : posts;
+  const visibleGalleries = isStudent
+    ? galleries.filter((g) => g.authorId === adminUserId)
+    : galleries;
+
+  const pendingPosts = posts.filter((p) => p.status === 'pending');
+  const pendingGalleries = galleries.filter((g) => g.status === 'pending');
+  const pendingTotal = pendingPosts.length + pendingGalleries.length;
+
+  const roleBadgeLabel =
+    adminRole === 'superadmin'
+      ? 'Super Admin • Tim IT'
+      : adminRole === 'admin_guru'
+        ? `Admin Guru • Moderator${adminUnit ? ` (${adminUnit})` : ''}`
+        : `Kontributor Siswa${adminUnit ? ` • ${adminUnit}` : ''}`;
+
+  const saveOrgStructure = async (nextOrg: OrgStructureData): Promise<boolean> => {
+    const serialized = JSON.stringify(nextOrg);
+    const res = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        settings: {
+          orgStructureJson: serialized,
+        },
+      }),
+    });
+    if (res.ok) {
+      setSettings((prev) => ({ ...prev, orgStructureJson: serialized }));
+      notify('Struktur organisasi sekolah berhasil disimpan');
+      return true;
+    }
+    const data = await res.json().catch(() => ({}));
+    alert(data.error || 'Gagal menyimpan struktur organisasi');
+    return false;
+  };
+
+  const tabsList = [
+    ...(canApprove
+      ? [
+        {
+          id: 'moderation' as const,
+          label: `Antrean Persetujuan (${pendingTotal})`,
+          icon: ShieldCheck,
+        },
+      ]
+      : []),
+    { id: 'posts' as const, label: `Berita & Artikel (${visiblePosts.length})`, icon: Newspaper },
+    { id: 'gallery' as const, label: `Galeri Dokumentasi (${visibleGalleries.length})`, icon: ImageIcon },
+    ...(canApprove
+      ? [
+        { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
+        { id: 'users' as const, label: `Akun Pengelola & Siswa (${users.length})`, icon: Users },
+        { id: 'settings' as const, label: 'Pengaturan Beranda & Popup', icon: Settings },
+        { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
+      ]
+      : []),
+  ];
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800">
@@ -212,13 +571,19 @@ export default function AdminDashboardClient({
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img
-              src="/uploads/2022/09/cropped-lOGO-dOSMAN-jpg-depositphotos-bgremover-1.png"
-              alt="Logo"
+              src="/images/logo-dosman.webp?v=2"
+              alt="Logo DOSMAN"
               className="h-9 w-auto object-contain"
             />
             <div>
-              <div className="font-bold text-sm sm:text-base">Admin CMS DOSMAN</div>
-              <div className="text-[11px] text-[#d3b574]">Masuk sebagai {adminName}</div>
+              <div className="font-bold text-sm sm:text-base">
+                {isStudent ? 'Portal Kontributor Siswa DOSMAN' : 'Admin CMS DOSMAN'}
+              </div>
+              <div className="text-[11px] text-[#d3b574] flex flex-wrap items-center gap-1.5">
+                <span>{adminName}</span>
+                <span>•</span>
+                <span>{roleBadgeLabel}</span>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -250,26 +615,32 @@ export default function AdminDashboardClient({
       )}
 
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        {isStudent && (
+          <div className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 text-xs sm:text-sm text-sky-900 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#058fd3] shrink-0 mt-0.5" />
+            <div>
+              <strong>Alur Publikasi Kontributor Siswa:</strong> Setiap berita dan foto dokumentasi yang Anda kirim akan berstatus <strong>Menunggu Persetujuan Admin Guru</strong> terlebih dahulu. Foto yang diunggah akan otomatis dikompresi ke format WebP ringan.
+            </div>
+          </div>
+        )}
+
         {/* Tabs */}
         <div className="flex flex-wrap gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-          {[
-            { id: 'posts', label: `Berita & Pengumuman (${posts.length})`, icon: Newspaper },
-            { id: 'gallery', label: `Galeri Kegiatan (${galleries.length})`, icon: ImageIcon },
-            { id: 'settings', label: 'Pengaturan Beranda & Popup', icon: Settings },
-            { id: 'newsletter', label: `Newsletter (${subscribers.length})`, icon: Mail },
-          ].map((item) => {
+          {tabsList.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
+            const highlightPending = item.id === 'moderation' && pendingTotal > 0;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id as typeof tab)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#16163f] text-white'
+                onClick={() => setTab(item.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${active
+                  ? 'bg-[#16163f] text-white'
+                  : highlightPending
+                    ? 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
                     : 'text-slate-600 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{item.label}</span>
@@ -277,6 +648,220 @@ export default function AdminDashboardClient({
             );
           })}
         </div>
+
+        {/* TAB 0: MODERATION QUEUE (GURU / SUPERADMIN) */}
+        {tab === 'moderation' && canApprove && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-bold text-lg text-[#16163f]">
+                    Antrean Persetujuan Kiriman Siswa
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Periksa judul, ejaan, kesesuaian isi, dan kualitas foto sebelum menayangkan ke halaman publik website sekolah.
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                  {pendingTotal} item menunggu
+                </span>
+              </div>
+
+              {pendingTotal === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center space-y-2">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+                  <p className="font-semibold text-sm text-[#16163f]">
+                    Semua kiriman siswa sudah diperiksa
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Belum ada berita atau foto dokumentasi baru yang menunggu persetujuan.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Pending Posts */}
+                  {pendingPosts.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-bold text-[#16163f] uppercase tracking-wider">
+                        Berita &amp; Artikel ({pendingPosts.length})
+                      </h3>
+                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                        {pendingPosts.map((p) => {
+                          const key = `post-${p.id}`;
+                          const rejecting = rejectTargetKey === key;
+                          return (
+                            <div key={p.id} className="p-4 bg-white space-y-3">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <img
+                                    src={p.coverImage}
+                                    alt={p.title}
+                                    className="w-20 h-14 rounded-lg object-cover bg-slate-100 shrink-0"
+                                  />
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-xs font-bold text-[#058fd3]">{p.category}</span>
+                                      <StatusBadge status={p.status} />
+                                    </div>
+                                    <div className="font-bold text-sm text-[#16163f]">{p.title}</div>
+                                    <div className="text-xs text-slate-500">
+                                      Pengirim: <strong>{p.authorName || 'Kontributor'}</strong>
+                                    </div>
+                                    <p className="text-xs text-slate-600 line-clamp-2">{p.excerpt}</p>
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={moderatingKey === key}
+                                    onClick={() => moderatePost(p, 'published')}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Setujui &amp; Tayangkan</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectTargetKey(rejecting ? null : key);
+                                      setRejectNote('');
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition-colors"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                    <span>Kembalikan</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              {rejecting && (
+                                <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100">
+                                  <input
+                                    type="text"
+                                    value={rejectNote}
+                                    onChange={(e) => setRejectNote(e.target.value)}
+                                    placeholder="Tulis catatan revisi untuk siswa (mis. Perbaiki ejaan judul / ganti foto cover)..."
+                                    className="flex-1 border border-red-200 rounded-lg px-3 py-2 text-xs"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={moderatingKey === key}
+                                    onClick={() =>
+                                      moderatePost(
+                                        p,
+                                        'rejected',
+                                        rejectNote.trim() || 'Mohon periksa kembali isi dan foto berita.'
+                                      )
+                                    }
+                                    className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                                  >
+                                    Kirim Catatan Revisi
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pending Gallery */}
+                  {pendingGalleries.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-bold text-[#16163f] uppercase tracking-wider">
+                        Foto Dokumentasi Galeri ({pendingGalleries.length})
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {pendingGalleries.map((g) => {
+                          const key = `gal-${g.id}`;
+                          const rejecting = rejectTargetKey === key;
+                          return (
+                            <div
+                              key={g.id}
+                              className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 flex flex-col justify-between"
+                            >
+                              <div>
+                                <img
+                                  src={g.imageUrl}
+                                  alt={g.title}
+                                  className="w-full h-44 object-cover bg-slate-200"
+                                />
+                                <div className="p-3.5 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-[#058fd3]">
+                                      {g.album} • {g.year}
+                                    </span>
+                                    <StatusBadge status={g.status} />
+                                  </div>
+                                  <div className="text-sm font-bold text-[#16163f]">{g.title}</div>
+                                  <div className="text-xs text-slate-500">
+                                    Pengunggah: <strong>{g.authorName || 'Kontributor'}</strong>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="p-3.5 pt-0 space-y-2">
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={moderatingKey === key}
+                                    onClick={() => moderateGallery(g, 'published')}
+                                    className="flex-1 inline-flex items-center justify-center gap-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Setujui</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectTargetKey(rejecting ? null : key);
+                                      setRejectNote('');
+                                    }}
+                                    className="px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold"
+                                  >
+                                    Revisi
+                                  </button>
+                                </div>
+
+                                {rejecting && (
+                                  <div className="space-y-2 pt-1">
+                                    <input
+                                      type="text"
+                                      value={rejectNote}
+                                      onChange={(e) => setRejectNote(e.target.value)}
+                                      placeholder="Alasan revisi foto..."
+                                      className="w-full border border-red-200 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={moderatingKey === key}
+                                      onClick={() =>
+                                        moderateGallery(
+                                          g,
+                                          'rejected',
+                                          rejectNote.trim() || 'Foto kurang jelas / perlu perbaikan keterangan.'
+                                        )
+                                      }
+                                      className="w-full py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                                    >
+                                      Kembalikan ke Siswa
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* TAB 1: POSTS */}
         {tab === 'posts' && (
@@ -287,7 +872,7 @@ export default function AdminDashboardClient({
             >
               <div className="flex items-center justify-between">
                 <h2 className="font-bold text-lg text-[#16163f]">
-                  {editingPostId ? 'Edit Berita' : 'Tambah Berita Baru'}
+                  {editingPostId ? 'Edit Berita' : isStudent ? 'Ajukan Berita Baru' : 'Tambah Berita Baru'}
                 </h2>
                 {editingPostId && (
                   <button
@@ -308,7 +893,7 @@ export default function AdminDashboardClient({
                   value={postTitle}
                   onChange={(e) => setPostTitle(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Judul berita atau pengumuman..."
+                  placeholder="Judul berita atau laporan kegiatan..."
                 />
               </div>
 
@@ -329,20 +914,25 @@ export default function AdminDashboardClient({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Status Pengiriman</label>
                   <select
                     value={postStatus}
-                    onChange={(e) => setPostStatus(e.target.value as 'published' | 'draft')}
+                    onChange={(e) =>
+                      setPostStatus(e.target.value as 'published' | 'pending' | 'draft')
+                    }
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
                   >
-                    <option value="published">Published</option>
-                    <option value="draft">Draft</option>
+                    {canApprove && <option value="published">Langsung Tayangkan</option>}
+                    <option value="pending">Ajukan Persetujuan Guru</option>
+                    <option value="draft">Simpan sebagai Draf</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Gambar Cover</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Gambar Cover (otomatis dikompresi WebP)
+                </label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -352,7 +942,7 @@ export default function AdminDashboardClient({
                   />
                   <label className="cursor-pointer inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Upload</span>
+                    <span>{uploadingFiles ? '...' : 'Upload'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -368,69 +958,100 @@ export default function AdminDashboardClient({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Konten Berita (mendukung teks / HTML)
+                  Isi Berita
                 </label>
-                <textarea
-                  required
-                  rows={8}
+                <RichTextEditor
                   value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono"
-                  placeholder="<p>Tulis isi berita di sini...</p>"
+                  onChange={setPostContent}
+                  resetKey={`${editingPostId ?? 'new'}-${editorKey}`}
+                  onUploadImage={uploadSingleFile}
+                  placeholder="Tulis laporan kegiatan di sini. Gunakan tombol di atas untuk judul, daftar, tautan, tabel, atau menyisipkan foto..."
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={savingPost}
+                disabled={savingPost || uploadingFiles}
                 className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
-                <Plus className="w-4 h-4" />
-                <span>{savingPost ? 'Menyimpan...' : editingPostId ? 'Perbarui Berita' : 'Terbitkan Berita'}</span>
+                {isStudent ? <Send className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                <span>
+                  {savingPost
+                    ? 'Menyimpan...'
+                    : editingPostId
+                      ? isStudent
+                        ? 'Kirim Ulang untuk Persetujuan'
+                        : 'Perbarui Berita'
+                      : isStudent
+                        ? 'Ajukan ke Admin Guru'
+                        : 'Simpan / Terbitkan'}
+                </span>
               </button>
             </form>
 
             <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h2 className="font-bold text-lg text-[#16163f]">Daftar Berita ({posts.length})</h2>
-              <div className="divide-y divide-slate-100 max-h-[75vh] overflow-y-auto">
-                {posts.map((p) => (
-                  <div key={p.id} className="py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={p.coverImage}
-                        alt={p.title}
-                        className="w-16 h-12 rounded-lg object-cover bg-slate-100 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="font-semibold text-sm text-[#16163f] truncate">{p.title}</div>
-                        <div className="text-xs text-slate-500 flex items-center gap-2">
-                          <span className="text-[#058fd3] font-medium">{p.category}</span>
-                          <span>•</span>
-                          <span>{p.status}</span>
+              <h2 className="font-bold text-lg text-[#16163f]">
+                {isStudent ? `Kiriman Berita Saya (${visiblePosts.length})` : `Daftar Berita (${visiblePosts.length})`}
+              </h2>
+              {visiblePosts.length === 0 ? (
+                <p className="text-sm text-slate-500 py-8 text-center">
+                  Belum ada berita. Gunakan formulir di sebelah kiri untuk membuat berita baru.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 max-h-[75vh] overflow-y-auto">
+                  {visiblePosts.map((p) => {
+                    const lockedForStudent = isStudent && p.status === 'published';
+                    return (
+                      <div key={p.id} className="py-3 space-y-2">
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={p.coverImage}
+                              alt={p.title}
+                              className="w-16 h-12 rounded-lg object-cover bg-slate-100 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm text-[#16163f] truncate">{p.title}</div>
+                              <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                                <span className="text-[#058fd3] font-medium">{p.category}</span>
+                                <StatusBadge status={p.status} />
+                                {p.authorName && (
+                                  <span className="text-[11px] text-slate-400">oleh {p.authorName}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          {!lockedForStudent && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => startEditPost(p)}
+                                className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#058fd3]"
+                                title="Edit"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deletePost(p.id)}
+                                className="p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600"
+                                title="Hapus"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
                         </div>
+                        {p.status === 'rejected' && p.reviewNote && (
+                          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800">
+                            <strong>Catatan Admin Guru ({p.reviewedBy || 'Guru'}):</strong> {p.reviewNote}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => startEditPost(p)}
-                        className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#058fd3]"
-                        title="Edit"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deletePost(p.id)}
-                        className="p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600"
-                        title="Hapus"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -442,94 +1063,386 @@ export default function AdminDashboardClient({
               onSubmit={addGallery}
               className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
             >
-              <h2 className="font-bold text-lg text-[#16163f]">Tambah Foto Galeri</h2>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Album</label>
-                <select
-                  value={galAlbum}
-                  onChange={(e) => setGalAlbum(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                >
-                  <option value="TGM">TGM</option>
-                  <option value="SISPALA">SISPALA</option>
-                  <option value="Kegiatan Sekolah">Kegiatan Sekolah</option>
-                  <option value="Prestasi">Prestasi</option>
-                </select>
+                <h2 className="font-bold text-lg text-[#16163f]">
+                  {isStudent ? 'Unggah Dokumentasi Kegiatan' : 'Tambah Foto Galeri'}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Pilih hingga 6 foto terbaik per kegiatan. Foto otomatis dikonversi menjadi WebP ringan.
+                </p>
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Ekskul / Album</label>
+                  <select
+                    value={galAlbum}
+                    onChange={(e) => setGalAlbum(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  >
+                    {DEFAULT_EKSKUL_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Lainnya...</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Tahun Terbit</label>
+                  <input
+                    type="number"
+                    min={2020}
+                    max={2099}
+                    required
+                    value={galYear}
+                    onChange={(e) => setGalYear(Number(e.target.value) || new Date().getFullYear())}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              {galAlbum === '__custom__' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Nama Ekskul / Kegiatan Baru
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={galCustomAlbum}
+                    onChange={(e) => setGalCustomAlbum(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                    placeholder="Contoh: PMR / Teater / Basket..."
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Judul / Keterangan</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Judul / Keterangan Kegiatan</label>
                 <input
                   type="text"
                   required
                   value={galTitle}
                   onChange={(e) => setGalTitle(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Contoh: Upacara Bendera..."
+                  placeholder="Contoh: Pelantikan Pengurus OSIS 2026..."
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">URL Gambar</label>
-                <div className="flex gap-2">
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Upload Foto (maks. 6 foto, otomatis WebP)
+                </label>
+                <label className="cursor-pointer w-full flex items-center justify-center gap-2 bg-[#F4F9FF] hover:bg-sky-100 text-[#015F91] px-3 py-3 rounded-xl text-xs font-bold border border-dashed border-[#058fd3]/50 transition-colors">
+                  <Upload className="w-4 h-4" />
+                  <span>
+                    {uploadingFiles
+                      ? 'Mengompresi & Mengunggah...'
+                      : `Pilih Foto dari Perangkat (${galUrls.length}/6)`}
+                  </span>
                   <input
-                    type="text"
-                    required
-                    value={galUrl}
-                    onChange={(e) => setGalUrl(e.target.value)}
-                    className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
-                    placeholder="/uploads/..."
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files.length > 0) {
+                        void handleMultiGalleryUpload(e.target.files);
+                      }
+                    }}
                   />
-                  <label className="cursor-pointer inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Upload</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleUpload(f, setGalUrl);
-                      }}
-                    />
-                  </label>
-                </div>
+                </label>
+
+                {galUrls.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {galUrls.map((url, idx) => (
+                      <div key={url + idx} className="relative rounded-lg overflow-hidden border border-slate-200 aspect-square bg-slate-100">
+                        <img src={url} alt="" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setGalUrls((prev) => prev.filter((_, i) => i !== idx))}
+                          className="absolute top-1 right-1 bg-black/70 text-white rounded-full p-1 hover:bg-red-600"
+                          title="Hapus foto ini"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={galUrlInput}
+                  onChange={(e) => setGalUrlInput(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                  placeholder="Atau tempel URL foto (/uploads/...)"
+                />
               </div>
+
               <button
                 type="submit"
-                disabled={savingGal}
-                className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm"
+                disabled={savingGal || uploadingFiles}
+                className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
               >
-                {savingGal ? 'Menyimpan...' : 'Tambah ke Galeri'}
+                {isStudent ? <Send className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                <span>
+                  {savingGal
+                    ? 'Menyimpan...'
+                    : isStudent
+                      ? 'Ajukan ke Admin Guru'
+                      : 'Terbitkan ke Galeri'}
+                </span>
               </button>
             </form>
 
-            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {galleries.map((g) => (
-                  <div key={g.id} className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
-                    <img src={g.imageUrl} alt={g.title} className="w-full h-36 object-cover" />
-                    <div className="p-3 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[#058fd3]">{g.album}</div>
-                        <div className="text-xs font-semibold text-[#16163f] truncate">{g.title}</div>
+            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-lg text-[#16163f]">
+                  {isStudent
+                    ? `Dokumentasi Saya (${visibleGalleries.length})`
+                    : `Semua Foto Galeri (${visibleGalleries.length})`}
+                </h2>
+                <Link
+                  href="/galeri"
+                  target="_blank"
+                  className="text-xs font-semibold text-[#058fd3] hover:underline"
+                >
+                  Lihat Halaman Arsip Publik →
+                </Link>
+              </div>
+
+              {visibleGalleries.length === 0 ? (
+                <p className="text-sm text-slate-500 py-10 text-center">
+                  Belum ada foto dokumentasi. Unggah foto melalui formulir di samping.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {visibleGalleries.map((g) => {
+                    const lockedForStudent = isStudent && g.status === 'published';
+                    return (
+                      <div key={g.id} className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 flex flex-col justify-between">
+                        <div>
+                          <img src={g.imageUrl} alt={g.title} className="w-full h-36 object-cover" />
+                          <div className="p-3 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-[#058fd3]">
+                                {g.album} • {g.year}
+                              </span>
+                              <StatusBadge status={g.status} />
+                            </div>
+                            <div className="text-xs font-semibold text-[#16163f] line-clamp-1">{g.title}</div>
+                            {g.authorName && (
+                              <div className="text-[11px] text-slate-400">oleh {g.authorName}</div>
+                            )}
+                          </div>
+                        </div>
+
+                        {g.status === 'rejected' && g.reviewNote && (
+                          <div className="mx-3 mb-2 rounded-lg bg-red-50 border border-red-200 p-2 text-[11px] text-red-800">
+                            <strong>Revisi:</strong> {g.reviewNote}
+                          </div>
+                        )}
+
+                        {!lockedForStudent && (
+                          <div className="px-3 pb-3 flex items-center justify-end gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setEditingGallery(g)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#058fd3] hover:text-[#16163f]"
+                              title="Edit detail & foto"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteGallery(g.id)}
+                              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-red-600"
+                              title="Hapus"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteGallery(g.id)}
-                        className="p-1.5 text-slate-500 hover:text-red-600"
-                        title="Hapus"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB STRUKTUR ORGANISASI */}
+        {tab === 'struktur' && canApprove && (
+          <OrgStructureAdminTab
+            initialData={parseOrgStructure(settings.orgStructureJson)}
+            uploadFile={uploadSingleFile}
+            onSave={saveOrgStructure}
+          />
+        )}
+
+        {/* TAB 3: USERS (AKUN PENGELOLA & SISWA) */}
+        {tab === 'users' && canApprove && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={createUser}
+              className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
+            >
+              <div>
+                <h2 className="font-bold text-lg text-[#16163f]">Buat Akun Pengelola</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Berikan 1 akun per unit/ekskul siswa (OSIS, Jurnalistik, TGM, SISPALA). Kiriman mereka otomatis masuk ke antrean persetujuan guru.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Username Login</label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  placeholder="Contoh: osis_dosman atau jurnalistik"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Tampilan / Penanggung Jawab</label>
+                <input
+                  type="text"
+                  required
+                  value={newFullName}
+                  onChange={(e) => setNewFullName(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  placeholder="Contoh: Tim Dokumentasi OSIS"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Role Akses</label>
+                  <select
+                    value={isSuperAdmin ? newUserRole : 'kontributor_siswa'}
+                    onChange={(e) => setNewUserRole(e.target.value as UserRole)}
+                    disabled={!isSuperAdmin}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm disabled:bg-slate-100"
+                  >
+                    <option value="kontributor_siswa">Kontributor Siswa</option>
+                    {isSuperAdmin && <option value="admin_guru">Admin Guru (Moderator)</option>}
+                    {isSuperAdmin && <option value="superadmin">Super Admin</option>}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Unit / Ekskul</label>
+                  <input
+                    type="text"
+                    value={newUnit}
+                    onChange={(e) => setNewUnit(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                    placeholder="OSIS / TGM / Humas"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Kata Sandi Awal (min. 6 karakter)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  placeholder="Minimal 6 karakter"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingUser}
+                className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>{savingUser ? 'Membuat Akun...' : 'Buat Akun Pengguna'}</span>
+              </button>
+            </form>
+
+            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h2 className="font-bold text-lg text-[#16163f]">Daftar Akun Pengelola ({users.length})</h2>
+              <div className="divide-y divide-slate-100">
+                {users.map((u) => {
+                  const canManageTarget = isSuperAdmin || u.role === 'kontributor_siswa';
+                  return (
+                    <div key={u.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm text-[#16163f]">{u.name}</span>
+                          <span className="text-xs font-mono text-slate-500">@{u.username}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${u.role === 'superadmin'
+                              ? 'bg-purple-50 text-purple-700 border-purple-200'
+                              : u.role === 'admin_guru'
+                                ? 'bg-sky-50 text-[#015F91] border-sky-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                          >
+                            {u.role === 'superadmin'
+                              ? 'Super Admin'
+                              : u.role === 'admin_guru'
+                                ? 'Admin Guru'
+                                : 'Kontributor Siswa'}
+                          </span>
+                          {!u.isActive && (
+                            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200">
+                              Nonaktif
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          Unit: {u.unit || '-'} • Dibuat {new Date(u.createdAt).toLocaleDateString('id-ID')}
+                        </div>
+                      </div>
+
+                      {canManageTarget && u.id !== adminUserId && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleUserActive(u)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${u.isActive
+                              ? 'border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100'
+                              : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                              }`}
+                          >
+                            {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteUser(u)}
+                            className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
+                            title="Hapus akun"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: SETTINGS */}
-        {tab === 'settings' && (
+        {/* TAB 4: SETTINGS */}
+        {tab === 'settings' && canApprove && (
           <form
             onSubmit={saveSettings}
             className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-5 max-w-4xl"
@@ -592,6 +1505,38 @@ export default function AdminDashboardClient({
             </div>
 
             <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Foto Kepala Sekolah (Beranda)</label>
+              <div className="flex items-center gap-3">
+                {settings.kepsekPhoto && (
+                  <img
+                    src={settings.kepsekPhoto}
+                    alt="Foto Kepala Sekolah"
+                    className="w-12 h-14 rounded-lg object-cover object-top border border-slate-200 shrink-0"
+                  />
+                )}
+                <input
+                  type="text"
+                  value={settings.kepsekPhoto || ''}
+                  onChange={(e) => setSettings((s) => ({ ...s, kepsekPhoto: e.target.value }))}
+                  className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                />
+                <label className="cursor-pointer inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Ganti Foto</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleUpload(f, (url) => setSettings((s) => ({ ...s, kepsekPhoto: url })));
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Sekapur Sirih Kepala Sekolah</label>
               <textarea
                 rows={4}
@@ -605,7 +1550,7 @@ export default function AdminDashboardClient({
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Tampilkan Popup Beranda</label>
                 <select
-                  value={settings.popupEnabled || 'true'}
+                  value={settings.popupEnabled || 'false'}
                   onChange={(e) => setSettings((s) => ({ ...s, popupEnabled: e.target.value }))}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
                 >
@@ -635,8 +1580,8 @@ export default function AdminDashboardClient({
           </form>
         )}
 
-        {/* TAB 4: NEWSLETTER */}
-        {tab === 'newsletter' && (
+        {/* TAB 5: NEWSLETTER */}
+        {tab === 'newsletter' && canApprove && (
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
             <h2 className="font-bold text-lg text-[#16163f] mb-4">Daftar Email Newsletter ({subscribers.length})</h2>
             {subscribers.length === 0 ? (
@@ -670,6 +1615,21 @@ export default function AdminDashboardClient({
           </div>
         )}
       </div>
+
+      {editingGallery && (
+        <GalleryEditModal
+          item={editingGallery}
+          canApprove={canApprove}
+          albumOptions={DEFAULT_EKSKUL_OPTIONS}
+          uploadFile={uploadSingleFile}
+          onClose={() => setEditingGallery(null)}
+          onSaved={(updated) => {
+            setGalleries((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
+            setEditingGallery(null);
+            notify('Detail foto galeri berhasil diperbarui');
+          }}
+        />
+      )}
     </div>
   );
 }

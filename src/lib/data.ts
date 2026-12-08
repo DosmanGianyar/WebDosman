@@ -1,4 +1,5 @@
 import wpSeedRaw from '@/data/wp-seed.json';
+import { isLocalFallbackMode, readLocalStore } from './localStore';
 import { prisma } from './prisma';
 
 export interface StatSlide {
@@ -18,6 +19,10 @@ export interface PostDTO {
   coverImage: string;
   status: string;
   publishedAt: string;
+  authorId?: number | null;
+  authorName?: string;
+  reviewedBy?: string;
+  reviewNote?: string;
 }
 
 export interface PageDTO {
@@ -32,6 +37,13 @@ export interface GalleryDTO {
   album: string;
   title: string;
   imageUrl: string;
+  year: number;
+  eventDate: string;
+  status: string;
+  authorId?: number | null;
+  authorName?: string;
+  reviewedBy?: string;
+  reviewNote?: string;
   sortOrder: number;
 }
 
@@ -57,7 +69,15 @@ const wpSeed = wpSeedRaw as {
   settings: SiteSettingsMap;
   posts: Array<Omit<PostDTO, 'id'>>;
   pages: Array<Omit<PageDTO, 'id'>>;
-  galleries: Array<Omit<GalleryDTO, 'id'>>;
+  galleries: Array<{
+    album: string;
+    title: string;
+    imageUrl: string;
+    sortOrder: number;
+    year?: number;
+    eventDate?: string;
+    status?: string;
+  }>;
   apps: Array<{ name: string; img: string; url: string }>;
   menus: MenuItemDTO[];
 };
@@ -93,7 +113,9 @@ export function getMenuTree(): Array<MenuItemDTO & { children: MenuItemDTO[] }> 
 
 export async function getSiteSettings(): Promise<SiteSettingsMap> {
   const base = getSeedSettings();
-  if (!process.env.DATABASE_URL) return base;
+  if (isLocalFallbackMode()) {
+    return { ...base, ...readLocalStore().settings };
+  }
   try {
     const rows = await prisma.siteSetting.findMany();
     for (const r of rows) {
@@ -103,6 +125,46 @@ export async function getSiteSettings(): Promise<SiteSettingsMap> {
   } catch {
     return base;
   }
+}
+
+function stripWpNoise(html: string): string {
+  if (!html) return '';
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<cite[\s\S]*?<\/cite>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<blockquote[^>]*instagram\.com[\s\S]*?<\/blockquote>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/@charset[^;]*;/gi, ' ')
+    .replace(/[.#][a-zA-Z0-9_-]+[^{]{0,120}\{[^}]*\}/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;|&#8220;|&ldquo;|&#8221;|&rdquo;/gi, '"')
+    .replace(/&#8217;|&rsquo;/gi, "'")
+    .replace(/&#8211;|&ndash;|&#8212;|&mdash;/gi, '-')
+    .replace(/&hellip;/gi, '...')
+    .replace(/\b(?:Download|Linktree|View this post on Instagram)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function formatCleanPostExcerpt(
+  rawExcerpt: string,
+  rawContent: string,
+  title: string
+): string {
+  const e1 = stripWpNoise(rawExcerpt);
+  const isBad = (s: string) =>
+    !s || s.length < 25 || /elementor|@charset|\{[^}]*:/i.test(s);
+  let chosen = !isBad(e1) ? e1 : stripWpNoise(rawContent);
+  if (isBad(chosen)) {
+    chosen = `Informasi resmi, publikasi kegiatan, dan lampiran dokumen terkait ${title} di SMA Negeri 1 Gianyar.`;
+  }
+  return chosen.length > 155
+    ? chosen.slice(0, 152).replace(/\s+\S*$/, '') + '…'
+    : chosen;
 }
 
 export async function getPosts(options?: {
@@ -135,23 +197,46 @@ export async function getPosts(options?: {
           id: r.id,
           slug: r.slug,
           title: r.title,
-          excerpt: r.excerpt,
+          excerpt: options?.includeDrafts
+            ? r.excerpt
+            : formatCleanPostExcerpt(r.excerpt, r.content, r.title),
           content: r.content,
           category: r.category,
           coverImage: r.coverImage,
           status: r.status,
           publishedAt: r.publishedAt.toISOString(),
+          authorId: r.authorId,
+          authorName: r.authorName,
+          reviewedBy: r.reviewedBy,
+          reviewNote: r.reviewNote,
         }));
       }
     } catch {
-      // Fallback ke wp-seed.json saat lokal tanpa koneksi MariaDB
+      // Fallback ke store lokal jika MariaDB gagal
     }
   }
 
-  let items = (wpSeed.posts || []).map((p, idx) => ({
-    id: idx + 1,
-    ...p,
+  let items = readLocalStore().posts.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    excerpt: options?.includeDrafts
+      ? p.excerpt
+      : formatCleanPostExcerpt(p.excerpt, p.content, p.title),
+    content: p.content,
+    category: p.category,
+    coverImage: p.coverImage,
+    status: p.status,
+    publishedAt: p.publishedAt,
+    authorId: p.authorId,
+    authorName: p.authorName,
+    reviewedBy: p.reviewedBy,
+    reviewNote: p.reviewNote,
   }));
+  if (!options?.includeDrafts) {
+    items = items.filter((i) => i.status === 'published');
+  }
+  items.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   if (cat && cat !== 'Semua') {
     items = items.filter((i) => i.category.toLowerCase() === cat.toLowerCase());
   }
@@ -179,15 +264,19 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           coverImage: r.coverImage,
           status: r.status,
           publishedAt: r.publishedAt.toISOString(),
+          authorId: r.authorId,
+          authorName: r.authorName,
+          reviewedBy: r.reviewedBy,
+          reviewNote: r.reviewNote,
         };
       }
     } catch {
       // fallback below
     }
   }
-  const idx = wpSeed.posts.findIndex((p) => p.slug === slug);
-  if (idx === -1) return null;
-  return { id: idx + 1, ...wpSeed.posts[idx] };
+  const found = readLocalStore().posts.find((p) => p.slug === slug);
+  if (!found) return null;
+  return { ...found };
 }
 
 export async function getPageBySlug(slug: string): Promise<PageDTO | null> {
@@ -204,18 +293,62 @@ export async function getPageBySlug(slug: string): Promise<PageDTO | null> {
   return { id: idx + 1, ...wpSeed.pages[idx] };
 }
 
-export async function getGalleries(): Promise<GalleryDTO[]> {
+export function inferGalleryYear(imageUrl: string, fallbackYear?: number): number {
+  if (
+    typeof fallbackYear === 'number' &&
+    Number.isFinite(fallbackYear) &&
+    fallbackYear >= 2000 &&
+    fallbackYear <= 2100
+  ) {
+    return Math.round(fallbackYear);
+  }
+  const match = imageUrl.match(/\/uploads\/(20\d{2})\//);
+  if (match) return Number(match[1]);
+  return new Date().getFullYear();
+}
+
+export async function getGalleries(options?: {
+  includeUnpublished?: boolean;
+}): Promise<GalleryDTO[]> {
   if (process.env.DATABASE_URL) {
     try {
       const rows = await prisma.galleryItem.findMany({
-        orderBy: [{ sortOrder: 'asc' }, { id: 'desc' }],
+        where: options?.includeUnpublished ? {} : { status: 'published' },
+        orderBy: [{ year: 'desc' }, { sortOrder: 'asc' }, { id: 'desc' }],
       });
-      if (rows.length > 0) return rows;
+      if (rows.length > 0 || options?.includeUnpublished) {
+        return rows.map((g) => ({
+          id: g.id,
+          album: g.album,
+          title: g.title,
+          imageUrl: g.imageUrl,
+          year: inferGalleryYear(g.imageUrl, g.year),
+          eventDate: g.eventDate.toISOString(),
+          status: g.status,
+          authorId: g.authorId,
+          authorName: g.authorName,
+          reviewedBy: g.reviewedBy,
+          reviewNote: g.reviewNote,
+          sortOrder: g.sortOrder,
+        }));
+      }
     } catch {
       // fallback below
     }
   }
-  return (wpSeed.galleries || []).map((g, idx) => ({ id: idx + 1, ...g }));
+  let localGalleries = readLocalStore().galleries.map((g) => ({
+    ...g,
+    year: inferGalleryYear(g.imageUrl, g.year),
+  }));
+  if (!options?.includeUnpublished) {
+    localGalleries = localGalleries.filter((g) => g.status === 'published');
+  }
+  localGalleries.sort((a, b) => {
+    if (b.year !== a.year) return b.year - a.year;
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    return b.id - a.id;
+  });
+  return localGalleries;
 }
 
 export async function getAppShortcuts(): Promise<AppShortcutDTO[]> {
