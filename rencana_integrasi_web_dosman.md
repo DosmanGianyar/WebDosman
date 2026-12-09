@@ -501,16 +501,24 @@ Belum dapat dilakukan pada pengujian ini:
 
 ## Status Deployment Phase 9 — 9 Desember 2026
 
-Status: **belum dimulai untuk integrasi SIMAK production**.
+Status: **aplikasi WebDosman berhasil di-deploy; integrasi SIMAK production belum dimulai**.
+
+Hasil deploy CT 115:
+
+- Commit `0fbfad1` berhasil diambil dengan fast-forward dan production build berhasil.
+- PM2 `website-dosman` kembali online setelah reload.
+- Smoke test: halaman utama HTTP `200`; halaman editor mengarahkan ke login HTTP `307`; endpoint sinkronisasi tanpa autentikasi menolak dengan HTTP `401`.
+- Tidak menjalankan `prisma db push` dan tidak menjalankan sinkronisasi akun production.
+- Perubahan lokal `package-lock.json` di server dipertahankan dan tidak dimasukkan ke deployment.
 
 Penghambat sebelum uji coba satu ekstrakurikuler:
 
-- `SIMAK_API_BASE_URL` dan `SIMAK_API_KEY` belum tersedia pada environment lokal; alamat HTTPS dan API key production harus disiapkan melalui secret manager/server, bukan repository.
+- `SIMAK_API_BASE_URL` dan `SIMAK_API_KEY` belum tersedia pada runtime production; atur melalui secret manager/server, bukan repository atau chat.
 - Snapshot SIMAK yang terakhir diverifikasi belum memiliki data ekstrakurikuler untuk pilot.
-- Akses SSH CT 115 menolak key komputer yang tersedia; deployment perlu dilakukan setelah akses SSH interaktif tersedia.
-- Belum ada sinkronisasi akun atau perubahan integrasi yang dijalankan terhadap database production.
+- Allowlist IP dan endpoint HTTPS production perlu dikonfirmasi.
+- Rollback transaksi MySQL serta sinkronisasi nyata belum diuji.
 
-Jangan lanjutkan sinkronisasi production sebelum endpoint HTTPS, API key, allowlist IP, data pilot, dan akses deploy diverifikasi.
+Jangan jalankan sinkronisasi production sebelum endpoint HTTPS, API key, allowlist IP, dan data pilot diverifikasi.
 
 ## Arsitektur Rekomendasi
 
