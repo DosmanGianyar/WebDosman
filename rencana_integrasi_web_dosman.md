@@ -307,6 +307,31 @@ Batas Phase 4:
 
 **Output:** satu sumber autentikasi dengan sesi terpisah untuk setiap aplikasi.
 
+## Kemajuan Implementasi Phase 5 — 9 Desember 2026
+
+Status: **implementasi login terintegrasi selesai pada source code**.
+
+Perubahan login Website DOSMAN:
+
+- Akun manual tetap memverifikasi password melalui `passwordHash` Website.
+- Akun dengan `externalSource = simak` memverifikasi login melalui endpoint SIMAK:
+  - `POST /api/v1/integration/web-dosman/auth/verify`.
+- Password SIMAK tidak disalin atau disimpan sebagai teks di Website DOSMAN.
+- Password yang berubah di SIMAK langsung berlaku pada login Website setelah API tersedia.
+- Akun dinonaktifkan di SIMAK atau ditolak API tidak dapat membuat session Website.
+- Nama dan unit ekstrakurikuler hasil verifikasi diperbarui pada metadata akun Website.
+- Timeout koneksi SIMAK: 10 detik.
+- Kegagalan koneksi menghasilkan HTTP `503`, bukan fallback password acak sinkronisasi.
+
+Variabel environment yang digunakan:
+
+```dotenv
+SIMAK_API_BASE_URL=https://<alamat-simak>
+SIMAK_API_KEY=<api-key-integrasi-rahasia>
+```
+
+Belum dilakukan pengujian login dengan akun SIMAK nyata hingga API dan credential integrasi tersedia pada server pengujian/production.
+
 ## Fase 6 — Pembatasan Hak Konten
 
 ### Ketua dan Pengelola Konten Siswa
