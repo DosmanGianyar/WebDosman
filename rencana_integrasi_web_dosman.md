@@ -176,6 +176,41 @@ Proteksi wajib:
 
 **Output:** API autentikasi dan sinkronisasi read-only yang aman.
 
+## Kemajuan Implementasi Phase 3 — 9 Desember 2026
+
+Status: **selesai dan diuji secara lokal**.
+
+Endpoint yang ditambahkan pada SIMAK:
+
+- `POST /api/v1/integration/web-dosman/auth/verify`
+- `GET /api/v1/integration/web-dosman/extracurricular-managers`
+
+Proteksi:
+
+- Header wajib: `X-Integration-Key`.
+- API key dibaca dari `WEB_DOSMAN_INTEGRATION_API_KEY`.
+- IP boleh dibatasi melalui `WEB_DOSMAN_ALLOWED_IPS`.
+- Rate limit: 60 permintaan per menit.
+- Password tidak dikembalikan atau dicatat oleh response API.
+
+Respons sinkronisasi hanya berisi:
+
+- ID eksternal ekstrakurikuler.
+- Nama dan status ekstrakurikuler.
+- ID/Nama/NIS/NISN ketua dan pengelola konten.
+- ID/Nama/NIP/email pembina.
+- Status aktif dan hak pengelola konten.
+
+Pengujian lokal berhasil:
+
+- Endpoint sinkronisasi dapat dipanggil dengan API key valid.
+- API key kosong atau salah menghasilkan HTTP `401`.
+- Verifikasi credential salah menghasilkan HTTP `401`.
+- Sintaks controller, middleware, konfigurasi, dan route lolos pemeriksaan.
+- Route terdaftar sebagai `POST` dan `GET` pada prefix `/api/v1/integration/web-dosman`.
+
+Belum diuji dengan data ekstrakurikuler nyata karena database produksi tidak memiliki data ekstra pada snapshot awal. Pengujian data nyata tetap dilakukan setelah data tersedia dan API terpasang pada server produksi.
+
 ## Fase 4 — Sinkronisasi ke Website DOSMAN
 
 Tambahkan metadata sumber pada akun Website DOSMAN:
