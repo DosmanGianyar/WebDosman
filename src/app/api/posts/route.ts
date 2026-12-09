@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, normalizeRole, requireAdmin } from '@/lib/auth';
+import { canApproveContent, canManageUnit, normalizeRole, requireAdmin } from '@/lib/auth';
+import { parseUnits } from '@/lib/simak';
 import { getPosts } from '@/lib/data';
 
 function slugify(input: string): string {
@@ -64,22 +65,36 @@ export async function POST(req: Request) {
       rawExcerpt || plainText.slice(0, 175) + (plainText.length > 175 ? '...' : '');
 
     const role = normalizeRole(admin.role);
+    const adminUnits = parseUnits(admin.unit);
+    const requestedUnit = String(body.unit || '').trim();
+    const unit =
+      role === 'kontributor_siswa'
+        ? requestedUnit || adminUnits[0] || ''
+        : requestedUnit;
+
+    if (role === 'kontributor_siswa') {
+      if (adminUnits.length === 0) {
+        return NextResponse.json(
+          { error: 'Akun kontributor belum memiliki unit ekstrakurikuler aktif' },
+          { status: 403 }
+        );
+      }
+      if (!canManageUnit(admin.role, admin.unit, unit)) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat mengirim berita untuk unit organisasi/ekstrakurikuler Anda sendiri' },
+          { status: 403 }
+        );
+      }
+    }
+
     const authorLabel =
-      role === 'kontributor_siswa' && admin.unit
-        ? `${admin.name} (${admin.unit})`
+      role === 'kontributor_siswa' && unit
+        ? `${admin.name} (${unit})`
         : admin.name || admin.username;
     const reviewedBy = isApprover && status === 'published' ? admin.name || admin.username : '';
     const publishedAtIso = body.publishedAt
       ? new Date(body.publishedAt).toISOString()
       : new Date().toISOString();
-    const unit = role === 'kontributor_siswa' ? admin.unit || '' : '';
-
-    if (role === 'kontributor_siswa' && !admin.unit) {
-      return NextResponse.json(
-        { error: 'Akun kontributor belum memiliki unit ekstrakurikuler aktif' },
-        { status: 403 }
-      );
-    }
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();

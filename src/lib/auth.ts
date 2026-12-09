@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
+import { matchesAnyUnit } from '@/lib/simak';
 
 export const SESSION_COOKIE_NAME = 'dosman_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -90,8 +91,5 @@ export async function requireAdmin(): Promise<SessionPayload | null> {
 
 export function canManageUnit(role?: string | null, adminUnit?: string | null, contentUnit?: string | null): boolean {
   if (canApproveContent(role)) return true;
-  const normalizedAdminUnit = String(adminUnit || '').trim().toLowerCase();
-  const normalizedContentUnit = String(contentUnit || '').trim().toLowerCase();
-  return Boolean(normalizedAdminUnit) && Boolean(normalizedContentUnit)
-    && normalizedAdminUnit === normalizedContentUnit;
+  return matchesAnyUnit(adminUnit, contentUnit);
 }

@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import {
   createSessionToken,
+  hashPassword,
   normalizeRole,
   SESSION_COOKIE_NAME,
   verifyPassword,
 } from '@/lib/auth';
+import { buildSimakApiUrl, formatUnits } from '@/lib/simak';
 
 interface SimakVerifyResponse {
   valid: boolean;
@@ -15,8 +18,28 @@ interface SimakVerifyResponse {
   username?: string;
   role?: string;
   is_active?: boolean;
-  extracurriculars?: Array<{ external_id: string; name: string; role: string }>;
+  extracurriculars?: Array<{ external_id: string; name: string; unit_type?: string; role: string }>;
   message?: string;
+}
+
+function deriveLocalRole(verification: SimakVerifyResponse): {
+  localRole: 'admin_guru' | 'kontributor_siswa';
+  externalRole: string;
+} {
+  const extras = Array.isArray(verification.extracurriculars) ? verification.extracurriculars : [];
+  const isStaff =
+    ['guru', 'pegawai', 'admin_kesiswaan', 'admin_humas'].includes(verification.role || '') ||
+    extras.some((extra) => extra.role === 'pembina');
+
+  if (isStaff) {
+    return { localRole: 'admin_guru', externalRole: 'pembina' };
+  }
+
+  const hasKetua = extras.some((extra) => extra.role === 'ketua');
+  return {
+    localRole: 'kontributor_siswa',
+    externalRole: hasKetua ? 'ketua' : 'pengelola_konten',
+  };
 }
 
 export async function POST(req: Request) {
@@ -33,16 +56,11 @@ export async function POST(req: Request) {
       ? readLocalStore().users.find((u) => u.username === username) || null
       : await prisma.adminUser.findUnique({ where: { username } });
 
-    if (!localUser) {
-      return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
-    }
-
-    if (localUser.isActive === false) {
-      return NextResponse.json(
-        { error: 'Akun ini sedang dinonaktifkan. Hubungi Admin Guru/IT.' },
-        { status: 403 }
-      );
-    }
+    const simakUrl = buildSimakApiUrl('/v1/integration/web-dosman/auth/verify');
+    const apiKey = String(process.env.SIMAK_API_KEY || '').trim();
+    const shouldVerifyWithSimak = Boolean(
+      localUser ? 'externalSource' in localUser && localUser.externalSource === 'simak' : simakUrl && apiKey
+    );
 
     let effectiveUser: {
       id: number;
@@ -50,19 +68,10 @@ export async function POST(req: Request) {
       name: string;
       role: string;
       unit: string;
-    } = {
-      id: localUser.id,
-      username: localUser.username,
-      name: localUser.name,
-      role: localUser.role,
-      unit: localUser.unit,
-    };
+    } | null = null;
 
-    if ('externalSource' in localUser && localUser.externalSource === 'simak') {
-      const baseUrl = String(process.env.SIMAK_API_BASE_URL || '').replace(/\/+$/, '');
-      const apiKey = String(process.env.SIMAK_API_KEY || '');
-
-      if (!baseUrl || !apiKey) {
+    if (shouldVerifyWithSimak) {
+      if (!simakUrl || !apiKey) {
         return NextResponse.json(
           { error: 'Integrasi SIMAK belum dikonfigurasi. Hubungi Administrator.' },
           { status: 503 }
@@ -71,7 +80,7 @@ export async function POST(req: Request) {
 
       let response: Response;
       try {
-        response = await fetch(`${baseUrl}/v1/integration/web-dosman/auth/verify`, {
+        response = await fetch(simakUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -88,12 +97,27 @@ export async function POST(req: Request) {
         );
       }
 
-      const verification = await response.json().catch(() => null) as SimakVerifyResponse | null;
+      const verification = (await response.json().catch(() => null)) as SimakVerifyResponse | null;
       if (!response.ok || !verification?.valid) {
         if (response.status === 401) {
           return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
         }
         if (response.status === 403) {
+          if (localUser && 'externalSource' in localUser && localUser.externalSource === 'simak') {
+            if (isLocalFallbackMode()) {
+              const store = readLocalStore();
+              const target = store.users.find((u) => u.id === localUser.id);
+              if (target) {
+                target.isActive = false;
+                writeLocalStore(store);
+              }
+            } else {
+              await prisma.adminUser.update({
+                where: { id: localUser.id },
+                data: { isActive: false },
+              });
+            }
+          }
           return NextResponse.json(
             { error: verification?.message || 'Akun tidak berhak mengelola konten Web DOSMAN' },
             { status: 403 }
@@ -102,55 +126,138 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Verifikasi akun SIMAK gagal' }, { status: 502 });
       }
 
-      if (verification.is_active === false) {
+      const extras = Array.isArray(verification.extracurriculars)
+        ? verification.extracurriculars
+        : [];
+      const unit = formatUnits(extras.map((extra) => extra.name));
+
+      if (verification.is_active === false || !unit) {
         return NextResponse.json(
-          { error: 'Akun ini sedang dinonaktifkan di SIMAK.' },
+          { error: 'Akun ini belum aktif sebagai pengurus atau pembina unit di SIMAK.' },
           { status: 403 }
         );
       }
 
-      const extras = Array.isArray(verification.extracurriculars)
-        ? verification.extracurriculars
-        : [];
-      const unit = extras.map((extra) => extra.name).filter(Boolean).join(', ');
+      const { localRole, externalRole } = deriveLocalRole(verification);
+      const canonicalUsername = String(verification.username || localUser?.username || username).trim();
+      const externalId = verification.external_id ? String(verification.external_id) : localUser?.externalId || '';
+      const displayName = String(verification.name || localUser?.name || canonicalUsername).trim();
 
       if (isLocalFallbackMode()) {
         const store = readLocalStore();
-        const target = store.users.find((u) => u.id === localUser.id);
+        let target =
+          (externalId
+            ? store.users.find((u) => u.externalSource === 'simak' && u.externalId === externalId)
+            : undefined) ||
+          store.users.find((u) => u.username === canonicalUsername) ||
+          (localUser ? store.users.find((u) => u.id === localUser.id) : undefined);
+
         if (target) {
-          target.name = verification.name || target.name;
-          target.unit = unit || target.unit;
-          target.externalId = verification.external_id || target.externalId;
+          target.username = canonicalUsername;
+          target.name = displayName;
+          target.role = localRole;
+          target.unit = unit;
+          target.isActive = true;
+          target.externalSource = 'simak';
+          target.externalId = externalId;
+          target.externalRole = externalRole;
           target.lastSyncedAt = new Date().toISOString();
-          writeLocalStore(store);
-        }
-        effectiveUser = target || localUser;
-      } else {
-        const updated = await prisma.adminUser.update({
-          where: { id: localUser.id },
-          data: {
-            name: verification.name || localUser.name,
-            unit: unit || localUser.unit,
-            externalId: verification.external_id || localUser.externalId,
-            lastSyncedAt: new Date(),
-          },
-          select: {
-            id: true,
-            username: true,
-            name: true,
-            role: true,
-            unit: true,
+        } else {
+          target = {
+            id: store.nextIds.user++,
+            username: canonicalUsername,
+            name: displayName,
+            passwordHash: await hashPassword(crypto.randomBytes(24).toString('hex')),
+            role: localRole,
+            unit,
             isActive: true,
-            externalSource: true,
-            externalId: true,
-            externalRole: true,
-            lastSyncedAt: true,
-          },
-        });
-        effectiveUser = updated;
+            createdAt: new Date().toISOString(),
+            externalSource: 'simak',
+            externalId,
+            externalRole,
+            lastSyncedAt: new Date().toISOString(),
+          };
+          store.users.unshift(target);
+        }
+        writeLocalStore(store);
+        effectiveUser = target;
+      } else {
+        const existingByExternal = externalId
+          ? await prisma.adminUser.findFirst({
+              where: { externalSource: 'simak', externalId },
+            })
+          : null;
+        const existingByUsername = existingByExternal
+          ? existingByExternal
+          : await prisma.adminUser.findUnique({ where: { username: canonicalUsername } });
+        const matched = localUser || existingByExternal || existingByUsername;
+
+        if (matched) {
+          effectiveUser = await prisma.adminUser.update({
+            where: { id: matched.id },
+            data: {
+              username: canonicalUsername,
+              name: displayName,
+              role: localRole,
+              unit,
+              isActive: true,
+              externalSource: 'simak',
+              externalId: externalId || matched.externalId,
+              externalRole,
+              lastSyncedAt: new Date(),
+            },
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              role: true,
+              unit: true,
+            },
+          });
+        } else {
+          effectiveUser = await prisma.adminUser.create({
+            data: {
+              username: canonicalUsername,
+              name: displayName,
+              passwordHash: await hashPassword(crypto.randomBytes(24).toString('hex')),
+              role: localRole,
+              unit,
+              isActive: true,
+              externalSource: 'simak',
+              externalId,
+              externalRole,
+              lastSyncedAt: new Date(),
+            },
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              role: true,
+              unit: true,
+            },
+          });
+        }
       }
-    } else if (!(await verifyPassword(password, localUser.passwordHash))) {
-      return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
+    } else {
+      if (!localUser) {
+        return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
+      }
+      if (localUser.isActive === false) {
+        return NextResponse.json(
+          { error: 'Akun ini sedang dinonaktifkan. Hubungi Admin Guru/IT.' },
+          { status: 403 }
+        );
+      }
+      if (!(await verifyPassword(password, localUser.passwordHash))) {
+        return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
+      }
+      effectiveUser = {
+        id: localUser.id,
+        username: localUser.username,
+        name: localUser.name,
+        role: localUser.role,
+        unit: localUser.unit,
+      };
     }
 
     const normalizedRole = normalizeRole(effectiveUser.role);

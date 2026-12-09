@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { canApproveContent, hashPassword, requireAdmin } from '@/lib/auth';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
+import { buildSimakApiUrl, formatUnits } from '@/lib/simak';
 
 interface SimakManager {
   external_id: string;
@@ -19,6 +20,7 @@ interface SimakManager {
 interface SimakExtra {
   external_id: string;
   name: string;
+  unit_type?: string;
   is_active: boolean;
   pembinas: SimakManager[];
   student_managers: SimakManager[];
@@ -29,8 +31,24 @@ interface SimakPayload {
   synced_at?: string;
 }
 
+interface AggregatedManager {
+  external_id: string;
+  name: string;
+  nisn?: string | null;
+  nis?: string | null;
+  nip?: string | null;
+  email?: string | null;
+  role: SimakManager['role'];
+  units: string[];
+}
+
 const MAX_SIMAK_ATTEMPTS = 3;
 const SIMAK_TIMEOUT_MS = 10_000;
+const ROLE_PRIORITY: Record<SimakManager['role'], number> = {
+  pengelola_konten: 1,
+  ketua: 2,
+  pembina: 3,
+};
 
 class SimakUnavailableError extends Error {}
 
@@ -76,19 +94,27 @@ function isSimakPayload(value: unknown): value is SimakPayload {
   });
 }
 
+function hasValidSyncSecret(req: Request): boolean {
+  const configured = String(process.env.WEB_DOSMAN_SYNC_SECRET || process.env.SIMAK_API_KEY || '').trim();
+  const provided = String(req.headers.get('x-sync-secret') || '').trim();
+  if (!configured || !provided) return false;
+
+  const a = Buffer.from(configured);
+  const b = Buffer.from(provided);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 async function fetchManagers(baseUrl: string, apiKey: string): Promise<Response> {
   let lastError: unknown;
+  const url = buildSimakApiUrl('/v1/integration/web-dosman/extracurricular-managers', baseUrl);
 
   for (let attempt = 0; attempt < MAX_SIMAK_ATTEMPTS; attempt++) {
     try {
-      const response = await fetch(
-        `${baseUrl}/v1/integration/web-dosman/extracurricular-managers`,
-        {
-          headers: { 'X-Integration-Key': apiKey },
-          cache: 'no-store',
-          signal: AbortSignal.timeout(SIMAK_TIMEOUT_MS),
-        }
-      );
+      const response = await fetch(url, {
+        headers: { 'X-Integration-Key': apiKey },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(SIMAK_TIMEOUT_MS),
+      });
       if (
         (response.status === 429 || response.status >= 500) &&
         attempt < MAX_SIMAK_ATTEMPTS - 1
@@ -115,13 +141,16 @@ async function fetchManagers(baseUrl: string, apiKey: string): Promise<Response>
   );
 }
 
-export async function POST() {
-  const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!canApproveContent(admin.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+export async function POST(req: Request) {
+  const secretAuthorized = hasValidSyncSecret(req);
+  if (!secretAuthorized) {
+    const admin = await requireAdmin();
+    if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!canApproveContent(admin.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
-  const baseUrl = String(process.env.SIMAK_API_BASE_URL || '').replace(/\/+$/, '');
-  const apiKey = String(process.env.SIMAK_API_KEY || '');
+  const baseUrl = String(process.env.SIMAK_API_BASE_URL || '').trim();
+  const apiKey = String(process.env.SIMAK_API_KEY || '').trim();
   if (!baseUrl || !apiKey) {
     return NextResponse.json({ error: 'Konfigurasi SIMAK_API_BASE_URL atau SIMAK_API_KEY belum tersedia' }, { status: 503 });
   }
@@ -144,13 +173,37 @@ export async function POST() {
 
     const payload = responseBody;
     const extras = payload.extracurriculars.filter((x) => x.is_active);
-    const managers = new Map<string, SimakManager & { unit: string }>();
+    const managers = new Map<string, AggregatedManager>();
 
     for (const extra of extras) {
       for (const manager of [...(extra.student_managers || []), ...(extra.pembinas || [])]) {
         if (!manager.is_active || !manager.can_manage_content) continue;
-        const key = `${manager.role}:${manager.external_id}`;
-        managers.set(key, { ...manager, unit: extra.name });
+        const existing = managers.get(manager.external_id);
+        if (!existing) {
+          managers.set(manager.external_id, {
+            external_id: manager.external_id,
+            name: manager.name,
+            nisn: manager.nisn,
+            nis: manager.nis,
+            nip: manager.nip,
+            email: manager.email,
+            role: manager.role,
+            units: extra.name ? [extra.name] : [],
+          });
+          continue;
+        }
+
+        if (ROLE_PRIORITY[manager.role] > ROLE_PRIORITY[existing.role]) {
+          existing.role = manager.role;
+        }
+        existing.name = manager.name || existing.name;
+        existing.nisn = existing.nisn || manager.nisn;
+        existing.nis = existing.nis || manager.nis;
+        existing.nip = existing.nip || manager.nip;
+        existing.email = existing.email || manager.email;
+        if (extra.name) {
+          existing.units.push(extra.name);
+        }
       }
     }
 
@@ -167,11 +220,14 @@ export async function POST() {
         const username = isPembina
           ? String(manager.nip || manager.email || '').trim()
           : String(manager.nisn || manager.nis || '').trim();
-        if (!username) continue;
+        const combinedUnit = formatUnits(manager.units);
+        if (!username || !combinedUnit) continue;
 
         const externalKey = `simak:${manager.external_id}`;
         syncedExternalKeys.add(externalKey);
+
         let target = store.users.find((u) => u.externalSource === 'simak' && u.externalId === manager.external_id);
+        let wasCreated = false;
 
         if (!target) {
           const existingUsername = store.users.find((u) => u.username === username);
@@ -185,7 +241,7 @@ export async function POST() {
               name: manager.name,
               passwordHash: await hashPassword(crypto.randomBytes(24).toString('hex')),
               role: isPembina ? 'admin_guru' : 'kontributor_siswa',
-              unit: manager.unit,
+              unit: combinedUnit,
               isActive: true,
               createdAt: new Date().toISOString(),
               externalSource: 'simak',
@@ -195,13 +251,14 @@ export async function POST() {
             };
             store.users.unshift(target);
             created++;
+            wasCreated = true;
           }
         }
 
-        if (target) {
+        if (target && !wasCreated) {
           target.name = manager.name;
           target.username = username;
-          target.unit = manager.unit;
+          target.unit = combinedUnit;
           target.isActive = true;
           target.role = isPembina ? 'admin_guru' : 'kontributor_siswa';
           target.externalSource = 'simak';
@@ -209,7 +266,7 @@ export async function POST() {
           target.externalRole = manager.role;
           target.lastSyncedAt = new Date().toISOString();
           if (!target.createdAt) target.createdAt = new Date().toISOString();
-          if (target.id !== store.nextIds.user - 1 || created === 0) updated++;
+          updated++;
         }
       }
 
@@ -233,7 +290,8 @@ export async function POST() {
           const username = isPembina
             ? String(manager.nip || manager.email || '').trim()
             : String(manager.nisn || manager.nis || '').trim();
-          if (!username) continue;
+          const combinedUnit = formatUnits(manager.units);
+          if (!username || !combinedUnit) continue;
 
           syncedExternalKeys.add(manager.external_id);
           const existing = await tx.adminUser.findFirst({
@@ -242,7 +300,7 @@ export async function POST() {
           const accountData = {
             username,
             name: manager.name,
-            unit: manager.unit,
+            unit: combinedUnit,
             role: isPembina ? 'admin_guru' : 'kontributor_siswa',
             isActive: true,
             externalSource: 'simak',

@@ -72,6 +72,21 @@ export async function PUT(
         }
       }
 
+      if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
+          { status: 403 }
+        );
+      }
+
+      const requestedUnit = body.unit !== undefined ? String(body.unit).trim() : existing.unit || '';
+      if (!isApprover && requestedUnit && !canManageUnit(admin.role, admin.unit, requestedUnit)) {
+        return NextResponse.json(
+          { error: 'Unit berita harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
+          { status: 403 }
+        );
+      }
+
       const title = String(body.title || '').trim();
       const content = String(body.content || '').trim();
       const category = String(body.category || existing.category || 'Berita').trim();
@@ -113,6 +128,7 @@ export async function PUT(
         category,
         coverImage,
         status,
+        unit: requestedUnit || existing.unit || '',
         reviewNote,
         reviewedBy,
         publishedAt:
@@ -149,6 +165,17 @@ export async function PUT(
     if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
       return NextResponse.json(
         { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
+        { status: 403 }
+      );
+    }
+
+    const requestedUnit =
+      body.unit !== undefined
+        ? String(body.unit).trim()
+        : (existing as typeof existing & { unit?: string }).unit || '';
+    if (!isApprover && requestedUnit && !canManageUnit(admin.role, admin.unit, requestedUnit)) {
+      return NextResponse.json(
+        { error: 'Unit berita harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
         { status: 403 }
       );
     }
@@ -195,6 +222,7 @@ export async function PUT(
         category,
         coverImage,
         status,
+        unit: requestedUnit,
         reviewNote,
         reviewedBy,
         ...(isApprover && status === 'published' && existing.status !== 'published'

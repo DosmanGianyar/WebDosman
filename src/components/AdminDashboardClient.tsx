@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -33,6 +33,7 @@ import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import type { UserRole } from '@/lib/auth';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
+import { parseUnits } from '@/lib/simak';
 
 interface SubscriberDTO {
   id: number;
@@ -150,10 +151,29 @@ export default function AdminDashboardClient({
   const [users, setUsers] = useState<AdminUserDTO[]>(initialUsers);
   const [toast, setToast] = useState('');
 
+  const studentUnits = useMemo(() => parseUnits(adminUnit), [adminUnit]);
+  const dynamicAlbumOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const pushUnique = (val?: string | null) => {
+      for (const item of parseUnits(val)) {
+        const key = item.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push(item);
+      }
+    };
+    DEFAULT_EKSKUL_OPTIONS.forEach(pushUnique);
+    users.forEach((u) => pushUnique(u.unit));
+    galleries.forEach((g) => pushUnique(g.album));
+    return list;
+  }, [users, galleries]);
+
   // Post Form State
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [postTitle, setPostTitle] = useState('');
   const [postCategory, setPostCategory] = useState('Berita');
+  const [postUnit, setPostUnit] = useState(() => parseUnits(adminUnit)[0] || '');
   const [postCover, setPostCover] = useState('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
   const [postStatus, setPostStatus] = useState<'published' | 'pending' | 'draft'>(
     canApprove ? 'published' : 'pending'
@@ -163,9 +183,12 @@ export default function AdminDashboardClient({
   const [savingPost, setSavingPost] = useState(false);
 
   // Gallery Form State
-  const [galAlbum, setGalAlbum] = useState(
-    adminUnit && DEFAULT_EKSKUL_OPTIONS.includes(adminUnit) ? adminUnit : 'OSIS'
-  );
+  const [galAlbum, setGalAlbum] = useState(() => {
+    const units = parseUnits(adminUnit);
+    if (adminRole === 'kontributor_siswa' && units.length > 0) return units[0];
+    if (units.length > 0 && DEFAULT_EKSKUL_OPTIONS.includes(units[0])) return units[0];
+    return 'OSIS';
+  });
   const [galCustomAlbum, setGalCustomAlbum] = useState('');
   const [galYear, setGalYear] = useState<number>(new Date().getFullYear());
   const [galTitle, setGalTitle] = useState('');
@@ -256,6 +279,7 @@ export default function AdminDashboardClient({
     setEditingPostId(null);
     setPostTitle('');
     setPostCategory('Berita');
+    setPostUnit(studentUnits[0] || '');
     setPostCover('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
     setPostStatus(canApprove ? 'published' : 'pending');
     setPostContent('');
@@ -266,6 +290,7 @@ export default function AdminDashboardClient({
     setEditingPostId(p.id);
     setPostTitle(p.title);
     setPostCategory(p.category);
+    setPostUnit(p.unit || studentUnits[0] || '');
     setPostCover(p.coverImage);
     setPostStatus(
       p.status === 'draft'
@@ -297,6 +322,7 @@ export default function AdminDashboardClient({
           coverImage: postCover,
           status: postStatus,
           content: postContent,
+          ...(isStudent ? { unit: postUnit || studentUnits[0] || '' } : {}),
         }),
       });
       const data = await res.json();
@@ -1001,6 +1027,31 @@ export default function AdminDashboardClient({
                 </div>
               </div>
 
+              {isStudent && studentUnits.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Unit Organisasi / Ekstrakurikuler Pengirim
+                  </label>
+                  {studentUnits.length > 1 ? (
+                    <select
+                      value={postUnit || studentUnits[0]}
+                      onChange={(e) => setPostUnit(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-sky-50/50"
+                    >
+                      {studentUnits.map((unitOpt) => (
+                        <option key={unitOpt} value={unitOpt}>
+                          {unitOpt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="px-3 py-2 rounded-lg border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-800">
+                      {studentUnits[0]}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Gambar Cover (otomatis dikompresi WebP)
@@ -1159,12 +1210,22 @@ export default function AdminDashboardClient({
                     onChange={(e) => setGalAlbum(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
                   >
-                    {DEFAULT_EKSKUL_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                    <option value="__custom__">+ Lainnya...</option>
+                    {isStudent && studentUnits.length > 0 ? (
+                      studentUnits.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        {dynamicAlbumOptions.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                        <option value="__custom__">+ Lainnya...</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
@@ -1749,7 +1810,7 @@ export default function AdminDashboardClient({
         <GalleryEditModal
           item={editingGallery}
           canApprove={canApprove}
-          albumOptions={DEFAULT_EKSKUL_OPTIONS}
+          albumOptions={isStudent && studentUnits.length > 0 ? studentUnits : dynamicAlbumOptions}
           uploadFile={uploadSingleFile}
           onClose={() => setEditingGallery(null)}
           onSaved={(updated) => {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, normalizeRole, requireAdmin } from '@/lib/auth';
+import { canApproveContent, canManageUnit, normalizeRole, requireAdmin } from '@/lib/auth';
 import { getGalleries } from '@/lib/data';
 
 export async function GET(req: Request) {
@@ -50,17 +50,17 @@ export async function POST(req: Request) {
     }
 
     const role = normalizeRole(admin.role);
-    const unit = role === 'kontributor_siswa' ? admin.unit || '' : '';
-    if (role === 'kontributor_siswa' && (!unit || album.toLowerCase() !== unit.toLowerCase())) {
+    const unit = role === 'kontributor_siswa' ? album : String(body.unit || '').trim();
+    if (role === 'kontributor_siswa' && !canManageUnit(admin.role, admin.unit, album)) {
       return NextResponse.json(
-        { error: 'Galeri kontributor harus memakai unit ekstrakurikuler Anda sendiri' },
+        { error: 'Galeri kontributor harus memakai unit organisasi/ekstrakurikuler Anda sendiri' },
         { status: 403 }
       );
     }
 
     const authorLabel =
-      role === 'kontributor_siswa' && admin.unit
-        ? `${admin.name} (${admin.unit})`
+      role === 'kontributor_siswa' && unit
+        ? `${admin.name} (${unit})`
         : admin.name || admin.username;
 
     const status = isApprover
