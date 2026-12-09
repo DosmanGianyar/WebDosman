@@ -43,6 +43,10 @@ export async function GET() {
       unit: true,
       isActive: true,
       createdAt: true,
+      externalSource: true,
+      externalId: true,
+      externalRole: true,
+      lastSyncedAt: true,
     },
   });
 
@@ -51,6 +55,7 @@ export async function GET() {
       ...u,
       role: normalizeRole(u.role),
       createdAt: u.createdAt.toISOString(),
+      lastSyncedAt: u.lastSyncedAt?.toISOString() || '',
     })),
   });
 }

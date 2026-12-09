@@ -96,3 +96,18 @@ model Subscriber {
   message   String   @default("") @db.Text
   createdAt DateTime @default(now())
 }
+
+model SyncLog {
+  id          Int      @id @default(autoincrement())
+  source      String   @default("simak")
+  status      String   @default("success")
+  created     Int      @default(0)
+  updated     Int      @default(0)
+  deactivated Int      @default(0)
+  extras      Int      @default(0)
+  syncedAt    DateTime @default(now())
+  error       String   @default("") @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([source, createdAt])
+}

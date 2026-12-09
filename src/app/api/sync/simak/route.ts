@@ -204,9 +204,63 @@ export async function POST() {
       }
     }
 
+    try {
+      await prisma.syncLog.create({
+        data: {
+          source: 'simak',
+          status: 'success',
+          created,
+          updated,
+          deactivated,
+          extras: extras.length,
+          syncedAt: payload.synced_at ? new Date(payload.synced_at) : new Date(),
+        },
+      });
+    } catch (logError) {
+      console.warn('Gagal menyimpan riwayat sinkronisasi:', logError);
+    }
+
     return NextResponse.json({ created, updated, deactivated, extras: extras.length, syncedAt: payload.synced_at || new Date().toISOString() });
   } catch (error) {
     console.error('Sync SIMAK error:', error);
+    if (!isLocalFallbackMode()) {
+      try {
+        await prisma.syncLog.create({
+          data: {
+            source: 'simak',
+            status: 'failed',
+            error: error instanceof Error ? error.message : 'Gagal sinkronisasi SIMAK',
+          },
+        });
+      } catch {}
+    }
+
     return NextResponse.json({ error: 'Gagal sinkronisasi database SIMAK' }, { status: 500 });
+  }
+}
+
+export async function GET() {
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (admin.role !== 'superadmin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+  if (isLocalFallbackMode()) {
+    return NextResponse.json({ logs: [] });
+  }
+
+  try {
+    const logs = await prisma.syncLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    return NextResponse.json({
+      logs: logs.map((log) => ({
+        ...log,
+        syncedAt: log.syncedAt.toISOString(),
+        createdAt: log.createdAt.toISOString(),
+      })),
+    });
+  } catch {
+    return NextResponse.json({ logs: [] });
   }
 }

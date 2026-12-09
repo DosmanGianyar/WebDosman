@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -49,6 +49,22 @@ export interface AdminUserDTO {
   role: UserRole;
   unit: string;
   isActive: boolean;
+  createdAt: string;
+  externalSource?: string;
+  externalId?: string;
+  externalRole?: string;
+  lastSyncedAt?: string;
+}
+
+interface SyncLogDTO {
+  id: number;
+  status: string;
+  created: number;
+  updated: number;
+  deactivated: number;
+  extras: number;
+  syncedAt: string;
+  error: string;
   createdAt: string;
 }
 
@@ -174,6 +190,8 @@ export default function AdminDashboardClient({
   // Settings Save State
   const [savingSettings, setSavingSettings] = useState(false);
   const [syncingSimak, setSyncingSimak] = useState(false);
+  const [syncResult, setSyncResult] = useState<{created:number;updated:number;deactivated:number;extras:number;syncedAt:string}|null>(null);
+  const [syncLogs, setSyncLogs] = useState<SyncLogDTO[]>([]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -524,7 +542,20 @@ export default function AdminDashboardClient({
         setUsers(usersData.users || []);
       }
 
+      setSyncResult({
+        created: Number(data.created || 0),
+        updated: Number(data.updated || 0),
+        deactivated: Number(data.deactivated || 0),
+        extras: Number(data.extras || 0),
+        syncedAt: String(data.syncedAt || new Date().toISOString()),
+      });
       notify(`Sinkron SIMAK selesai: ${data.created} akun baru, ${data.updated} diperbarui, ${data.deactivated} dinonaktifkan`);
+
+      const logsRes = await fetch('/api/sync/simak');
+      if (logsRes.ok) {
+        const logsData = await logsRes.json();
+        setSyncLogs(logsData.logs || []);
+      }
     } finally {
       setSyncingSimak(false);
     }
@@ -588,6 +619,14 @@ export default function AdminDashboardClient({
       ]
       : []),
   ];
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    fetch('/api/sync/simak')
+      .then((res) => res.ok ? res.json() : { logs: [] })
+      .then((data) => setSyncLogs(data.logs || []))
+      .catch(() => setSyncLogs([]));
+  }, [isSuperAdmin]);
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800">
@@ -731,6 +770,7 @@ export default function AdminDashboardClient({
                                     <div className="font-bold text-sm text-[#16163f]">{p.title}</div>
                                     <div className="text-xs text-slate-500">
                                       Pengirim: <strong>{p.authorName || 'Kontributor'}</strong>
+                                      {p.unit ? <> • Unit: <strong>{p.unit}</strong></> : null}
                                     </div>
                                     <p className="text-xs text-slate-600 line-clamp-2">{p.excerpt}</p>
                                   </div>
@@ -1416,6 +1456,36 @@ export default function AdminDashboardClient({
                 )}
               </div>
 
+              {syncResult && (
+                <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+                  <strong>Sinkronisasi terakhir:</strong>{' '}
+                  {new Date(syncResult.syncedAt).toLocaleString('id-ID')} •{' '}
+                  {syncResult.extras} ekstrakurikuler • {syncResult.created} akun baru •{' '}
+                  {syncResult.updated} diperbarui • {syncResult.deactivated} dinonaktifkan
+                </div>
+              )}
+
+              {syncLogs.length > 0 && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="text-xs font-bold text-slate-700 mb-2">Riwayat Sinkronisasi</div>
+                  <div className="space-y-1">
+                    {syncLogs.slice(0, 5).map((log) => (
+                      <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                        <span>
+                          {new Date(log.createdAt).toLocaleString('id-ID')} •{' '}
+                          {log.status === 'success'
+                            ? `${log.created} baru • ${log.updated} diperbarui • ${log.deactivated} dinonaktifkan`
+                            : `Gagal${log.error ? `: ${log.error}` : ''}`}
+                        </span>
+                        <span className={log.status === 'success' ? 'text-emerald-700 font-bold' : 'text-red-700 font-bold'}>
+                          {log.status === 'success' ? 'Berhasil' : 'Gagal'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="divide-y divide-slate-100">
                 {users.map((u) => {
                   const canManageTarget = isSuperAdmin || u.role === 'kontributor_siswa';
@@ -1444,9 +1514,15 @@ export default function AdminDashboardClient({
                               Nonaktif
                             </span>
                           )}
+                          {u.externalSource === 'simak' && (
+                            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
+                              SIMAK • {u.externalRole || 'pengelola'}
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500">
                           Unit: {u.unit || '-'} • Dibuat {new Date(u.createdAt).toLocaleDateString('id-ID')}
+                          {u.lastSyncedAt ? ` • Sinkron ${new Date(u.lastSyncedAt).toLocaleString('id-ID')}` : ''}
                         </div>
                       </div>
 
