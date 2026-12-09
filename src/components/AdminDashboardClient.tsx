@@ -652,6 +652,13 @@ export default function AdminDashboardClient({
           </div>
           <div className="flex items-center gap-3">
             <Link
+              href="/admin/konten/baru"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#058fd3] px-3 py-2 text-xs font-bold transition-colors hover:bg-[#0877ad]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Konten Baru</span>
+            </Link>
+            <Link
               href="/"
               target="_blank"
               className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/10 hover:bg-[#058fd3] px-3 py-2 rounded-lg transition-colors"
@@ -1096,6 +1103,13 @@ export default function AdminDashboardClient({
                               >
                                 <Edit3 className="w-4 h-4" />
                               </button>
+                              <Link
+                                href={`/admin/konten/baru?edit=${p.id}`}
+                                className="p-2 rounded-lg text-slate-600 hover:bg-sky-50 hover:text-[#058fd3]"
+                                title="Buka editor lengkap dan preview"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() => deletePost(p.id)}
