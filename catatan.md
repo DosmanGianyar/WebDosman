@@ -27,6 +27,74 @@ Container LXC terisolasi khusus untuk **Website DOSMAN** (Next.js Full-Stack + P
 | **Git Repository** | `https://github.com/DosmanGianyar/WebDosman.git` | Branch `main` — semua update server di-pull dari repo ini |
 | **Skrip Deploy CT 115** | `/home/dosman/deploy.sh` | Otomatis `git pull`, `npm install`, `prisma generate/db push`, `npm run build`, & `pm2 reload` |
 
+## Alur Rutin GitHub dan Deploy (Windows)
+
+Push GitHub dan deploy server adalah dua langkah berbeda:
+
+1. **Push** mengirim commit dari komputer ke GitHub.
+2. **Deploy** menjalankan skrip di CT 115; skrip mengambil commit terbaru dari GitHub dan membangun ulang website.
+
+### Setup GitHub satu kali per komputer
+
+GitHub CLI (`gh`) digunakan untuk login via browser/email, jadi tidak perlu mengingat atau menyimpan password GitHub:
+
+```powershell
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
+gh auth status
+```
+
+Ikuti URL dan kode satu kali yang ditampilkan, login ke GitHub dengan email, lalu setujui otorisasi. `gh auth setup-git` menghubungkan Git dengan kredensial aman GitHub CLI. Jika `gh` belum dikenali, pasang GitHub CLI dari `https://cli.github.com/`, buka ulang PowerShell, lalu jalankan setup di atas. Jangan menaruh token GitHub di file project atau perintah terminal.
+
+### Setiap kali mengirim perubahan
+
+Buka PowerShell di folder project:
+
+```powershell
+Set-Location "C:\Users\dosman\Projects\WEB DOSMAN"
+git pull --rebase --autostash
+git status
+npm.cmd run build
+git add <file-yang-diubah>
+git diff --cached --check
+git diff --cached
+git commit -m "jenis: ringkasan perubahan"
+git push origin main
+```
+
+Periksa `git diff --cached` sebelum commit. Gunakan `git add -A` hanya jika memang ingin memasukkan semua perubahan yang terlihat di `git status`. Jangan commit file `.env`, password, API key, database lokal, atau kredensial lainnya. Jika `git push` menolak autentikasi, cek `gh auth status`, lalu jalankan kembali `gh auth setup-git`.
+
+### Deploy commit yang sudah di-push
+
+Pastikan sedang berada di jaringan LAN yang dapat mencapai `192.168.50.249`, kemudian dari PowerShell jalankan:
+
+```powershell
+ssh dosman@192.168.50.249 "/home/dosman/deploy.sh"
+```
+
+Masukkan password SSH secara interaktif bila diminta; jangan menaruh password pada command atau file. Pada koneksi pertama, cocokkan fingerprint host CT 115 dengan nilai pada tabel di atas sebelum menerima host key. Skrip deploy akan pull branch `main`, memasang dependency, menjalankan `prisma generate` dan `prisma db push`, build Next.js, lalu reload PM2. Tunggu sampai skrip selesai dan pastikan tidak ada error.
+
+Jika lebih nyaman menjalankan langkah secara terpisah:
+
+```powershell
+ssh dosman@192.168.50.249
+```
+
+Setelah login SSH berhasil, jalankan di shell server:
+
+```bash
+/home/dosman/deploy.sh
+```
+
+Verifikasi website dan halaman admin setelah deploy:
+
+```powershell
+Invoke-WebRequest -Uri "http://36.93.15.146:8115" -UseBasicParsing
+Invoke-WebRequest -Uri "http://36.93.15.146:8115/admin/login" -UseBasicParsing
+```
+
+Kedua alamat diharapkan memberi HTTP `200`. Jangan menjalankan deploy saat perubahan belum di-push ke `main`; server hanya mengambil commit yang tersedia di GitHub.
+
 ### Perintah Cepat Deploy (Pull dari GitHub) & Akses CT 115:
 ```powershell
 # Update server CT 115 dari GitHub via Proxmox (atau langsung via Tailscale setelah aktif):
