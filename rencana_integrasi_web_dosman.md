@@ -31,6 +31,47 @@
 
 **Output:** laporan pemetaan data dan identitas unik tanpa menampilkan data pribadi.
 
+## Hasil Verifikasi Phase 1 — 9 Desember 2026
+
+Pengecekan awal terhadap server produksi SIMAK telah berhasil dilakukan.
+
+- Server: `webdosman` (`100.73.61.126`).
+- Project: `/www/wwwroot/36.93.15.146`.
+- Database aktif: SQLite (`database/database.sqlite`).
+- Snapshot berhasil disalin ke repository lokal SIMS.
+- Lokasi copy lokal: `C:\Users\dosman\Projects\sims\database\database.sqlite`.
+- Ukuran snapshot: `468 KB`.
+- SHA256 snapshot: `03701115bb3371bdb389833ffdde3c801719be924cd558251a6fc9eb18083885`.
+- Jumlah akun: `4`.
+- Distribusi role: `admin=1`, `guru=1`, `siswa=1`, `siswa_pengelola=1`.
+- Jumlah ekstrakurikuler: `0`.
+- Jumlah anggota ekstrakurikuler: `0`.
+
+Struktur sumber yang terdeteksi:
+
+- `users`: memiliki `id`, `name`, `email`, `role`, `nis`, `nisn`, `nip`, `password`, `photo`, dan `class_id`.
+- `extracurriculars`: memiliki `id`, `name`, `description`, `logo`, `pembina_id`, `max_members`, dan `is_active`.
+- `extracurricular_members`: memiliki `extracurricular_id`, `user_id`, `role`, `status`, `approved_by`, dan `approved_at`.
+
+Kesimpulan Phase 1:
+
+1. Database aktif pada server saat pengecekan adalah SQLite, bukan MariaDB.
+2. Repositori lokal dan database production saat ini dapat dipakai untuk pengembangan awal.
+3. Belum terdapat data ekstrakurikuler pada snapshot produksi yang berhasil dibaca.
+4. Sebelum implementasi sinkronisasi, database produksi yang menjadi sumber akhir dan data ekstra nyata perlu dikonfirmasi ulang.
+5. SIMAK masih memakai role `siswa_pengelola`; integrasi nanti perlu memetakan role ini ke hak pengelola konten Web DOSMAN.
+6. Belum ada perubahan source code pada Phase 1.
+
+## Keputusan Phase 1 dan Status Lanjutan
+
+- Phase 1 dinyatakan **selesai untuk verifikasi awal**.
+- Database production SIMAK teridentifikasi sebagai SQLite; tidak ada bukti pada konfigurasi saat ini bahwa aplikasi SIMAK memakai database MariaDB.
+- Data ekstrakurikuler pada snapshot yang diverifikasi masih kosong: 0 ekstrakurikuler dan 0 anggota.
+- Karena itu, penambahan ketua ekstra dan pengelola konten belum masuk sebagai implementasi Phase 1.
+- Penambahan role/jabatan pengelola konten akan dilakukan pada Phase 2, setelah source of truth dan data produksi aktual dikonfirmasi pengguna.
+- Tidak ada perubahan atau penghapusan data pada server production.
+- Copy database lokal boleh dibersihkan dari laptop karena hanya dipakai untuk pengembangan/verifikasi ini.
+
 ## Fase 2 — Tambahan Peran Pengelola Konten di SIMAK
 
 Tambahkan relasi pengelola yang eksplisit pada SIMAK:
@@ -55,6 +96,34 @@ Relasi pembina tetap berasal dari pembina utama atau tabel pembina/multi-pembina
 - Hak pencabutan harus mengubah status menjadi nonaktif, bukan menghapus akun atau riwayat konten.
 
 **Output:** struktur kepengurusan dan hak konten yang dapat dibaca API.
+
+## Kemajuan Implementasi Phase 2 — 9 Desember 2026
+
+Status: **dalam pengerjaan**.
+
+Perubahan yang telah dipersiapkan pada aplikasi SIMAK:
+
+- Migrasi baru menambahkan data hak pengelola konten pada:
+  - `extracurricular_members`;
+  - `extracurricular_students` jika tabel tersebut tersedia.
+- Kolom yang ditambahkan:
+  - `can_manage_content`;
+  - `content_managed_at`;
+  - `content_managed_by`.
+- Model `ExtracurricularMember` mengenali status pengelola konten aktif.
+- Relasi siswa-ekstrakurikuler membawa data role dan hak pengelola konten.
+- Panel anggota ekstrakurikuler menyediakan aksi:
+  - jadikan/cabut ketua;
+  - jadikan/cabut pengelola konten;
+  - sinkronisasi status ke pivot `extracurricular_students`.
+
+Ketentuan implementasi:
+
+- Ketua ekstra otomatis mendapat hak pengelola konten saat ditunjuk.
+- Cabut jabatan ketua juga mencabut hak pengelola konten.
+- Pengelola konten dapat ditambahkan secara terpisah dari jabatan ketua.
+- Hak pengelola dicabut tetapi keanggotaan siswa tetap dapat dipertahankan.
+- Belum ada sinkronisasi ke Website DOSMAN sampai API pada Phase 3 siap.
 
 ## Fase 3 — API Internal SIMAK
 
