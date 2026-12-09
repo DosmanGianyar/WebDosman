@@ -15,7 +15,7 @@ Container LXC terisolasi khusus untuk **Website DOSMAN** (Next.js Full-Stack + P
 | **Resource** | `2 vCPU`, `3 GB RAM`, `1 GB Swap`, `50 GB Disk` | Storage `local-lvm` |
 | **IP LAN** | `192.168.50.249/24` | Bridge `vmbr0`, Gateway `192.168.50.1`, DNS `8.8.8.8 1.1.1.1` |
 | **URL Akses Publik** | `http://36.93.15.146:8115` | MikroTik Dst-NAT port `8115` → `192.168.50.249:80` (+ Hairpin NAT) |
-| **URL Admin CMS** | `http://36.93.15.146:8115/admin` | Login username awal `admin` (segera ubah password setelah login) |
+| **URL Admin CMS** | `http://36.93.15.146:8115/admin` | Akun superadmin aktif: `daput` (password dikelola langsung di database server) |
 | **Tailscale** | `tailscaled` aktif (menunggu login `tailscale up`) | `/dev/net/tun` sudah dipassthrough |
 | **SSH Username** | `dosman` | User non-root dengan hak `sudo` |
 | **SSH Host Key Fingerprint** | `SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY` | Ed25519 host key CT 115 |
