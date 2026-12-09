@@ -14,7 +14,7 @@ interface GalleryExisting {
   reviewNote: string;
   reviewedBy: string;
   authorId: number | null;
-  unit: string;
+  unit?: string;
 }
 
 type UpdateResult =
@@ -44,7 +44,7 @@ function computeUpdate(
   admin: SessionPayload
 ): UpdateResult {
   const isApprover = canApproveContent(admin.role);
-  if (!isApprover && !canManageUnit(admin.role, admin.unit, existing.unit)) {
+  if (!isApprover && !canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
     return {
       error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri',
       status: 403,
@@ -227,7 +227,7 @@ export async function DELETE(
           { status: 403 }
         );
       }
-      if (!canManageUnit(admin.role, admin.unit, existing.unit)) {
+      if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
         return NextResponse.json(
           { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
           { status: 403 }

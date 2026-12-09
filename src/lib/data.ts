@@ -211,7 +211,7 @@ export async function getPosts(options?: {
           authorName: r.authorName,
           reviewedBy: r.reviewedBy,
           reviewNote: r.reviewNote,
-          unit: r.unit,
+          unit: (r as typeof r & { unit?: string }).unit || '',
         }));
       }
     } catch {
@@ -272,7 +272,7 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           authorName: r.authorName,
           reviewedBy: r.reviewedBy,
           reviewNote: r.reviewNote,
-          unit: r.unit,
+          unit: (r as typeof r & { unit?: string }).unit || '',
         };
       }
     } catch {
@@ -335,7 +335,7 @@ export async function getGalleries(options?: {
           reviewedBy: g.reviewedBy,
           reviewNote: g.reviewNote,
           sortOrder: g.sortOrder,
-          unit: g.unit,
+          unit: (g as typeof g & { unit?: string }).unit || '',
         }));
       }
     } catch {

@@ -146,7 +146,7 @@ export async function PUT(
       }
     }
 
-    if (!canManageUnit(admin.role, admin.unit, existing.unit)) {
+    if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
       return NextResponse.json(
         { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
         { status: 403 }
@@ -269,7 +269,7 @@ export async function DELETE(
       }
     }
 
-    if (!canManageUnit(admin.role, admin.unit, existing.unit)) {
+    if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
       return NextResponse.json(
         { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
         { status: 403 }
