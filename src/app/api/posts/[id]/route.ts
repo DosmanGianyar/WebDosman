@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, requireAdmin } from '@/lib/auth';
+import { canApproveContent, canManageUnit, requireAdmin } from '@/lib/auth';
 
 export async function GET(
   _req: Request,
@@ -146,6 +146,13 @@ export async function PUT(
       }
     }
 
+    if (!canManageUnit(admin.role, admin.unit, existing.unit)) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
+        { status: 403 }
+      );
+    }
+
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
     const category = String(body.category || existing.category || 'Berita').trim();
@@ -260,6 +267,13 @@ export async function DELETE(
           { status: 403 }
         );
       }
+    }
+
+    if (!canManageUnit(admin.role, admin.unit, existing.unit)) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
+        { status: 403 }
+      );
     }
 
     await prisma.post.delete({ where: { id: numId } });

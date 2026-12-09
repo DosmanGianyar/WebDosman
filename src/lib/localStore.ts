@@ -35,6 +35,7 @@ export interface LocalPostRecord {
   reviewNote: string;
   createdAt: string;
   updatedAt: string;
+  unit: string;
 }
 
 export interface LocalGalleryRecord {
@@ -51,6 +52,7 @@ export interface LocalGalleryRecord {
   reviewNote: string;
   sortOrder: number;
   createdAt: string;
+  unit: string;
 }
 
 export interface LocalSubscriberRecord {
@@ -135,6 +137,7 @@ function buildInitialStore(): LocalCmsStoreData {
     reviewNote: '',
     createdAt: p.publishedAt || now,
     updatedAt: p.publishedAt || now,
+    unit: '',
   }));
 
   const galleries: LocalGalleryRecord[] = (seed.galleries || []).map((g, idx) => {
@@ -153,6 +156,7 @@ function buildInitialStore(): LocalCmsStoreData {
       reviewNote: '',
       sortOrder: g.sortOrder ?? idx + 1,
       createdAt: now,
+      unit: '',
     };
   });
 

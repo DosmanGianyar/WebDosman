@@ -87,3 +87,11 @@ export async function requireAdmin(): Promise<SessionPayload | null> {
   if (!session) return null;
   return session;
 }
+
+export function canManageUnit(role?: string | null, adminUnit?: string | null, contentUnit?: string | null): boolean {
+  if (canApproveContent(role)) return true;
+  const normalizedAdminUnit = String(adminUnit || '').trim().toLowerCase();
+  const normalizedContentUnit = String(contentUnit || '').trim().toLowerCase();
+  return Boolean(normalizedAdminUnit) && Boolean(normalizedContentUnit)
+    && normalizedAdminUnit === normalizedContentUnit;
+}

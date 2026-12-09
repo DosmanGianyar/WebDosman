@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, requireAdmin, type SessionPayload } from '@/lib/auth';
+import { canApproveContent, canManageUnit, requireAdmin, type SessionPayload } from '@/lib/auth';
 
 interface GalleryExisting {
   title: string;
@@ -14,6 +14,7 @@ interface GalleryExisting {
   reviewNote: string;
   reviewedBy: string;
   authorId: number | null;
+  unit: string;
 }
 
 type UpdateResult =
@@ -43,6 +44,12 @@ function computeUpdate(
   admin: SessionPayload
 ): UpdateResult {
   const isApprover = canApproveContent(admin.role);
+  if (!isApprover && !canManageUnit(admin.role, admin.unit, existing.unit)) {
+    return {
+      error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri',
+      status: 403,
+    };
+  }
   if (!isApprover && (existing.authorId !== admin.userId || existing.status === 'published')) {
     return {
       error: 'Hanya Admin Guru yang dapat memoderasi atau mengubah foto yang sudah tayang',
@@ -217,6 +224,12 @@ export async function DELETE(
       if (existing.authorId !== admin.userId || existing.status === 'published') {
         return NextResponse.json(
           { error: 'Kontributor siswa hanya dapat menghapus foto antrean miliknya sendiri' },
+          { status: 403 }
+        );
+      }
+      if (!canManageUnit(admin.role, admin.unit, existing.unit)) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
           { status: 403 }
         );
       }

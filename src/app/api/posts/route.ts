@@ -72,6 +72,14 @@ export async function POST(req: Request) {
     const publishedAtIso = body.publishedAt
       ? new Date(body.publishedAt).toISOString()
       : new Date().toISOString();
+    const unit = role === 'kontributor_siswa' ? admin.unit || '' : '';
+
+    if (role === 'kontributor_siswa' && !admin.unit) {
+      return NextResponse.json(
+        { error: 'Akun kontributor belum memiliki unit ekstrakurikuler aktif' },
+        { status: 403 }
+      );
+    }
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -94,6 +102,7 @@ export async function POST(req: Request) {
         reviewNote: '',
         createdAt: now,
         updatedAt: now,
+        unit,
       };
       store.posts.unshift(post);
       writeLocalStore(store);
@@ -116,6 +125,7 @@ export async function POST(req: Request) {
         authorName: authorLabel,
         reviewedBy,
         reviewNote: '',
+        unit,
         publishedAt: new Date(publishedAtIso),
       },
     });

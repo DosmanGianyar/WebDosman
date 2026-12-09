@@ -23,6 +23,7 @@ export interface PostDTO {
   authorName?: string;
   reviewedBy?: string;
   reviewNote?: string;
+  unit?: string;
 }
 
 export interface PageDTO {
@@ -45,6 +46,7 @@ export interface GalleryDTO {
   reviewedBy?: string;
   reviewNote?: string;
   sortOrder: number;
+  unit?: string;
 }
 
 export interface AppShortcutDTO {
@@ -209,6 +211,7 @@ export async function getPosts(options?: {
           authorName: r.authorName,
           reviewedBy: r.reviewedBy,
           reviewNote: r.reviewNote,
+          unit: r.unit,
         }));
       }
     } catch {
@@ -232,6 +235,7 @@ export async function getPosts(options?: {
     authorName: p.authorName,
     reviewedBy: p.reviewedBy,
     reviewNote: p.reviewNote,
+    unit: p.unit,
   }));
   if (!options?.includeDrafts) {
     items = items.filter((i) => i.status === 'published');
@@ -268,6 +272,7 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           authorName: r.authorName,
           reviewedBy: r.reviewedBy,
           reviewNote: r.reviewNote,
+          unit: r.unit,
         };
       }
     } catch {
@@ -330,6 +335,7 @@ export async function getGalleries(options?: {
           reviewedBy: g.reviewedBy,
           reviewNote: g.reviewNote,
           sortOrder: g.sortOrder,
+          unit: g.unit,
         }));
       }
     } catch {

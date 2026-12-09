@@ -50,6 +50,14 @@ export async function POST(req: Request) {
     }
 
     const role = normalizeRole(admin.role);
+    const unit = role === 'kontributor_siswa' ? admin.unit || '' : '';
+    if (role === 'kontributor_siswa' && (!unit || album.toLowerCase() !== unit.toLowerCase())) {
+      return NextResponse.json(
+        { error: 'Galeri kontributor harus memakai unit ekstrakurikuler Anda sendiri' },
+        { status: 403 }
+      );
+    }
+
     const authorLabel =
       role === 'kontributor_siswa' && admin.unit
         ? `${admin.name} (${admin.unit})`
@@ -80,6 +88,7 @@ export async function POST(req: Request) {
         reviewNote: '',
         sortOrder: sortOrder + idx,
         createdAt: now,
+        unit,
       }));
       store.galleries = [...created, ...store.galleries];
       writeLocalStore(store);
@@ -101,6 +110,7 @@ export async function POST(req: Request) {
             reviewedBy,
             reviewNote: '',
             sortOrder: sortOrder + idx,
+            unit,
           },
         })
       )

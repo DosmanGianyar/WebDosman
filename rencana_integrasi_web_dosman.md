@@ -366,6 +366,22 @@ Belum dilakukan pengujian login dengan akun SIMAK nyata hingga API dan credentia
 
 **Output:** kewenangan konten dibatasi berdasarkan identitas dan unit ekstrakurikuler.
 
+## Kemajuan Implementasi Phase 6 — 9 Desember 2026
+
+Status: **implementasi pembatasan unit konten selesai pada source code**.
+
+Perubahan yang diterapkan:
+
+- Berita dan galeri menyimpan field `unit` ekstrakurikuler.
+- Kontributor siswa hanya dapat membuat konten pada unit akun yang bersangkutan.
+- Kontributor galeri wajib memakai album yang sama dengan unit akun.
+- Edit/hapus berita dan galeri memeriksa pemilik konten dan kesamaan unit.
+- Konten yang sudah tayang tetap tidak dapat diedit atau dihapus oleh kontributor siswa.
+- Admin/Superadmin dapat mengelola seluruh unit.
+- Kiriman kontributor tetap berstatus `pending` dan memerlukan persetujuan admin.
+
+Belum dilakukan pengujian lintas-unit dengan data nyata sampai akun pengelola dan data ekstrakurikuler tersedia pada lingkungan pengujian.
+
 ## Fase 7 — Alur Persetujuan Konten
 
 1. Pengelola membuat berita atau galeri.
