@@ -247,6 +247,40 @@ Sinkronisasi harus idempoten:
 
 **Output:** status sinkronisasi dan daftar akun pengelola yang dapat diaudit.
 
+## Kemajuan Implementasi Phase 4 — 9 Desember 2026
+
+Status: **implementasi lokal selesai; belum dilakukan sinkronisasi ke database production**.
+
+Perubahan Website DOSMAN:
+
+- Prisma `AdminUser` menambah metadata:
+  - `externalSource`;
+  - `externalId`;
+  - `externalRole`;
+  - `lastSyncedAt`.
+- Endpoint `POST /api/sync/simak` ditambahkan.
+- Tombol **Sinkron dari SIMAK** ditambahkan pada tab akun pengelola untuk Superadmin.
+- Sinkronisasi mendukung fallback lokal dan database Prisma/MySQL.
+- Akun ketua/pengelola/pembina dibuat atau dicocokkan berdasarkan identitas SIMAK.
+- Siswa memakai role Website `kontributor_siswa`.
+- Pembina memakai role Website `admin_guru`.
+- Akun sinkron yang sudah tidak ada pada hasil API dinonaktifkan, bukan dihapus.
+- Password sinkron tidak ditetapkan dari password SIMAK atau ditulis sebagai teks; sinkron membuat hash acak sementara sampai fase login terintegrasi selesai.
+
+Konfigurasi tambahan `.env`:
+
+```dotenv
+SIMAK_API_BASE_URL=https://<alamat-simak>
+SIMAK_API_KEY=<api-key-integrasi-rahasia>
+```
+
+Batas Phase 4:
+
+- Sinkronisasi production belum dijalankan.
+- Prisma migration belum diterapkan ke database production.
+- Login dengan password SIMAK belum diaktifkan sampai Phase 5.
+- Pengujian sinkronisasi dengan data nyata menunggu data ekstrakurikuler tersedia di SIMAK atau data uji lokal dibuat di SIMAK.
+
 ## Fase 5 — Login Terintegrasi
 
 ### Login siswa

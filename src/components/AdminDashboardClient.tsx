@@ -25,6 +25,7 @@ import {
   Check,
   Send,
   Network,
+  RefreshCw,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
@@ -172,6 +173,7 @@ export default function AdminDashboardClient({
 
   // Settings Save State
   const [savingSettings, setSavingSettings] = useState(false);
+  const [syncingSimak, setSyncingSimak] = useState(false);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -502,6 +504,29 @@ export default function AdminDashboardClient({
       }
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const syncSimak = async () => {
+    if (!confirm('Sinkronkan akun ketua, pengelola konten, dan pembina ekstrakurikuler dari SIMAK?')) return;
+    setSyncingSimak(true);
+    try {
+      const res = await fetch('/api/sync/simak', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Sinkronisasi SIMAK gagal');
+        return;
+      }
+
+      const usersRes = await fetch('/api/users');
+      if (usersRes.ok) {
+        const usersData = await usersRes.json();
+        setUsers(usersData.users || []);
+      }
+
+      notify(`Sinkron SIMAK selesai: ${data.created} akun baru, ${data.updated} diperbarui, ${data.deactivated} dinonaktifkan`);
+    } finally {
+      setSyncingSimak(false);
     }
   };
 
@@ -1376,7 +1401,21 @@ export default function AdminDashboardClient({
             </form>
 
             <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h2 className="font-bold text-lg text-[#16163f]">Daftar Akun Pengelola ({users.length})</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-bold text-lg text-[#16163f]">Daftar Akun Pengelola ({users.length})</h2>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={syncSimak}
+                    disabled={syncingSimak}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 text-xs font-bold hover:bg-sky-100 disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${syncingSimak ? 'animate-spin' : ''}`} />
+                    {syncingSimak ? 'Sinkronisasi...' : 'Sinkron dari SIMAK'}
+                  </button>
+                )}
+              </div>
+
               <div className="divide-y divide-slate-100">
                 {users.map((u) => {
                   const canManageTarget = isSuperAdmin || u.role === 'kontributor_siswa';

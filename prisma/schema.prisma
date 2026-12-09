@@ -8,14 +8,20 @@ datasource db {
 }
 
 model AdminUser {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
-  name         String
-  passwordHash String
-  role         String   @default("admin_guru")
-  unit         String   @default("")
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id             Int       @id @default(autoincrement())
+  username       String    @unique
+  name           String
+  passwordHash   String
+  role           String    @default("admin_guru")
+  unit           String    @default("")
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  externalSource String?   @default("")
+  externalId     String?   @default("")
+  externalRole   String?   @default("")
+  lastSyncedAt   DateTime?
+
+  @@index([externalSource, externalId])
 }
 
 model SiteSetting {

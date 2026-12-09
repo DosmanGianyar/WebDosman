@@ -110,6 +110,10 @@ export async function POST(req: Request) {
         unit: resolvedUnit,
         isActive: true,
         createdAt,
+        externalSource: '',
+        externalId: '',
+        externalRole: '',
+        lastSyncedAt: '',
       };
       store.users.unshift(record);
       writeLocalStore(store);

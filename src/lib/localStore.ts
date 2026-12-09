@@ -13,6 +13,10 @@ export interface LocalUserRecord {
   unit: string;
   isActive: boolean;
   createdAt: string;
+  externalSource: string;
+  externalId: string;
+  externalRole: string;
+  lastSyncedAt: string;
 }
 
 export interface LocalPostRecord {
@@ -165,6 +169,10 @@ function buildInitialStore(): LocalCmsStoreData {
         unit: 'Tim IT DOSMAN',
         isActive: true,
         createdAt: now,
+        externalSource: '',
+        externalId: '',
+        externalRole: '',
+        lastSyncedAt: '',
       },
     ],
     settings: { ...(seed.settings || {}) },
