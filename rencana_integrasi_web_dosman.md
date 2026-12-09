@@ -447,13 +447,29 @@ Uji skenario berikut:
 
 ## Kemajuan Implementasi Phase 8 — 9 Desember 2026
 
-Status: **pengujian lokal dasar selesai; pengujian integrasi nyata tertunda konfigurasi/data production**.
+Status: **pengujian lokal dan integrasi simulasi selesai; verifikasi production masih tertunda**.
+
+Perbaikan yang dilakukan setelah pengujian:
+
+- Permintaan sinkronisasi memiliki timeout 10 detik dan maksimal tiga percobaan untuk gangguan jaringan, HTTP `429`, atau HTTP `5xx`.
+- Perubahan akun pada database MySQL Website dijalankan dalam satu transaksi agar kegagalan tidak meninggalkan sinkronisasi setengah jalan.
+- Payload SIMAK divalidasi sebelum perubahan akun; respons tidak valid ditolak tanpa menonaktifkan akun hasil sinkronisasi.
+- Endpoint sinkronisasi mengembalikan HTTP `503` setelah SIMAK tetap tidak merespons, dan error penyimpanan database dilaporkan sebagai HTTP `500`.
 
 Pengujian lokal yang berhasil:
 
 - Build Next.js production berhasil.
 - Login Superadmin berhasil pada mode fallback lokal.
 - Sinkronisasi ditolak dengan pesan konfigurasi SIMAK yang belum tersedia.
+- Dengan API SIMAK tiruan dan tiga akun sintetis (ketua, pengelola konten, pembina), sinkronisasi awal membuat tiga akun; sinkronisasi ulang tidak membuat duplikasi.
+- Login NISN berhasil dengan password yang sesuai API; password salah menghasilkan HTTP `401`.
+- Perubahan password pada API tiruan langsung menolak password lama dan menerima password baru.
+- Satu respons HTTP `503` sementara berhasil dipulihkan oleh retry sinkronisasi.
+- Timeout upstream dicoba ulang tiga kali dan berakhir sebagai HTTP `503`.
+- API key yang tidak cocok ditolak oleh API tiruan; Website mengembalikan HTTP `502`.
+- Payload SIMAK yang bentuknya tidak valid menghasilkan HTTP `502` dan akun aktif tetap aktif.
+- Penghapusan pengelola dari payload SIMAK menonaktifkan tiga akun hasil sinkronisasi; login berikutnya ditolak dengan HTTP `403`.
+- Test Laravel untuk API key wajib, pembatasan IP, dan rate limit SIMAK lulus: 3 test, 65 assertion.
 - Akun kontributor lokal dapat dibuat dan login.
 - Konten kontributor dibuat sebagai `pending`.
 - Konten `pending` dapat disetujui menjadi `published`.
@@ -466,10 +482,10 @@ Belum dapat dilakukan pada pengujian ini:
 
 - Sinkronisasi awal ketua, pengelola konten, dan pembina dengan data ekstrakurikuler nyata.
 - Sinkronisasi ulang idempoten dan pencabutan hak di production.
-- Login siswa/pembina melalui API SIMAK nyata.
+- Login siswa dengan NISN dan pembina dengan NIP/email terhadap API SIMAK nyata.
 - Perubahan password dan pencabutan hak yang berlaku langsung dari SIMAK.
-- Pengujian whitelist IP, API key salah, rate limit, timeout, dan retry terhadap server production.
-- Pembuktian rollback dengan database production.
+- Pengujian rollback transaksi dengan database MySQL lokal/production; pengujian lokal menggunakan fallback JSON, bukan MySQL.
+- Verifikasi rate limit dan allowlist dengan konfigurasi/IP production.
 
 ## Fase 9 — Deployment Bertahap
 
@@ -482,6 +498,19 @@ Belum dapat dilakukan pada pengujian ini:
 7. Aktifkan sinkronisasi manual berkala atau sinkronisasi terjadwal sesuai kebutuhan.
 
 **Output:** integrasi produksi yang dikawal bertahap.
+
+## Status Deployment Phase 9 — 9 Desember 2026
+
+Status: **belum dimulai untuk integrasi SIMAK production**.
+
+Penghambat sebelum uji coba satu ekstrakurikuler:
+
+- `SIMAK_API_BASE_URL` dan `SIMAK_API_KEY` belum tersedia pada environment lokal; alamat HTTPS dan API key production harus disiapkan melalui secret manager/server, bukan repository.
+- Snapshot SIMAK yang terakhir diverifikasi belum memiliki data ekstrakurikuler untuk pilot.
+- Akses SSH CT 115 menolak key komputer yang tersedia; deployment perlu dilakukan setelah akses SSH interaktif tersedia.
+- Belum ada sinkronisasi akun atau perubahan integrasi yang dijalankan terhadap database production.
+
+Jangan lanjutkan sinkronisasi production sebelum endpoint HTTPS, API key, allowlist IP, data pilot, dan akses deploy diverifikasi.
 
 ## Arsitektur Rekomendasi
 

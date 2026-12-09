@@ -24,6 +24,97 @@ interface SimakExtra {
   student_managers: SimakManager[];
 }
 
+interface SimakPayload {
+  extracurriculars: SimakExtra[];
+  synced_at?: string;
+}
+
+const MAX_SIMAK_ATTEMPTS = 3;
+const SIMAK_TIMEOUT_MS = 10_000;
+
+class SimakUnavailableError extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isSimakManager(value: unknown): value is SimakManager {
+  if (!isRecord(value)) return false;
+  const validRoles: SimakManager['role'][] = ['ketua', 'pengelola_konten', 'pembina'];
+  const optionalIdentifiers = ['nisn', 'nis', 'nip', 'email'];
+  return (
+    typeof value.external_id === 'string' &&
+    value.external_id.trim().length > 0 &&
+    typeof value.name === 'string' &&
+    typeof value.role === 'string' &&
+    validRoles.some((role) => role === value.role) &&
+    typeof value.can_manage_content === 'boolean' &&
+    typeof value.is_active === 'boolean' &&
+    optionalIdentifiers.every(
+      (key) => value[key] === undefined || value[key] === null || typeof value[key] === 'string'
+    )
+  );
+}
+
+function isSimakPayload(value: unknown): value is SimakPayload {
+  if (!isRecord(value) || !Array.isArray(value.extracurriculars)) return false;
+  if (value.synced_at !== undefined && typeof value.synced_at !== 'string') return false;
+
+  return value.extracurriculars.every((extra) => {
+    if (
+      !isRecord(extra) ||
+      typeof extra.external_id !== 'string' ||
+      extra.external_id.trim().length === 0 ||
+      typeof extra.name !== 'string' ||
+      typeof extra.is_active !== 'boolean' ||
+      !Array.isArray(extra.pembinas) ||
+      !Array.isArray(extra.student_managers)
+    ) {
+      return false;
+    }
+    return extra.pembinas.every(isSimakManager) && extra.student_managers.every(isSimakManager);
+  });
+}
+
+async function fetchManagers(baseUrl: string, apiKey: string): Promise<Response> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < MAX_SIMAK_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(
+        `${baseUrl}/v1/integration/web-dosman/extracurricular-managers`,
+        {
+          headers: { 'X-Integration-Key': apiKey },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(SIMAK_TIMEOUT_MS),
+        }
+      );
+      if (
+        (response.status === 429 || response.status >= 500) &&
+        attempt < MAX_SIMAK_ATTEMPTS - 1
+      ) {
+        const retryAfterHeader = response.headers.get('retry-after');
+        const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : Number.NaN;
+        const delay = Number.isFinite(retryAfterSeconds)
+          ? Math.min(Math.max(retryAfterSeconds * 1000, 0), 2000)
+          : 250 * 2 ** attempt;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt < MAX_SIMAK_ATTEMPTS - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
+      }
+    }
+  }
+
+  throw new SimakUnavailableError(
+    lastError instanceof Error ? lastError.message : 'SIMAK tidak merespons'
+  );
+}
+
 export async function POST() {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -36,16 +127,23 @@ export async function POST() {
   }
 
   try {
-    const response = await fetch(`${baseUrl}/v1/integration/web-dosman/extracurricular-managers`, {
-      headers: { 'X-Integration-Key': apiKey },
-      cache: 'no-store',
-    });
+    const response = await fetchManagers(baseUrl, apiKey);
     if (!response.ok) {
       return NextResponse.json({ error: `Sinkronisasi SIMAK ditolak (${response.status})` }, { status: 502 });
     }
 
-    const payload = await response.json() as { extracurriculars?: SimakExtra[]; synced_at?: string };
-    const extras = Array.from(payload.extracurriculars || []).filter((x) => x.is_active);
+    let responseBody: unknown;
+    try {
+      responseBody = await response.json();
+    } catch {
+      return NextResponse.json({ error: 'Respons sinkronisasi SIMAK bukan JSON yang valid' }, { status: 502 });
+    }
+    if (!isSimakPayload(responseBody)) {
+      return NextResponse.json({ error: 'Struktur respons sinkronisasi SIMAK tidak valid' }, { status: 502 });
+    }
+
+    const payload = responseBody;
+    const extras = payload.extracurriculars.filter((x) => x.is_active);
     const managers = new Map<string, SimakManager & { unit: string }>();
 
     for (const extra of extras) {
@@ -127,23 +225,21 @@ export async function POST() {
       return NextResponse.json({ created, updated, deactivated, extras: extras.length, syncedAt: payload.synced_at || new Date().toISOString() });
     }
 
-    const syncedExternalKeys = new Set<string>();
-    for (const manager of managers.values()) {
-      const isPembina = manager.role === 'pembina';
-      const username = isPembina
-        ? String(manager.nip || manager.email || '').trim()
-        : String(manager.nisn || manager.nis || '').trim();
-      if (!username) continue;
+    await prisma.$transaction(
+      async (tx) => {
+        const syncedExternalKeys = new Set<string>();
+        for (const manager of managers.values()) {
+          const isPembina = manager.role === 'pembina';
+          const username = isPembina
+            ? String(manager.nip || manager.email || '').trim()
+            : String(manager.nisn || manager.nis || '').trim();
+          if (!username) continue;
 
-      syncedExternalKeys.add(manager.external_id);
-      const existing = await prisma.adminUser.findFirst({
-        where: { externalSource: 'simak', externalId: manager.external_id },
-      });
-
-      if (existing) {
-        await prisma.adminUser.update({
-          where: { id: existing.id },
-          data: {
+          syncedExternalKeys.add(manager.external_id);
+          const existing = await tx.adminUser.findFirst({
+            where: { externalSource: 'simak', externalId: manager.external_id },
+          });
+          const accountData = {
             username,
             name: manager.name,
             unit: manager.unit,
@@ -153,56 +249,51 @@ export async function POST() {
             externalId: manager.external_id,
             externalRole: manager.role,
             lastSyncedAt: new Date(),
-          },
-        });
-        updated++;
-      } else {
-        const usernameOwner = await prisma.adminUser.findUnique({ where: { username } });
-        if (usernameOwner) {
-          await prisma.adminUser.update({
-            where: { id: usernameOwner.id },
-            data: {
-              name: manager.name,
-              unit: manager.unit,
-              role: isPembina ? 'admin_guru' : 'kontributor_siswa',
-              isActive: true,
-              externalSource: 'simak',
-              externalId: manager.external_id,
-              externalRole: manager.role,
-              lastSyncedAt: new Date(),
-            },
-          });
-          updated++;
-        } else {
-          await prisma.adminUser.create({
-            data: {
-              username,
-              name: manager.name,
-              passwordHash: await hashPassword(crypto.randomBytes(24).toString('hex')),
-              role: isPembina ? 'admin_guru' : 'kontributor_siswa',
-              unit: manager.unit,
-              isActive: true,
-              externalSource: 'simak',
-              externalId: manager.external_id,
-              externalRole: manager.role,
-              lastSyncedAt: new Date(),
-            },
-          });
-          created++;
-        }
-      }
-    }
+          };
 
-    const syncedUsers = await prisma.adminUser.findMany({
-      where: { externalSource: 'simak', isActive: true },
-      select: { id: true, externalId: true },
-    });
-    for (const user of syncedUsers) {
-      if (user.externalId && !syncedExternalKeys.has(user.externalId)) {
-        await prisma.adminUser.update({ where: { id: user.id }, data: { isActive: false } });
-        deactivated++;
-      }
-    }
+          if (existing) {
+            await tx.adminUser.update({
+              where: { id: existing.id },
+              data: accountData,
+            });
+            updated++;
+            continue;
+          }
+
+          const usernameOwner = await tx.adminUser.findUnique({ where: { username } });
+          if (usernameOwner) {
+            await tx.adminUser.update({
+              where: { id: usernameOwner.id },
+              data: accountData,
+            });
+            updated++;
+          } else {
+            await tx.adminUser.create({
+              data: {
+                ...accountData,
+                passwordHash: await hashPassword(crypto.randomBytes(24).toString('hex')),
+              },
+            });
+            created++;
+          }
+        }
+
+        const syncedUsers = await tx.adminUser.findMany({
+          where: { externalSource: 'simak', isActive: true },
+          select: { id: true, externalId: true },
+        });
+        for (const user of syncedUsers) {
+          if (user.externalId && !syncedExternalKeys.has(user.externalId)) {
+            await tx.adminUser.update({
+              where: { id: user.id },
+              data: { isActive: false },
+            });
+            deactivated++;
+          }
+        }
+      },
+      { maxWait: 10_000, timeout: 30_000 }
+    );
 
     try {
       await prisma.syncLog.create({
@@ -235,7 +326,15 @@ export async function POST() {
       } catch {}
     }
 
-    return NextResponse.json({ error: 'Gagal sinkronisasi database SIMAK' }, { status: 500 });
+    const simakUnavailable = error instanceof SimakUnavailableError;
+    return NextResponse.json(
+      {
+        error: simakUnavailable
+          ? 'SIMAK tidak merespons setelah beberapa percobaan. Silakan coba sinkronisasi kembali.'
+          : 'Gagal menyimpan hasil sinkronisasi SIMAK.',
+      },
+      { status: simakUnavailable ? 503 : 500 }
+    );
   }
 }
 
