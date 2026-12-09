@@ -120,9 +120,16 @@ export default async function BeritaListPage({
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#058fd3] bg-[#058fd3]/10 px-2.5 py-0.5 rounded-full">
-                          {post.category}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-[#058fd3] bg-[#058fd3]/10 px-2.5 py-0.5 rounded-full">
+                            {post.category}
+                          </span>
+                          {post.unit && (
+                            <span className="font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">
+                              {post.unit}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-slate-500 inline-flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
                           {formatDateID(post.publishedAt)}
