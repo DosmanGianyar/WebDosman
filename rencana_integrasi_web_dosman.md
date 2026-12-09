@@ -397,6 +397,28 @@ Belum dilakukan pengujian lintas-unit dengan data nyata sampai akun pengelola da
 
 **Output:** semua konten ekstrakurikuler melalui alur moderasi yang dapat diaudit.
 
+## Kemajuan Implementasi Phase 7 — 9 Desember 2026
+
+Status: **implementasi dan pengujian alur lokal selesai**.
+
+Perubahan yang diterapkan:
+
+- Berita dan galeri kontributor disimpan sebagai `pending`.
+- Admin/Superadmin dapat menyetujui konten menjadi `published`.
+- Admin/Superadmin dapat menolak atau meminta revisi menjadi `rejected`.
+- Catatan revisi disimpan pada `reviewNote` dan moderator pada `reviewedBy`.
+- Konten `pending` dan `rejected` tidak tampil pada respons publik.
+- Antrean berita dan galeri tersedia pada dashboard CMS.
+
+Pengujian lokal berhasil:
+
+- Konten berita baru dibuat sebagai `pending`.
+- Status `pending` dapat disetujui menjadi `published` dan tampil publik.
+- Status `pending` dapat ditolak menjadi `rejected`.
+- Catatan revisi tersimpan pada konten.
+- Kontributor dengan unit `PMR` ditolak saat mencoba membuat galeri pada album `Pramuka` (HTTP `403`).
+- Build Next.js berhasil tanpa error.
+
 ## Fase 8 — Pengujian
 
 Uji skenario berikut:
@@ -422,6 +444,32 @@ Uji skenario berikut:
 - rollback data sinkronisasi yang gagal.
 
 **Output:** laporan pengujian dan daftar temuan yang diperbaiki.
+
+## Kemajuan Implementasi Phase 8 — 9 Desember 2026
+
+Status: **pengujian lokal dasar selesai; pengujian integrasi nyata tertunda konfigurasi/data production**.
+
+Pengujian lokal yang berhasil:
+
+- Build Next.js production berhasil.
+- Login Superadmin berhasil pada mode fallback lokal.
+- Sinkronisasi ditolak dengan pesan konfigurasi SIMAK yang belum tersedia.
+- Akun kontributor lokal dapat dibuat dan login.
+- Konten kontributor dibuat sebagai `pending`.
+- Konten `pending` dapat disetujui menjadi `published`.
+- Konten `published` tampil pada endpoint publik.
+- Konten `pending` dapat ditolak menjadi `rejected`.
+- Catatan revisi tersimpan dan konten ditolak tidak tampil publik.
+- Kontributor lintas-unit ditolak pada HTTP `403`.
+
+Belum dapat dilakukan pada pengujian ini:
+
+- Sinkronisasi awal ketua, pengelola konten, dan pembina dengan data ekstrakurikuler nyata.
+- Sinkronisasi ulang idempoten dan pencabutan hak di production.
+- Login siswa/pembina melalui API SIMAK nyata.
+- Perubahan password dan pencabutan hak yang berlaku langsung dari SIMAK.
+- Pengujian whitelist IP, API key salah, rate limit, timeout, dan retry terhadap server production.
+- Pembuktian rollback dengan database production.
 
 ## Fase 9 — Deployment Bertahap
 
