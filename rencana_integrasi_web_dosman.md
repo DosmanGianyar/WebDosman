@@ -1,0 +1,343 @@
+# Rencana Integrasi Web DOSMAN dengan SIMAK DOSMAN
+
+> Dokumen ini menjadi acuan implementasi sinkronisasi akun ekstrakurikuler, autentikasi terintegrasi, dan alur persetujuan konten.
+
+## Prinsip Utama
+
+- SIMAK DOSMAN adalah sumber utama data pengguna, ekstrakurikuler, ketua, pengelola konten, dan pembina.
+- Website DOSMAN menjadi pusat penyimpanan konten, publikasi, sesi login, dan antrean persetujuan.
+- Database tidak perlu disamakan:
+  - SIMAK dapat tetap menggunakan SQLite.
+  - Website DOSMAN tetap menggunakan MariaDB/MySQL.
+- Password tidak ditransfer atau disimpan ulang di Website DOSMAN.
+- Integrasi dilakukan melalui API HTTPS read-only untuk sinkronisasi serta API verifikasi login SIMAK.
+- Semua perubahan hak pengelola tetap diaudit dan dapat ditinjau.
+
+## Fase 1 — Verifikasi Sumber SIMAK
+
+- Konfirmasi database produksi SIMAK yang benar.
+- Verifikasi data berikut:
+  - pengguna siswa dan pembina;
+  - ekstrakurikuler aktif;
+  - ketua ekstrakurikuler;
+  - pengelola konten;
+  - pembina ekstrakurikuler;
+  - status keanggotaan dan pencabutan hak.
+- Buat pemetaan tabel dan kolom sumber.
+- Pastikan identitas unik yang dipakai adalah:
+  - siswa: `nisn` sebagai identitas utama, fallback `nis` jika dibutuhkan;
+  - pembina/guru: `nip`, lalu `email`.
+- Belum ada perubahan kode pada fase ini.
+
+**Output:** laporan pemetaan data dan identitas unik tanpa menampilkan data pribadi.
+
+## Fase 2 — Tambahan Peran Pengelola Konten di SIMAK
+
+Tambahkan relasi pengelola yang eksplisit pada SIMAK:
+
+```text
+extracurricular_id
+user_id
+role: ketua | pengelola_konten
+can_manage_content
+is_active
+approved_by
+approved_at
+```
+
+Relasi pembina tetap berasal dari pembina utama atau tabel pembina/multi-pembina yang sudah ada di SIMAK.
+
+- Ketentuan akun sinkron:
+  - Ketua aktif disinkronkan.
+  - Pengelola konten aktif disinkronkan.
+  - Pembina ekstrakurikuler disinkronkan.
+  - Anggota biasa tidak disinkronkan sebagai akun pengelola.
+- Hak pencabutan harus mengubah status menjadi nonaktif, bukan menghapus akun atau riwayat konten.
+
+**Output:** struktur kepengurusan dan hak konten yang dapat dibaca API.
+
+## Fase 3 — API Internal SIMAK
+
+Buat endpoint khusus yang dilindungi API key dan batasan IP:
+
+```text
+POST /api/v1/auth/verify
+GET  /api/v1/content-management/extracurriculars
+```
+
+### Endpoint verifikasi login
+
+Memvalidasi username dan password milik SIMAK.
+
+Respons sukses minimal:
+
+```json
+{
+  "valid": true,
+  "external_id": "ID-PENGGUNA-DI-SIMAK",
+  "name": "Nama Pengguna",
+  "username": "NISN/NIP/EMAIL",
+  "role": "siswa|guru|pengelola",
+  "extracurriculars": [],
+  "is_active": true
+}
+```
+
+### Endpoint sinkronisasi
+
+Mengirim hanya data yang dibutuhkan:
+
+- ID ekstrakurikuler.
+- Nama dan deskripsi ekstrakurikuler.
+- Status aktif.
+- Daftar ketua/pengelola konten.
+- Identitas sumber siswa.
+- Nama pembina.
+- Status hak pengelola.
+
+Proteksi wajib:
+
+- HTTPS.
+- API key rahasia.
+- Whitelist IP server Website DOSMAN.
+- Rate limiting.
+- Audit log.
+- Tidak mengembalikan password atau hash password.
+- Tidak mengirim data pribadi yang tidak diperlukan sinkronisasi.
+
+**Output:** API autentikasi dan sinkronisasi read-only yang aman.
+
+## Fase 4 — Sinkronisasi ke Website DOSMAN
+
+Tambahkan metadata sumber pada akun Website DOSMAN:
+
+```text
+external_source: simak
+external_id
+nisn / nis / nip / email
+name
+role
+unit/ekstrakurikuler
+is_active
+last_synced_at
+sync_source
+```
+
+Tambahkan tombol **Sinkron dari SIMAK** pada panel admin Website.
+
+Ringkasan sinkronisasi harus menampilkan:
+
+- akun baru;
+- akun diperbarui;
+- akun dinonaktifkan;
+- ekstrakurikuler ditambah/diperbarui;
+- kegagalan sinkronisasi;
+- waktu sinkronisasi terakhir.
+
+Sinkronisasi harus idempoten:
+
+- tidak membuat akun ganda;
+- akun dicocokkan berdasarkan `external_id` atau identitas unik;
+- pencabutan hak hanya menonaktifkan akun, bukan menghapus riwayat konten;
+- sinkronisasi dapat dijalankan berulang tanpa merusak data.
+
+**Output:** status sinkronisasi dan daftar akun pengelola yang dapat diaudit.
+
+## Fase 5 — Login Terintegrasi
+
+### Login siswa
+
+- Username: `NISN` sesuai aturan SIMAK.
+- Jika `NISN` tidak tersedia, gunakan `NIS`.
+- Password sama dengan password akun SIMAK.
+- Password tidak disalin ke Website DOSMAN.
+
+### Login pembina
+
+- Username: `NIP` atau `email`, sesuai kebiasaan autentikasi SIMAK.
+- Password sama dengan password akun SIMAK.
+- Password tidak disalin ke Website DOSMAN.
+
+### Alur login
+
+1. Pengguna memasukkan identitas dan password di Website DOSMAN.
+2. Website memanggil endpoint verifikasi SIMAK.
+3. SIMAK memvalidasi identitas, password, status aktif, dan hak ekstrakurikuler.
+4. Jika valid, Website membuat session lokal sendiri.
+5. Perubahan password di SIMAK langsung berlaku pada login Website.
+6. Pencabutan hak di SIMAK menonaktifkan akun Website setelah sinkronisasi.
+
+**Output:** satu sumber autentikasi dengan sesi terpisah untuk setiap aplikasi.
+
+## Fase 6 — Pembatasan Hak Konten
+
+### Ketua dan Pengelola Konten Siswa
+
+- hanya mengelola ekstrakurikuler yang ditugaskan;
+- membuat berita dan galeri ekstrakurikuler;
+- mengedit kiriman milik sendiri yang masih draft/pending;
+- tidak dapat mengubah konten ekstrakurikuler lain;
+- tidak dapat langsung memublikasikan konten.
+
+### Pembina Ekstrakurikuler
+
+- mengelola konten ekstrakurikuler binaannya;
+- melihat kiriman pengelola siswa;
+- meminta revisi;
+- memberi rekomendasi persetujuan sesuai kebijakan.
+
+### Admin Guru
+
+- mengelola dan menyetujui konten seluruh unit;
+- menerima atau menolak kiriman;
+- memberi catatan revisi;
+- mencabut atau mengaktifkan akun pengelola.
+
+### Superadmin
+
+- seluruh hak admin;
+- sinkronisasi SIMAK;
+- pengelolaan akun;
+- konfigurasi persetujuan;
+- audit sinkronisasi.
+
+**Output:** kewenangan konten dibatasi berdasarkan identitas dan unit ekstrakurikuler.
+
+## Fase 7 — Alur Persetujuan Konten
+
+1. Pengelola membuat berita atau galeri.
+2. Konten berstatus `pending`.
+3. Admin/pembina melihat antrean beserta nama pengirim dan unit.
+4. Admin dapat:
+   - menyetujui;
+   - menolak;
+   - meminta revisi;
+   - mencatat catatan moderator.
+5. Status tersimpan pada `reviewedBy` dan `reviewNote`.
+6. Hanya konten berstatus `published` yang tampil ke publik.
+
+**Output:** semua konten ekstrakurikuler melalui alur moderasi yang dapat diaudit.
+
+## Fase 8 — Pengujian
+
+Uji skenario berikut:
+
+- sinkronisasi awal ketua ekstra;
+- sinkronisasi pengelola konten tambahan;
+- sinkronisasi pembina;
+- sinkronisasi ulang tanpa duplikasi;
+- pencabutan hak ketua;
+- penonaktifan akun Website setelah pencabutan;
+- perubahan password di SIMAK;
+- login siswa dengan NISN;
+- login pembina dengan NIP/email;
+- pengelola mencoba membuka ekstrakurikuler lain;
+- pembuatan berita dan galeri;
+- alur pending → approved;
+- alur pending → rejected;
+- revisi konten;
+- kegagalan koneksi API;
+- API key tidak valid;
+- rate limit;
+- timeout dan retry sinkronisasi;
+- rollback data sinkronisasi yang gagal.
+
+**Output:** laporan pengujian dan daftar temuan yang diperbaiki.
+
+## Fase 9 — Deployment Bertahap
+
+1. Implementasi API dan sinkronisasi pada lingkungan pengujian/lokal.
+2. Sinkron satu ekstrakurikuler sebagai uji coba.
+3. Aktifkan satu ketua, satu pengelola konten, dan satu pembina.
+4. Uji login dan alur persetujuan.
+5. Monitor log API, error login, dan sinkronisasi.
+6. Sinkron seluruh ekstrakurikuler.
+7. Aktifkan sinkronisasi manual berkala atau sinkronisasi terjadwal sesuai kebutuhan.
+
+**Output:** integrasi produksi yang dikawal bertahap.
+
+## Arsitektur Rekomendasi
+
+```text
+SIMAK DOSMAN
+- Sumber user
+- Password dan autentikasi
+- Data ketua/pengelola/pembina ekstra
+        |
+        | HTTPS + API key + whitelist IP
+        v
+Website DOSMAN
+- Metadata akun hasil sinkronisasi
+- Konten berita dan galeri
+- Sesi login lokal
+- Antrean persetujuan
+- Database MariaDB/MySQL
+```
+
+## Informasi Infrastruktur dan Akses
+
+Catatan keamanan:
+
+- Jangan menyimpan password SSH, password database, atau API key dalam repository.
+- Simpan credential produksi pada environment variable atau secret manager server.
+- Jangan mencatat password dalam log, terminal history, issue, atau commit.
+- Gunakan user database read-only untuk sinkronisasi bila integrasi langsung ke database diperlukan.
+- Putar API key secara berkala.
+
+### SIMAK / Server Lama
+
+- Host Tailscale: `100.73.61.126`
+- IP publik: `36.93.15.146`
+- Hostname: `webdosman`
+- SSH username: `dosman`
+- Path aplikasi: `/www/wwwroot/36.93.15.146`
+- Host key: `SHA256:D9SSqp9hA50fNvSPW5yZZJQ6oGEjF3OEC/ScLc5HSlU`
+- Database aktif saat verifikasi terakhir: SQLite
+- File database: `/www/wwwroot/36.93.15.146/database/database.sqlite`
+- Copy pengembangan: `database/database.sqlite` pada folder repository SIMS
+
+Environment variable lokal yang disarankan:
+
+```text
+DOSMAN_SSH_PW
+SIMAK_INTEGRATION_API_KEY
+SIMAK_INTEGRATION_API_URL
+WEBSITE_SERVER_IP
+```
+
+Password SSH/Sudo dan password database **tidak boleh ditulis di file ini atau repository Git**.
+
+### Website DOSMAN / CT 115
+
+- Container ID: `115`
+- Hostname: `website-dosman`
+- IP LAN: `192.168.50.249/24`
+- Tailscale/host management: `100.102.109.39`
+- Akses publik: `http://36.93.15.146:8115`
+- Admin CMS: `http://36.93.15.146:8115/admin`
+- Path aplikasi: `/home/dosman/apps/website-dosman`
+- Path upload: `/home/dosman/uploads/website-dosman`
+- Database: MariaDB, database `website_dosman`
+- Host key: `SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY`
+
+Environment variable Website DOSMAN:
+
+```text
+DATABASE_URL
+UPLOAD_DIR
+SESSION_SECRET
+COOKIE_SECURE
+SIMAK_API_BASE_URL
+SIMAK_API_KEY
+SIMAK_ALLOWED_IP
+```
+
+## Keputusan Sebelum Implementasi
+
+1. Database produksi SIMAK harus dikonfirmasi sebagai sumber data akhir.
+2. SIMAK perlu menambahkan model relasi pengelola konten yang eksplisit.
+3. API read-only lebih direkomendasikan daripada akses database lintas server.
+4. Login terintegrasi melalui API verifikasi lebih aman daripada menyalin password/hash.
+5. Pembina, ketua, dan pengelola konten boleh disinkronkan sebagai akun pengelola.
+6. Anggota ekstrakurikuler biasa tidak disinkronkan sebagai akun pengelola.
+7. Konten tetap memerlukan persetujuan admin.
