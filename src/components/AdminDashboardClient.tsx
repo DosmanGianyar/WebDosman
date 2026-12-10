@@ -26,6 +26,8 @@ import {
   Send,
   Network,
   RefreshCw,
+  GraduationCap,
+  Search,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
@@ -141,7 +143,7 @@ export default function AdminDashboardClient({
   const isStudent = adminRole === 'kontributor_siswa';
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'gallery' | 'struktur' | 'users' | 'settings' | 'newsletter'
+    'moderation' | 'posts' | 'gallery' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
@@ -149,7 +151,37 @@ export default function AdminDashboardClient({
   const [settings, setSettings] = useState<SiteSettingsMap>(initialSettings);
   const [subscribers] = useState<SubscriberDTO[]>(initialSubscribers);
   const [users, setUsers] = useState<AdminUserDTO[]>(initialUsers);
+  const [userSearch, setUserSearch] = useState('');
   const [toast, setToast] = useState('');
+
+  const guruUsers = useMemo(
+    () => users.filter((u) => u.role === 'superadmin' || u.role === 'admin_guru'),
+    [users]
+  );
+  const siswaUsers = useMemo(
+    () => users.filter((u) => u.role === 'kontributor_siswa'),
+    [users]
+  );
+  const filteredGuruUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return guruUsers;
+    return guruUsers.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        (u.unit || '').toLowerCase().includes(q)
+    );
+  }, [guruUsers, userSearch]);
+  const filteredSiswaUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return siswaUsers;
+    return siswaUsers.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        (u.unit || '').toLowerCase().includes(q)
+    );
+  }, [siswaUsers, userSearch]);
 
   const studentUnits = useMemo(() => parseUnits(adminUnit), [adminUnit]);
   const dynamicAlbumOptions = useMemo(() => {
@@ -206,7 +238,7 @@ export default function AdminDashboardClient({
   const [newUsername, setNewUsername] = useState('');
   const [newFullName, setNewFullName] = useState('');
   const [newUnit, setNewUnit] = useState('OSIS');
-  const [newUserRole, setNewUserRole] = useState<UserRole>('kontributor_siswa');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('admin_guru');
   const [newPassword, setNewPassword] = useState('');
   const [savingUser, setSavingUser] = useState(false);
 
@@ -476,6 +508,17 @@ export default function AdminDashboardClient({
 
   const createUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isGuruTab = tab === 'users_guru';
+    if (isGuruTab && !isSuperAdmin) {
+      alert('Hanya Super Admin yang dapat membuat akun Pengelola Guru.');
+      return;
+    }
+    const targetRole: UserRole = isGuruTab
+      ? isSuperAdmin && newUserRole === 'superadmin'
+        ? 'superadmin'
+        : 'admin_guru'
+      : 'kontributor_siswa';
+
     setSavingUser(true);
     try {
       const res = await fetch('/api/users', {
@@ -485,7 +528,7 @@ export default function AdminDashboardClient({
           username: newUsername,
           name: newFullName,
           unit: newUnit,
-          role: isSuperAdmin ? newUserRole : 'kontributor_siswa',
+          role: targetRole,
           password: newPassword,
         }),
       });
@@ -639,7 +682,8 @@ export default function AdminDashboardClient({
     ...(canApprove
       ? [
         { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
-        { id: 'users' as const, label: `Akun Pengelola & Siswa (${users.length})`, icon: Users },
+        { id: 'users_guru' as const, label: `Akun Pengelola Guru (${guruUsers.length})`, icon: Users },
+        { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
         { id: 'settings' as const, label: 'Pengaturan Beranda & Popup', icon: Settings },
         { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
       ]
@@ -731,7 +775,12 @@ export default function AdminDashboardClient({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => {
+                  setTab(item.id);
+                  if (item.id === 'users_guru' || item.id === 'users_siswa') {
+                    setUserSearch('');
+                  }
+                }}
                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${active
                   ? 'bg-[#16163f] text-white'
                   : highlightPending
@@ -1426,98 +1475,140 @@ export default function AdminDashboardClient({
           />
         )}
 
-        {/* TAB 3: USERS (AKUN PENGELOLA & SISWA) */}
-        {tab === 'users' && canApprove && (
+        {/* TAB 3: AKUN PENGELOLA GURU & AKUN SISWA (TERPISAH) */}
+        {(tab === 'users_guru' || tab === 'users_siswa') && canApprove && (() => {
+          const isGuruTab = tab === 'users_guru';
+          const allGroupUsers = isGuruTab ? guruUsers : siswaUsers;
+          const visibleGroupUsers = isGuruTab ? filteredGuruUsers : filteredSiswaUsers;
+          const canCreateInTab = !isGuruTab || isSuperAdmin;
+
+          return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <form
-              onSubmit={createUser}
-              className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
-            >
-              <div>
-                <h2 className="font-bold text-lg text-[#16163f]">Buat Akun Pengelola</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Berikan 1 akun per unit/ekskul siswa (OSIS, Jurnalistik, TGM, SISPALA). Kiriman mereka otomatis masuk ke antrean persetujuan guru.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Username Login</label>
-                <input
-                  type="text"
-                  required
-                  minLength={3}
-                  value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Contoh: osis_dosman atau jurnalistik"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Tampilan / Penanggung Jawab</label>
-                <input
-                  type="text"
-                  required
-                  value={newFullName}
-                  onChange={(e) => setNewFullName(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Contoh: Tim Dokumentasi OSIS"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            {canCreateInTab ? (
+              <form
+                onSubmit={createUser}
+                className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
+              >
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Role Akses</label>
-                  <select
-                    value={isSuperAdmin ? newUserRole : 'kontributor_siswa'}
-                    onChange={(e) => setNewUserRole(e.target.value as UserRole)}
-                    disabled={!isSuperAdmin}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm disabled:bg-slate-100"
-                  >
-                    <option value="kontributor_siswa">Kontributor Siswa</option>
-                    {isSuperAdmin && <option value="admin_guru">Admin Guru (Moderator)</option>}
-                    {isSuperAdmin && <option value="superadmin">Super Admin</option>}
-                  </select>
+                  <h2 className="font-bold text-lg text-[#16163f]">
+                    {isGuruTab ? 'Buat Akun Pengelola Guru' : 'Buat Akun Kontributor Siswa'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {isGuruTab
+                      ? 'Tambahkan akun guru/pembina atau superadmin yang dapat memoderasi dan mempublikasikan konten.'
+                      : 'Berikan 1 akun per unit/ekskul siswa (OSIS, Jurnalistik, TGM, SISPALA). Kiriman mereka otomatis masuk ke antrean persetujuan guru.'}
+                  </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Unit / Ekskul</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Username Login</label>
                   <input
                     type="text"
-                    value={newUnit}
-                    onChange={(e) => setNewUnit(e.target.value)}
+                    required
+                    minLength={3}
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                    placeholder="OSIS / TGM / Humas"
+                    placeholder={isGuruTab ? 'Contoh: NIP atau username guru' : 'Contoh: NISN, osis_dosman, atau jurnalistik'}
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Kata Sandi Awal (min. 6 karakter)</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Minimal 6 karakter"
-                />
-              </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {isGuruTab ? 'Nama Guru / Penanggung Jawab' : 'Nama Siswa / Tim Ekskul'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newFullName}
+                    onChange={(e) => setNewFullName(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                    placeholder={isGuruTab ? 'Contoh: I Wayan ...' : 'Contoh: Tim Dokumentasi OSIS'}
+                  />
+                </div>
 
-              <button
-                type="submit"
-                disabled={savingUser}
-                className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>{savingUser ? 'Membuat Akun...' : 'Buat Akun Pengguna'}</span>
-              </button>
-            </form>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Role Akses</label>
+                    {isGuruTab ? (
+                      <select
+                        value={newUserRole === 'superadmin' ? 'superadmin' : 'admin_guru'}
+                        onChange={(e) => setNewUserRole(e.target.value as UserRole)}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      >
+                        <option value="admin_guru">Admin Guru (Moderator)</option>
+                        <option value="superadmin">Super Admin</option>
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        readOnly
+                        value="Kontributor Siswa"
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-slate-100 text-slate-600"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Unit / Ekskul</label>
+                    <input
+                      type="text"
+                      value={newUnit}
+                      onChange={(e) => setNewUnit(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      placeholder={isGuruTab ? 'Humas / Kurikulum / Pembina OSIS' : 'OSIS / TGM / SISPALA / Jurnalistik'}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Kata Sandi Awal (min. 6 karakter)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                    placeholder="Minimal 6 karakter"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingUser}
+                  className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>
+                    {savingUser
+                      ? 'Membuat Akun...'
+                      : isGuruTab
+                        ? 'Buat Akun Pengelola Guru'
+                        : 'Buat Akun Siswa'}
+                  </span>
+                </button>
+              </form>
+            ) : (
+              <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-3 h-fit">
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#058fd3]">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Hak Akses Super Admin</span>
+                </div>
+                <h2 className="font-bold text-lg text-[#16163f]">Kelola Akun Pengelola Guru</h2>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Penambahan, penonaktifan, atau penghapusan akun <strong>Admin Guru</strong> dan <strong>Super Admin</strong> hanya dapat dilakukan oleh akun <strong>Super Admin</strong>. Anda dapat melihat daftar pengelola guru di samping atau mengelola akun kontributor siswa di tab <strong>Akun Siswa</strong>.
+                </p>
+              </div>
+            )}
 
             <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-bold text-lg text-[#16163f]">Daftar Akun Pengelola ({users.length})</h2>
+                <h2 className="font-bold text-lg text-[#16163f]">
+                  {isGuruTab
+                    ? `Daftar Akun Pengelola Guru (${visibleGroupUsers.length}/${allGroupUsers.length})`
+                    : `Daftar Akun Siswa (${visibleGroupUsers.length}/${allGroupUsers.length})`}
+                </h2>
                 {isSuperAdmin && (
                   <button
                     type="button"
@@ -1529,6 +1620,21 @@ export default function AdminDashboardClient({
                     {syncingSimak ? 'Sinkronisasi...' : 'Sinkron dari SIMAK'}
                   </button>
                 )}
+              </div>
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder={
+                    isGuruTab
+                      ? 'Cari nama guru, username/NIP, atau unit...'
+                      : 'Cari nama siswa, username/NISN, atau unit ekskul...'
+                  }
+                  className="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:border-[#058fd3]"
+                />
               </div>
 
               {syncResult && (
@@ -1561,75 +1667,86 @@ export default function AdminDashboardClient({
                 </div>
               )}
 
-              <div className="divide-y divide-slate-100">
-                {users.map((u) => {
-                  const canManageTarget = isSuperAdmin || u.role === 'kontributor_siswa';
-                  return (
-                    <div key={u.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-[#16163f]">{u.name}</span>
-                          <span className="text-xs font-mono text-slate-500">@{u.username}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${u.role === 'superadmin'
-                              ? 'bg-purple-50 text-purple-700 border-purple-200'
-                              : u.role === 'admin_guru'
-                                ? 'bg-sky-50 text-[#015F91] border-sky-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                              }`}
-                          >
-                            {u.role === 'superadmin'
-                              ? 'Super Admin'
-                              : u.role === 'admin_guru'
-                                ? 'Admin Guru'
-                                : 'Kontributor Siswa'}
-                          </span>
-                          {!u.isActive && (
-                            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200">
-                              Nonaktif
+              {visibleGroupUsers.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-200 py-8 px-4 text-center text-sm text-slate-500">
+                  {userSearch.trim()
+                    ? `Tidak ada akun yang cocok dengan pencarian "${userSearch.trim()}".`
+                    : isGuruTab
+                      ? 'Belum ada akun pengelola guru.'
+                      : 'Belum ada akun kontributor siswa.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {visibleGroupUsers.map((u) => {
+                    const canManageTarget = isSuperAdmin || u.role === 'kontributor_siswa';
+                    return (
+                      <div key={u.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-sm text-[#16163f]">{u.name}</span>
+                            <span className="text-xs font-mono text-slate-500">@{u.username}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${u.role === 'superadmin'
+                                ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                : u.role === 'admin_guru'
+                                  ? 'bg-sky-50 text-[#015F91] border-sky-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                            >
+                              {u.role === 'superadmin'
+                                ? 'Super Admin'
+                                : u.role === 'admin_guru'
+                                  ? 'Admin Guru'
+                                  : 'Kontributor Siswa'}
                             </span>
-                          )}
-                          {u.externalSource === 'simak' && (
-                            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
-                              SIMAK • {u.externalRole || 'pengelola'}
-                            </span>
-                          )}
+                            {!u.isActive && (
+                              <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-50 text-red-700 border border-red-200">
+                                Nonaktif
+                              </span>
+                            )}
+                            {u.externalSource === 'simak' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
+                                SIMAK • {u.externalRole || 'pengelola'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            Unit: {u.unit || '-'} • Dibuat {new Date(u.createdAt).toLocaleDateString('id-ID')}
+                            {u.lastSyncedAt ? ` • Sinkron ${new Date(u.lastSyncedAt).toLocaleString('id-ID')}` : ''}
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500">
-                          Unit: {u.unit || '-'} • Dibuat {new Date(u.createdAt).toLocaleDateString('id-ID')}
-                          {u.lastSyncedAt ? ` • Sinkron ${new Date(u.lastSyncedAt).toLocaleString('id-ID')}` : ''}
-                        </div>
-                      </div>
 
-                      {canManageTarget && u.id !== adminUserId && (
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => toggleUserActive(u)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${u.isActive
-                              ? 'border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100'
-                              : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                              }`}
-                          >
-                            {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteUser(u)}
-                            className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
-                            title="Hapus akun"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                        {canManageTarget && u.id !== adminUserId && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleUserActive(u)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${u.isActive
+                                ? 'border-amber-200 text-amber-800 bg-amber-50 hover:bg-amber-100'
+                                : 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                                }`}
+                            >
+                              {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteUser(u)}
+                              className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
+                              title="Hapus akun"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 4: SETTINGS */}
         {tab === 'settings' && canApprove && (
