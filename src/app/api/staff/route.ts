@@ -13,7 +13,9 @@ export async function GET(req: Request) {
   const category: StaffCategory | undefined =
     categoryParam === 'guru' || categoryParam === 'pegawai' ? categoryParam : undefined;
   const status: StaffStatus | undefined =
-    statusParam === 'aktif' || statusParam === 'pensiun' ? statusParam : undefined;
+    statusParam === 'aktif' || statusParam === 'pensiun' || statusParam === 'mutasi'
+      ? statusParam
+      : undefined;
 
   const staff = await getStaffProfiles({ category, status });
   return NextResponse.json({ staff });
@@ -31,8 +33,10 @@ export async function POST(req: Request) {
     const name = String(body.name || '').trim();
     const category: StaffCategory = body.category === 'pegawai' ? 'pegawai' : 'guru';
     const subject = String(body.subject || '').trim();
+    const servicePeriod = String(body.servicePeriod || '').trim();
     const photoUrl = String(body.photoUrl || '').trim();
-    const status: StaffStatus = body.status === 'pensiun' ? 'pensiun' : 'aktif';
+    const status: StaffStatus =
+      body.status === 'pensiun' ? 'pensiun' : body.status === 'mutasi' ? 'mutasi' : 'aktif';
     const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Math.round(Number(body.sortOrder)) : 0;
 
     if (!name) {
@@ -48,13 +52,14 @@ export async function POST(req: Request) {
         name,
         category,
         subject,
+        servicePeriod,
         photoUrl,
         status,
         source: 'manual' as const,
         simakUserId: null,
         simakPhotoKey: '',
         sortOrder,
-        retiredAt: status === 'pensiun' ? now : null,
+        retiredAt: status === 'aktif' ? null : now,
         lastSyncedAt: null,
         createdAt: now,
         updatedAt: now,
@@ -70,11 +75,12 @@ export async function POST(req: Request) {
         name,
         category,
         subject,
+        servicePeriod,
         photoUrl,
         status,
         source: 'manual',
         sortOrder,
-        retiredAt: status === 'pensiun' ? new Date() : null,
+        retiredAt: status === 'aktif' ? null : new Date(),
       },
     });
 

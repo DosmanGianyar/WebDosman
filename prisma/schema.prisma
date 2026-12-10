@@ -142,6 +142,7 @@ model StaffProfile {
   name          String
   category      String    @default("guru")
   subject       String    @default("")
+  servicePeriod String    @default("")
   photoUrl      String    @default("")
   status        String    @default("aktif")
   source        String    @default("manual")

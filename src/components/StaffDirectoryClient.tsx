@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Users, Award, BookOpen, X } from 'lucide-react';
-import type { StaffCategory, StaffProfileDTO } from '@/lib/staff';
+import { Search, Users, Award, BookOpen, X, ArrowRightLeft, Calendar } from 'lucide-react';
+import type { StaffCategory, StaffProfileDTO, StaffStatus } from '@/lib/staff';
 
 interface StaffDirectoryClientProps {
   category: StaffCategory;
@@ -85,14 +85,14 @@ export default function StaffDirectoryClient({
   title,
   items,
 }: StaffDirectoryClientProps) {
-  const [activeTab, setActiveTab] = useState<'aktif' | 'pensiun'>('aktif');
+  const [activeTab, setActiveTab] = useState<StaffStatus>('aktif');
   const [tabHydrated, setTabHydrated] = useState(false);
 
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const fromUrl = params.get('tab');
-      if (fromUrl === 'pensiun' || fromUrl === 'aktif') {
+      if (fromUrl === 'pensiun' || fromUrl === 'mutasi' || fromUrl === 'aktif') {
         setActiveTab(fromUrl);
       }
     } catch {
@@ -105,8 +105,8 @@ export default function StaffDirectoryClient({
     if (!tabHydrated) return;
     try {
       const url = new URL(window.location.href);
-      if (activeTab === 'pensiun') {
-        url.searchParams.set('tab', 'pensiun');
+      if (activeTab === 'pensiun' || activeTab === 'mutasi') {
+        url.searchParams.set('tab', activeTab);
       } else {
         url.searchParams.delete('tab');
       }
@@ -123,8 +123,14 @@ export default function StaffDirectoryClient({
 
   const activeItems = useMemo(() => items.filter((i) => i.status === 'aktif'), [items]);
   const retiredItems = useMemo(() => items.filter((i) => i.status === 'pensiun'), [items]);
+  const mutatedItems = useMemo(() => items.filter((i) => i.status === 'mutasi'), [items]);
 
-  const currentTabItems = activeTab === 'aktif' ? activeItems : retiredItems;
+  const currentTabItems =
+    activeTab === 'aktif'
+      ? activeItems
+      : activeTab === 'pensiun'
+        ? retiredItems
+        : mutatedItems;
 
   const subjectOptions = useMemo(() => {
     const set = new Set<string>();
@@ -168,15 +174,15 @@ export default function StaffDirectoryClient({
             <div className="w-16 h-1 rounded-full bg-gradient-to-r from-brand-blue to-brand-gold" />
           </div>
 
-          {/* Tab Switcher: Aktif | Purna Tugas */}
-          <div className="inline-flex rounded-2xl bg-slate-100 p-1 border border-slate-200/80">
+          {/* Tab Switcher: Aktif | Purna Tugas | Mutasi */}
+          <div className="inline-flex flex-wrap rounded-2xl bg-slate-100 p-1 border border-slate-200/80 gap-1">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('aktif');
                 setSelectedSubject('');
               }}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all ${
                 activeTab === 'aktif'
                   ? 'bg-white text-brand-night shadow-sm'
                   : 'text-slate-600 hover:text-brand-night'
@@ -195,7 +201,7 @@ export default function StaffDirectoryClient({
                 setActiveTab('pensiun');
                 setSelectedSubject('');
               }}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all ${
                 activeTab === 'pensiun'
                   ? 'bg-white text-brand-night shadow-sm'
                   : 'text-slate-600 hover:text-brand-night'
@@ -207,6 +213,25 @@ export default function StaffDirectoryClient({
                 {retiredItems.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('mutasi');
+                setSelectedSubject('');
+              }}
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all ${
+                activeTab === 'mutasi'
+                  ? 'bg-white text-brand-night shadow-sm'
+                  : 'text-slate-600 hover:text-brand-night'
+              }`}
+            >
+              <ArrowRightLeft className="w-4 h-4 text-indigo-600" />
+              <span>Mutasi / Pindah Tugas</span>
+              <span className="rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-[11px] font-bold">
+                {mutatedItems.length}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -215,9 +240,13 @@ export default function StaffDirectoryClient({
             ? isGuru
               ? 'Daftar tenaga pendidik aktif SMA Negeri 1 Gianyar beserta mata pelajaran yang diampu.'
               : 'Daftar tenaga kependidikan dan pegawai aktif SMA Negeri 1 Gianyar.'
-            : isGuru
-              ? 'Penghargaan dan apresiasi bagi Bapak/Ibu Guru SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
-              : 'Penghargaan dan apresiasi bagi pegawai SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'}
+            : activeTab === 'pensiun'
+              ? isGuru
+                ? 'Penghargaan dan apresiasi bagi Bapak/Ibu Guru SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
+                : 'Penghargaan dan apresiasi bagi pegawai SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
+              : isGuru
+                ? 'Daftar Bapak/Ibu Guru yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'
+                : 'Daftar pegawai yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'}
         </p>
       </div>
 
@@ -263,7 +292,9 @@ export default function StaffDirectoryClient({
           <p className="text-sm font-semibold text-slate-700">
             {activeTab === 'pensiun' && retiredItems.length === 0
               ? `Belum ada data ${isGuru ? 'guru' : 'pegawai'} purna tugas.`
-              : 'Tidak ada data yang cocok dengan pencarian Anda.'}
+              : activeTab === 'mutasi' && mutatedItems.length === 0
+                ? `Belum ada data ${isGuru ? 'guru' : 'pegawai'} mutasi / pindah tugas.`
+                : 'Tidak ada data yang cocok dengan pencarian Anda.'}
           </p>
           {(search || selectedSubject) && (
             <button
@@ -299,6 +330,11 @@ export default function StaffDirectoryClient({
                     Purna Tugas
                   </span>
                 )}
+                {person.status === 'mutasi' && (
+                  <span className="absolute top-2.5 right-2.5 rounded-full bg-indigo-600/95 text-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                    Mutasi
+                  </span>
+                )}
               </button>
 
               <div className="px-3.5 pb-4 pt-2.5 sm:px-4 sm:pb-4.5 flex-1 flex flex-col items-center justify-start text-center gap-1.5 border-t border-slate-100">
@@ -315,6 +351,13 @@ export default function StaffDirectoryClient({
                   <p className="text-xs text-slate-400 text-center">
                     {isGuru ? 'Tenaga Pendidik' : 'Tenaga Kependidikan'}
                   </p>
+                )}
+
+                {person.servicePeriod && (
+                  <div className="inline-flex items-center justify-center gap-1 rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-[11px] font-medium mt-0.5">
+                    <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span>Pengabdian: {person.servicePeriod}</span>
+                  </div>
                 )}
               </div>
             </article>
@@ -353,10 +396,20 @@ export default function StaffDirectoryClient({
                     Purna Tugas
                   </span>
                 )}
+                {lightboxItem.status === 'mutasi' && (
+                  <span className="rounded-full bg-indigo-100 text-indigo-800 px-2.5 py-0.5 text-[11px] font-bold">
+                    Mutasi / Pindah Tugas
+                  </span>
+                )}
               </div>
               {lightboxItem.subject && (
                 <p className="text-sm text-brand-blue-dark font-medium">
                   {lightboxItem.subject}
+                </p>
+              )}
+              {lightboxItem.servicePeriod && (
+                <p className="text-xs text-slate-500">
+                  Masa Pengabdian: <strong>{lightboxItem.servicePeriod}</strong>
                 </p>
               )}
             </div>

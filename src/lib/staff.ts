@@ -3,7 +3,7 @@ import { isLocalFallbackMode, readLocalStore, writeLocalStore, type LocalStaffRe
 import wpSeedRaw from '@/data/wp-seed.json';
 
 export type StaffCategory = 'guru' | 'pegawai';
-export type StaffStatus = 'aktif' | 'pensiun';
+export type StaffStatus = 'aktif' | 'pensiun' | 'mutasi';
 export type StaffSource = 'simak' | 'manual';
 
 export interface StaffProfileDTO {
@@ -11,6 +11,7 @@ export interface StaffProfileDTO {
   name: string;
   category: StaffCategory;
   subject: string;
+  servicePeriod: string;
   photoUrl: string;
   status: StaffStatus;
   source: StaffSource;
@@ -121,6 +122,7 @@ function mapPrismaRow(row: {
   name: string;
   category: string;
   subject: string;
+  servicePeriod: string;
   photoUrl: string;
   status: string;
   source: string;
@@ -132,13 +134,16 @@ function mapPrismaRow(row: {
   createdAt: Date;
   updatedAt: Date;
 }): StaffProfileDTO {
+  const status: StaffStatus =
+    row.status === 'pensiun' ? 'pensiun' : row.status === 'mutasi' ? 'mutasi' : 'aktif';
   return {
     id: row.id,
     name: row.name,
     category: row.category === 'pegawai' ? 'pegawai' : 'guru',
     subject: row.subject || '',
+    servicePeriod: row.servicePeriod || '',
     photoUrl: row.photoUrl || '',
-    status: row.status === 'pensiun' ? 'pensiun' : 'aktif',
+    status,
     source: row.source === 'simak' ? 'simak' : 'manual',
     simakUserId: row.simakUserId || null,
     simakPhotoKey: row.simakPhotoKey || '',
@@ -161,6 +166,7 @@ export async function ensureLegacyStaffSeeded(): Promise<void> {
         name: item.name,
         category: item.category,
         subject: '',
+        servicePeriod: '',
         photoUrl: item.photoUrl,
         status: 'aktif',
         source: 'manual',
@@ -191,6 +197,7 @@ export async function ensureLegacyStaffSeeded(): Promise<void> {
         name: item.name,
         category: item.category,
         subject: '',
+        servicePeriod: '',
         photoUrl: item.photoUrl,
         status: 'aktif',
         source: 'manual',

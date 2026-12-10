@@ -27,9 +27,13 @@ export async function PATCH(
     const category: StaffCategory | undefined =
       body.category === 'guru' || body.category === 'pegawai' ? body.category : undefined;
     const subject = body.subject !== undefined ? String(body.subject).trim() : undefined;
+    const servicePeriod =
+      body.servicePeriod !== undefined ? String(body.servicePeriod).trim() : undefined;
     const photoUrl = body.photoUrl !== undefined ? String(body.photoUrl).trim() : undefined;
     const status: StaffStatus | undefined =
-      body.status === 'aktif' || body.status === 'pensiun' ? body.status : undefined;
+      body.status === 'aktif' || body.status === 'pensiun' || body.status === 'mutasi'
+        ? body.status
+        : undefined;
     const sortOrder =
       body.sortOrder !== undefined && Number.isFinite(Number(body.sortOrder))
         ? Math.round(Number(body.sortOrder))
@@ -53,13 +57,14 @@ export async function PATCH(
         ...(name !== undefined ? { name } : {}),
         ...(category !== undefined ? { category } : {}),
         ...(subject !== undefined ? { subject } : {}),
+        ...(servicePeriod !== undefined ? { servicePeriod } : {}),
         ...(photoUrl !== undefined ? { photoUrl } : {}),
         ...(sortOrder !== undefined ? { sortOrder } : {}),
         status: nextStatus,
         retiredAt:
-          nextStatus === 'pensiun'
-            ? current.retiredAt || now
-            : null,
+          nextStatus === 'aktif'
+            ? null
+            : current.retiredAt || now,
         updatedAt: now,
       };
       list[idx] = updated;
@@ -73,20 +78,23 @@ export async function PATCH(
       return NextResponse.json({ error: 'Data tidak ditemukan' }, { status: 404 });
     }
 
-    const nextStatus = status ?? (existing.status === 'pensiun' ? 'pensiun' : 'aktif');
+    const currentStatus: StaffStatus =
+      existing.status === 'pensiun' ? 'pensiun' : existing.status === 'mutasi' ? 'mutasi' : 'aktif';
+    const nextStatus = status ?? currentStatus;
     const updated = await prisma.staffProfile.update({
       where: { id },
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(category !== undefined ? { category } : {}),
         ...(subject !== undefined ? { subject } : {}),
+        ...(servicePeriod !== undefined ? { servicePeriod } : {}),
         ...(photoUrl !== undefined ? { photoUrl } : {}),
         ...(sortOrder !== undefined ? { sortOrder } : {}),
         status: nextStatus,
         retiredAt:
-          nextStatus === 'pensiun'
-            ? existing.retiredAt || new Date()
-            : null,
+          nextStatus === 'aktif'
+            ? null
+            : existing.retiredAt || new Date(),
       },
     });
 

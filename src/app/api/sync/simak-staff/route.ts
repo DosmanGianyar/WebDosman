@@ -158,6 +158,7 @@ export async function POST() {
             name: item.name.trim(),
             category: item.category,
             subject: subjectText,
+            servicePeriod: '',
             photoUrl: '',
             status: 'aktif',
             source: 'simak',
@@ -173,10 +174,10 @@ export async function POST() {
         }
       }
 
-      // Guru/pegawai dari SIMAK yang sudah tidak ada di SIMAK -> pindahkan ke daftar pensiun
+      // Guru/pegawai dari SIMAK yang sudah tidak ada di SIMAK -> pindahkan ke daftar pensiun (kecuali sudah ditandai mutasi)
       for (const s of list) {
         if (s.source === 'simak' && s.simakUserId && !seenSimakIds.has(s.simakUserId)) {
-          if (s.status !== 'pensiun') {
+          if (s.status === 'aktif') {
             s.status = 'pensiun';
             s.retiredAt = nowIso;
             s.updatedAt = nowIso;
@@ -245,6 +246,7 @@ export async function POST() {
             name: item.name.trim(),
             category: item.category,
             subject: subjectText,
+            servicePeriod: '',
             photoUrl: '',
             simakPhotoKey: '',
             status: 'aktif',
@@ -258,10 +260,10 @@ export async function POST() {
       }
     }
 
-    // Pindahkan guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK ke status 'pensiun'
+    // Pindahkan guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK ke status 'pensiun' (biarkan jika sudah 'mutasi')
     for (const row of existingAll) {
       if (row.source === 'simak' && row.simakUserId && !seenSimakIds.has(row.simakUserId)) {
-        if (row.status !== 'pensiun') {
+        if (row.status === 'aktif') {
           await prisma.staffProfile.update({
             where: { id: row.id },
             data: {

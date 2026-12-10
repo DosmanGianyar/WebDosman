@@ -46,6 +46,7 @@ export default function StaffAdminTab() {
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState<StaffCategory>('guru');
   const [formSubject, setFormSubject] = useState('');
+  const [formServicePeriod, setFormServicePeriod] = useState('');
   const [formStatus, setFormStatus] = useState<StaffStatus>('aktif');
   const [formPhotoUrl, setFormPhotoUrl] = useState('');
   const [formSortOrder, setFormSortOrder] = useState(0);
@@ -95,6 +96,7 @@ export default function StaffAdminTab() {
     setFormName('');
     setFormCategory(categoryFilter === 'pegawai' ? 'pegawai' : 'guru');
     setFormSubject('');
+    setFormServicePeriod('');
     setFormStatus('aktif');
     setFormPhotoUrl('');
     setFormSortOrder(items.length + 1);
@@ -106,6 +108,7 @@ export default function StaffAdminTab() {
     setFormName(item.name);
     setFormCategory(item.category);
     setFormSubject(item.subject);
+    setFormServicePeriod(item.servicePeriod || '');
     setFormStatus(item.status);
     setFormPhotoUrl(item.photoUrl);
     setFormSortOrder(item.sortOrder);
@@ -147,6 +150,7 @@ export default function StaffAdminTab() {
         name: formName.trim(),
         category: formCategory,
         subject: formSubject.trim(),
+        servicePeriod: formServicePeriod.trim(),
         status: formStatus,
         photoUrl: formPhotoUrl.trim(),
         sortOrder: formSortOrder,
@@ -206,10 +210,10 @@ export default function StaffAdminTab() {
 
   const counts = useMemo(() => {
     const guruAktif = items.filter((i) => i.category === 'guru' && i.status === 'aktif').length;
-    const guruPensiun = items.filter((i) => i.category === 'guru' && i.status === 'pensiun').length;
     const pegawaiAktif = items.filter((i) => i.category === 'pegawai' && i.status === 'aktif').length;
-    const pegawaiPensiun = items.filter((i) => i.category === 'pegawai' && i.status === 'pensiun').length;
-    return { guruAktif, guruPensiun, pegawaiAktif, pegawaiPensiun };
+    const totalPensiun = items.filter((i) => i.status === 'pensiun').length;
+    const totalMutasi = items.filter((i) => i.status === 'mutasi').length;
+    return { guruAktif, pegawaiAktif, totalPensiun, totalMutasi };
   }, [items]);
 
   const filtered = useMemo(() => {
@@ -284,17 +288,17 @@ export default function StaffAdminTab() {
             <div className="text-[11px] font-semibold text-sky-700">Guru Aktif</div>
             <div className="text-xl font-extrabold text-sky-950">{counts.guruAktif}</div>
           </div>
+          <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3.5 py-2.5">
+            <div className="text-[11px] font-semibold text-emerald-700">Pegawai Aktif</div>
+            <div className="text-xl font-extrabold text-emerald-950">{counts.pegawaiAktif}</div>
+          </div>
           <div className="rounded-xl bg-amber-50 border border-amber-100 px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold text-amber-700">Guru Pensiun</div>
-            <div className="text-xl font-extrabold text-amber-950">{counts.guruPensiun}</div>
+            <div className="text-[11px] font-semibold text-amber-700">Purna Tugas / Pensiun</div>
+            <div className="text-xl font-extrabold text-amber-950">{counts.totalPensiun}</div>
           </div>
           <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold text-indigo-700">Pegawai Aktif</div>
-            <div className="text-xl font-extrabold text-indigo-950">{counts.pegawaiAktif}</div>
-          </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold text-slate-600">Pegawai Pensiun</div>
-            <div className="text-xl font-extrabold text-slate-900">{counts.pegawaiPensiun}</div>
+            <div className="text-[11px] font-semibold text-indigo-700">Mutasi / Pindah Tugas</div>
+            <div className="text-xl font-extrabold text-indigo-950">{counts.totalMutasi}</div>
           </div>
         </div>
 
@@ -360,7 +364,7 @@ export default function StaffAdminTab() {
         </div>
 
         <div className="inline-flex rounded-xl bg-slate-100 p-1">
-          {(['all', 'aktif', 'pensiun'] as const).map((st) => (
+          {(['all', 'aktif', 'pensiun', 'mutasi'] as const).map((st) => (
             <button
               key={st}
               type="button"
@@ -371,7 +375,13 @@ export default function StaffAdminTab() {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {st === 'all' ? 'Semua Status' : st === 'aktif' ? 'Aktif' : 'Pensiun'}
+              {st === 'all'
+                ? 'Semua Status'
+                : st === 'aktif'
+                  ? 'Aktif'
+                  : st === 'pensiun'
+                    ? 'Pensiun'
+                    : 'Mutasi'}
             </button>
           ))}
         </div>
@@ -424,10 +434,16 @@ export default function StaffAdminTab() {
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                           item.status === 'aktif'
                             ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
+                            : item.status === 'pensiun'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-indigo-100 text-indigo-800'
                         }`}
                       >
-                        {item.status === 'aktif' ? 'Aktif' : 'Pensiun'}
+                        {item.status === 'aktif'
+                          ? 'Aktif'
+                          : item.status === 'pensiun'
+                            ? 'Pensiun'
+                            : 'Mutasi'}
                       </span>
                       <span className="rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-[10px] font-semibold">
                         {item.source === 'simak' ? 'SIMAK' : 'Manual'}
@@ -435,6 +451,7 @@ export default function StaffAdminTab() {
                     </div>
                     <p className="text-xs text-slate-600 truncate">
                       {item.subject || (item.category === 'guru' ? 'Mata pelajaran belum diisi' : 'Bidang tugas belum diisi')}
+                      {item.servicePeriod ? ` • Pengabdian: ${item.servicePeriod}` : ''}
                     </p>
                   </div>
                 </div>
@@ -584,6 +601,7 @@ export default function StaffAdminTab() {
                   >
                     <option value="aktif">Aktif</option>
                     <option value="pensiun">Purna Tugas / Pensiun</option>
+                    <option value="mutasi">Mutasi / Pindah Tugas</option>
                   </select>
                 </div>
               </div>
@@ -601,6 +619,19 @@ export default function StaffAdminTab() {
                       ? 'Contoh: Matematika, Informatika'
                       : 'Contoh: Tata Usaha, Perpustakaan, Laboran'
                   }
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-brand-blue focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Masa Pengabdian di SMAN 1 Gianyar (opsional)
+                </label>
+                <input
+                  type="text"
+                  value={formServicePeriod}
+                  onChange={(e) => setFormServicePeriod(e.target.value)}
+                  placeholder="Contoh: 2012 – 2025 atau 1998 – 2026"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-brand-blue focus:outline-none"
                 />
               </div>

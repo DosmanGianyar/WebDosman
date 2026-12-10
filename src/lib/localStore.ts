@@ -89,8 +89,9 @@ export interface LocalStaffRecord {
   name: string;
   category: 'guru' | 'pegawai';
   subject: string;
+  servicePeriod: string;
   photoUrl: string;
-  status: 'aktif' | 'pensiun';
+  status: 'aktif' | 'pensiun' | 'mutasi';
   source: 'simak' | 'manual';
   simakUserId: string | null;
   simakPhotoKey: string;
