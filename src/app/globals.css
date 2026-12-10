@@ -304,24 +304,31 @@
 
 .dosman-page-content ul li::marker,
 .dosman-page-content ol li::marker {
-  color: #058fd3;
-  font-weight: 700;
+  color: #0f172a !important;
+  font-weight: 600;
 }
 
 .dosman-page-content blockquote {
-  margin: 1.5rem 0;
-  padding: 1.15rem 1.5rem !important;
-  border-left: 4px solid #058fd3;
-  border-radius: 0 1rem 1rem 0;
-  background: linear-gradient(135deg, #f0f9ff 0%, #fffdf5 100%) !important;
-  font-style: italic;
+  margin: 1.75rem 0;
+  padding: 1.75rem 2rem !important;
+  border: 1px solid #e2e8f0;
+  border-top: 3px solid #C99A00;
+  border-bottom: 3px solid #015F91;
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #fafcff 0%, #fffdf7 100%) !important;
+  text-align: center !important;
+  box-shadow: 0 8px 24px rgba(6, 26, 46, 0.05);
 }
 
 .dosman-page-content blockquote p {
   margin-bottom: 0 !important;
-  color: #0f172a !important;
-  font-weight: 500;
-  text-align: left !important;
+  color: #061A2E !important;
+  font-family: 'Cinzel Variable', Georgia, 'Times New Roman', serif !important;
+  font-size: clamp(1.25rem, 2.2vw, 1.7rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.6 !important;
+  letter-spacing: 0.01em;
+  text-align: center !important;
 }
 
 .dosman-page-content h1,
