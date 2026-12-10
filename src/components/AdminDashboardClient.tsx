@@ -43,6 +43,7 @@ import NavPagesAdminTab from '@/components/NavPagesAdminTab';
 import StaffAdminTab from '@/components/StaffAdminTab';
 import ExtracurricularAdminTab from '@/components/ExtracurricularAdminTab';
 import StudentOrgAdminTab from '@/components/StudentOrgAdminTab';
+import SimakSyncCenterButton, { type SimakSyncCompletePayload } from '@/components/SimakSyncCenterButton';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import { parseStudentOrg } from '@/lib/studentOrg';
 import {
@@ -184,6 +185,7 @@ export default function AdminDashboardClient({
     'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [strukturSubTab, setStrukturSubTab] = useState<'sekolah' | 'osis' | 'mpk'>('sekolah');
+  const [syncVersion, setSyncVersion] = useState(0);
   const [tabHydrated, setTabHydrated] = useState(false);
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
@@ -976,7 +978,37 @@ export default function AdminDashboardClient({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            {isGlobalAdmin && (
+              <SimakSyncCenterButton
+                onComplete={async (payload: SimakSyncCompletePayload) => {
+                  if (payload.accountsResult) {
+                    setSyncResult(payload.accountsResult);
+                  }
+                  if (payload.osisSerialized || payload.mpkSerialized) {
+                    setSettings((prev) => ({
+                      ...prev,
+                      ...(payload.osisSerialized ? { osisStructureJson: payload.osisSerialized } : {}),
+                      ...(payload.mpkSerialized ? { mpkStructureJson: payload.mpkSerialized } : {}),
+                    }));
+                  }
+                  const [usersRes, logsRes] = await Promise.all([
+                    fetch('/api/users').catch(() => null),
+                    isSuperAdmin ? fetch('/api/sync/simak').catch(() => null) : Promise.resolve(null),
+                  ]);
+                  if (usersRes && usersRes.ok) {
+                    const usersData = await usersRes.json();
+                    setUsers(usersData.users || []);
+                  }
+                  if (logsRes && logsRes.ok) {
+                    const logsData = await logsRes.json();
+                    setSyncLogs(logsData.logs || []);
+                  }
+                  setSyncVersion((v) => v + 1);
+                  notify('Sinkronisasi terpadu SIMAK selesai');
+                }}
+              />
+            )}
             <Link
               href={`${basePath}/konten/baru`}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#058fd3] px-3 py-2 text-xs font-bold transition-colors hover:bg-[#0877ad]"
@@ -2044,12 +2076,12 @@ export default function AdminDashboardClient({
 
         {/* TAB PROFIL GURU & PEGAWAI (KHUSUS ADMIN) */}
         {tab === 'staff' && isGlobalAdmin && (
-          <StaffAdminTab />
+          <StaffAdminTab key={`staff-${syncVersion}`} />
         )}
 
         {/* TAB EKSTRAKURIKULER (KHUSUS ADMIN) */}
         {tab === 'ekstra' && isGlobalAdmin && (
-          <ExtracurricularAdminTab />
+          <ExtracurricularAdminTab key={`ekstra-${syncVersion}`} />
         )}
 
         {/* TAB STRUKTUR ORGANISASI (SEKOLAH / OSIS / MPK) */}
@@ -2088,7 +2120,7 @@ export default function AdminDashboardClient({
 
             {strukturSubTab === 'osis' && (
               <StudentOrgAdminTab
-                key="osis"
+                key={`osis-${syncVersion}`}
                 initialData={parseStudentOrg(settings.osisStructureJson, 'osis')}
                 settingKey="osisStructureJson"
                 publicPath="/halaman/pengurus-osis"
@@ -2101,7 +2133,7 @@ export default function AdminDashboardClient({
 
             {strukturSubTab === 'mpk' && (
               <StudentOrgAdminTab
-                key="mpk"
+                key={`mpk-${syncVersion}`}
                 initialData={parseStudentOrg(settings.mpkStructureJson, 'mpk')}
                 settingKey="mpkStructureJson"
                 publicPath="/halaman/pengurus-mpk"
@@ -2248,17 +2280,6 @@ export default function AdminDashboardClient({
                     ? `Daftar Akun Pengelola Guru (${visibleGroupUsers.length}/${allGroupUsers.length})`
                     : `Daftar Akun Siswa (${visibleGroupUsers.length}/${allGroupUsers.length})`}
                 </h2>
-                {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={syncSimak}
-                    disabled={syncingSimak}
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 text-xs font-bold hover:bg-sky-100 disabled:opacity-60"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${syncingSimak ? 'animate-spin' : ''}`} />
-                    {syncingSimak ? 'Sinkronisasi...' : 'Sinkron dari SIMAK'}
-                  </button>
-                )}
               </div>
 
               <div className="relative">

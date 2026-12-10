@@ -210,15 +210,6 @@ export default function ExtracurricularAdminTab() {
             </a>
             <button
               type="button"
-              onClick={handleSyncSimak}
-              disabled={syncing}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              {syncing ? 'Menarik dari SIMAK...' : 'Tarik Data Ekstra dari SIMAK'}
-            </button>
-            <button
-              type="button"
               onClick={openCreateModal}
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark px-4 py-2 text-xs font-bold text-white hover:bg-brand-night"
             >

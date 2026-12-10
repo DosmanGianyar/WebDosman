@@ -210,17 +210,8 @@ export default function StudentOrgAdminTab({
           </a>
           <button
             type="button"
-            onClick={handleSyncSimak}
-            disabled={syncing || saving}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-            {syncing ? 'Menarik dari SIMAK...' : `Tarik Data ${isMpk ? 'MPK' : 'OSIS'} dari SIMAK`}
-          </button>
-          <button
-            type="button"
             onClick={handleSave}
-            disabled={saving || syncing}
+            disabled={saving}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark px-5 py-2 text-xs font-bold text-white hover:bg-brand-night disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
