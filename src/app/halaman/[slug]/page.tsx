@@ -8,9 +8,10 @@ import OrgStructureChart from '@/components/OrgStructureChart';
 import StaffDirectoryClient from '@/components/StaffDirectoryClient';
 import ExtracurricularDirectoryClient from '@/components/ExtracurricularDirectoryClient';
 import StudentOrgChart from '@/components/StudentOrgChart';
+import PembinaOsisChart from '@/components/PembinaOsisChart';
 import { getMenuTree, getPageBySlug, getSiteSettings } from '@/lib/data';
 import { parseOrgStructure } from '@/lib/orgStructure';
-import { getStaffProfiles } from '@/lib/staff';
+import { getStaffProfiles, normalizeStaffName } from '@/lib/staff';
 import { getExtracurriculars } from '@/lib/extracurriculars';
 import { parseStudentOrg } from '@/lib/studentOrg';
 
@@ -42,6 +43,7 @@ export default async function StaticPageView({
     'profil-pegawai',
     'ekstrakulikuler',
     'ekstrakurikuler',
+    'pembina-osis',
     'pengurus-osis',
     'pengurus-mpk',
   ]);
@@ -73,6 +75,42 @@ export default async function StaticPageView({
               </div>
               <ExtracurricularDirectoryClient items={items} />
             </div>
+          </div>
+        </main>
+        <SiteFooter settings={settings} />
+      </div>
+    );
+  }
+
+  if (slug === 'pembina-osis') {
+    const orgData = parseStudentOrg(settings.osisStructureJson, 'osis');
+    const teachers = await getStaffProfiles({ category: 'guru' });
+    const staffPhotoMap: Record<string, string> = {};
+    for (const t of teachers) {
+      if (t.photoUrl && !t.photoUrl.startsWith('/uploads/2024/05/')) {
+        staffPhotoMap[normalizeStaffName(t.name)] = t.photoUrl;
+      }
+    }
+    const menus = getMenuTree();
+
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
+        <SiteHeader settings={settings} menus={menus} />
+        <main className="flex-1 py-8 sm:py-10">
+          <div className="max-w-6xl mx-auto px-4 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-blue-dark hover:text-brand-blue transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali ke Beranda</span>
+              </Link>
+              <span className="inline-flex items-center rounded-full bg-brand-blue/10 border border-brand-blue/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-blue-dark">
+                Kesiswaan
+              </span>
+            </div>
+            <PembinaOsisChart data={orgData} staffPhotoMap={staffPhotoMap} />
           </div>
         </main>
         <SiteFooter settings={settings} />

@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Award, ShieldCheck, Users, Layers, X } from 'lucide-react';
+import Link from 'next/link';
+import { Award, ShieldCheck, Users, Layers, ArrowRight, X } from 'lucide-react';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
 
 interface StudentOrgChartProps {
   data: StudentOrgData;
+  showAdvisors?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -90,7 +92,10 @@ function MemberCard({
   );
 }
 
-export default function StudentOrgChart({ data }: StudentOrgChartProps) {
+export default function StudentOrgChart({
+  data,
+  showAdvisors = false,
+}: StudentOrgChartProps) {
   const [selected, setSelected] = useState<StudentOrgMember | null>(null);
 
   const ketuaList = data.executives.filter((e) => e.tier === 'ketua');
@@ -131,12 +136,23 @@ export default function StudentOrgChart({ data }: StudentOrgChartProps) {
             {data.description}
           </p>
         )}
+        {!isMpk && !showAdvisors && (
+          <div className="pt-1 flex justify-center">
+            <Link
+              href="/halaman/pembina-osis"
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand-blue/25 bg-brand-blue/5 text-brand-blue-dark px-4 py-1.5 text-xs font-bold hover:bg-brand-blue/15 transition-colors"
+            >
+              <span>Lihat Struktur Pembina OSIS</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* BAGAN ORGANISASI */}
       <section className="space-y-0">
-        {/* Level 1: Pembina Utama & Pengarah */}
-        {data.advisors.length > 0 && (
+        {/* Level 1: Pembina Utama & Pengarah (hanya tampil jika showAdvisors aktif) */}
+        {showAdvisors && data.advisors.length > 0 && (
           <div className="space-y-0">
             <div className="space-y-4">
               <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
