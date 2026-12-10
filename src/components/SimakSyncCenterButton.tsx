@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RefreshCw, CheckCircle2, AlertCircle, Clock, X } from 'lucide-react';
+import { RefreshCw, CheckCircle2, AlertCircle, Clock, X, Play, MinusCircle } from 'lucide-react';
 
 export interface SimakSyncCompletePayload {
   osisSerialized?: string;
@@ -19,7 +19,7 @@ interface SimakSyncCenterButtonProps {
   onComplete: (payload: SimakSyncCompletePayload) => Promise<void> | void;
 }
 
-type ModuleStatus = 'idle' | 'running' | 'success' | 'error';
+type ModuleStatus = 'idle' | 'queued' | 'running' | 'success' | 'error' | 'skipped';
 
 interface SyncModuleConfig {
   id: 'accounts' | 'staff' | 'extracurriculars' | 'osis' | 'mpk';
@@ -35,7 +35,7 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
   {
     id: 'accounts',
     label: 'Akun Pengelola, Pembina & Ketua',
-    description: 'Menyinkronkan akun login pengelola konten ekstra, OSIS, dan pembina',
+    description: 'Menyinkronkan akun login pengelola konten ekstra, OSIS, MPK, dan pembina',
     endpoint: '/api/sync/simak',
     summarize: (d) =>
       `${Number(d.extras || 0)} unit • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.deactivated || 0)} nonaktif`,
@@ -88,22 +88,58 @@ interface ModuleState {
 export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterButtonProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [running, setRunning] = useState(false);
+  const [hasRun, setHasRun] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set(SIMAK_SYNC_MODULES.map((m) => m.id))
+  );
   const [states, setStates] = useState<Record<string, ModuleState>>({});
 
-  async function runAllSyncs() {
-    if (running) return;
+  function openModal() {
+    setHasRun(false);
+    setStates({});
     setModalOpen(true);
+  }
+
+  function toggleModule(id: string) {
+    if (running) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function selectAll() {
+    if (running) return;
+    setSelectedIds(new Set(SIMAK_SYNC_MODULES.map((m) => m.id)));
+  }
+
+  function clearAll() {
+    if (running) return;
+    setSelectedIds(new Set());
+  }
+
+  async function runSelectedSyncs() {
+    if (running || selectedIds.size === 0) return;
     setRunning(true);
+    setHasRun(true);
 
     const initial: Record<string, ModuleState> = {};
     for (const mod of SIMAK_SYNC_MODULES) {
-      initial[mod.id] = { status: 'idle', detail: 'Menunggu giliran...' };
+      if (selectedIds.has(mod.id)) {
+        initial[mod.id] = { status: 'queued', detail: 'Menunggu giliran...' };
+      } else {
+        initial[mod.id] = { status: 'skipped', detail: 'Tidak dipilih (dilewati)' };
+      }
     }
     setStates(initial);
 
     const payload: SimakSyncCompletePayload = {};
 
     for (const mod of SIMAK_SYNC_MODULES) {
+      if (!selectedIds.has(mod.id)) continue;
+
       setStates((prev) => ({
         ...prev,
         [mod.id]: { status: 'running', detail: 'Sedang menarik data dari SIMAK...' },
@@ -164,9 +200,9 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
     <>
       <button
         type="button"
-        onClick={runAllSyncs}
+        onClick={openModal}
         disabled={running}
-        title="Sinkronkan seluruh data (Akun, Guru & Pegawai, Ekstrakurikuler, OSIS, MPK) dari SIMAK"
+        title="Pilih dan sinkronkan data dari SIMAK"
         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white transition-colors disabled:opacity-60"
       >
         <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
@@ -188,7 +224,7 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
                 <div>
                   <h3 className="text-sm font-bold">Sinkronisasi Terpadu SIMAK</h3>
                   <p className="text-[11px] text-slate-300">
-                    Menarik seluruh data sekolah dari SIMAK dalam satu klik
+                    Pilih data yang ingin ditarik dari SIMAK sebelum memulai sinkronisasi
                   </p>
                 </div>
               </div>
@@ -204,75 +240,129 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
               )}
             </div>
 
-            <div className="p-5 space-y-2.5 max-h-[70vh] overflow-y-auto">
+            {/* Selection toolbar */}
+            <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-600">
+                Terpilih: <strong className="text-slate-900">{selectedIds.size}</strong> dari{' '}
+                {SIMAK_SYNC_MODULES.length} modul
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={selectAll}
+                  disabled={running}
+                  className="font-semibold text-brand-blue-dark hover:underline disabled:opacity-50"
+                >
+                  Pilih Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  disabled={running}
+                  className="font-semibold text-slate-500 hover:text-slate-800 hover:underline disabled:opacity-50"
+                >
+                  Kosongkan
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto">
               {SIMAK_SYNC_MODULES.map((mod) => {
-                const st = states[mod.id] || { status: 'idle', detail: 'Menunggu...' };
+                const checked = selectedIds.has(mod.id);
+                const st = states[mod.id];
+                const status = st?.status || 'idle';
+
                 return (
-                  <div
+                  <label
                     key={mod.id}
                     className={`rounded-xl border p-3.5 flex items-start gap-3 transition-colors ${
-                      st.status === 'success'
+                      running ? 'cursor-default' : 'cursor-pointer'
+                    } ${
+                      status === 'success'
                         ? 'border-emerald-200 bg-emerald-50/50'
-                        : st.status === 'error'
+                        : status === 'error'
                           ? 'border-rose-200 bg-rose-50/60'
-                          : st.status === 'running'
+                          : status === 'running'
                             ? 'border-sky-200 bg-sky-50/60'
-                            : 'border-slate-200 bg-slate-50/50'
+                            : checked
+                              ? 'border-brand-blue/30 bg-sky-50/30 hover:bg-sky-50/60'
+                              : 'border-slate-200 bg-slate-50/40 opacity-75 hover:opacity-100'
                     }`}
                   >
-                    <div className="mt-0.5 shrink-0">
-                      {st.status === 'running' && (
-                        <RefreshCw className="w-4 h-4 text-sky-600 animate-spin" />
-                      )}
-                      {st.status === 'success' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      )}
-                      {st.status === 'error' && <AlertCircle className="w-4 h-4 text-rose-600" />}
-                      {st.status === 'idle' && <Clock className="w-4 h-4 text-slate-400" />}
-                    </div>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={running}
+                      onChange={() => toggleModule(mod.id)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                    />
 
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="text-xs font-bold text-slate-900">{mod.label}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">{mod.label}</span>
+                        {status === 'running' && (
+                          <RefreshCw className="w-4 h-4 text-sky-600 animate-spin shrink-0" />
+                        )}
+                        {status === 'success' && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
+                        {status === 'error' && (
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        )}
+                        {status === 'queued' && (
+                          <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                        {status === 'skipped' && (
+                          <MinusCircle className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                      </div>
                       <div
                         className={`text-[11px] leading-snug ${
-                          st.status === 'error'
+                          status === 'error'
                             ? 'text-rose-700 font-medium'
-                            : st.status === 'success'
+                            : status === 'success'
                               ? 'text-emerald-800 font-medium'
                               : 'text-slate-500'
                         }`}
                       >
-                        {st.detail}
+                        {st?.detail || mod.description}
                       </div>
                     </div>
-                  </div>
+                  </label>
                 );
               })}
             </div>
 
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <span className="text-[11px] text-slate-500">
                 {running
-                  ? 'Mohon tunggu hingga seluruh modul selesai...'
-                  : 'Sinkronisasi selesai. Semua tab sudah diperbarui.'}
+                  ? 'Mohon tunggu hingga modul terpilih selesai...'
+                  : hasRun
+                    ? 'Sinkronisasi selesai. Semua tab terkait sudah diperbarui.'
+                    : 'Centang modul yang ingin disinkronkan lalu klik Mulai.'}
               </span>
               <div className="flex items-center gap-2">
                 {!running && (
                   <>
                     <button
                       type="button"
-                      onClick={runAllSyncs}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      onClick={() => setModalOpen(false)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                     >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      Ulangi
+                      {hasRun ? 'Tutup' : 'Batal'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => setModalOpen(false)}
-                      className="rounded-xl bg-[#16163f] px-4 py-2 text-xs font-bold text-white hover:bg-[#058fd3]"
+                      onClick={runSelectedSyncs}
+                      disabled={selectedIds.size === 0}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
                     >
-                      Tutup
+                      <Play className="w-3.5 h-3.5" />
+                      <span>
+                        {hasRun
+                          ? `Sinkronkan Lagi (${selectedIds.size})`
+                          : `Mulai Sinkronisasi (${selectedIds.size})`}
+                      </span>
                     </button>
                   </>
                 )}
