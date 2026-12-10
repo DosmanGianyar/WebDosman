@@ -30,6 +30,8 @@ import {
   Search,
   Tag,
   X,
+  RotateCcw,
+  Lock,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
@@ -43,7 +45,7 @@ import {
 } from '@/lib/categories';
 import type { UserRole } from '@/lib/auth';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
-import { parseUnits } from '@/lib/simak';
+import { matchesAnyUnit, parseUnits } from '@/lib/simak';
 
 interface SubscriberDTO {
   id: number;
@@ -259,6 +261,8 @@ export default function AdminDashboardClient({
   const [rejectTargetKey, setRejectTargetKey] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState('');
   const [moderatingKey, setModeratingKey] = useState<string | null>(null);
+  const [returnPostId, setReturnPostId] = useState<number | null>(null);
+  const [returnPostNote, setReturnPostNote] = useState('');
 
   // User Form State
   const [newUsername, setNewUsername] = useState('');
@@ -720,9 +724,20 @@ export default function AdminDashboardClient({
     }
   };
 
-  const visiblePosts = isStudent ? posts.filter((p) => p.authorId === adminUserId) : posts;
+  const resolvePostUnit = (p: PostDTO) =>
+    String(p.unit || p.authorName?.match(/\(([^)]+)\)$/)?.[1] || '').trim();
+
+  const visiblePosts = isStudent
+    ? posts.filter((p) => {
+        const pUnit = resolvePostUnit(p);
+        return p.authorId === adminUserId || (Boolean(pUnit) && matchesAnyUnit(adminUnit, pUnit));
+      })
+    : posts;
   const visibleGalleries = isStudent
-    ? galleries.filter((g) => g.authorId === adminUserId)
+    ? galleries.filter((g) => {
+        const gUnit = String(g.unit || g.album || '').trim();
+        return g.authorId === adminUserId || (Boolean(gUnit) && matchesAnyUnit(adminUnit, gUnit));
+      })
     : galleries;
 
   const pendingPosts = posts.filter((p) => p.status === 'pending');
@@ -767,7 +782,7 @@ export default function AdminDashboardClient({
         },
       ]
       : []),
-    { id: 'posts' as const, label: `Berita & Artikel (${visiblePosts.length})`, icon: Newspaper },
+    { id: 'posts' as const, label: `Konten & Berita (${visiblePosts.length})`, icon: Newspaper },
     { id: 'gallery' as const, label: `Galeri Dokumentasi (${visibleGalleries.length})`, icon: ImageIcon },
     ...(canApprove
       ? [
@@ -1102,14 +1117,14 @@ export default function AdminDashboardClient({
 
         {/* TAB 1: POSTS */}
         {tab === 'posts' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <form
               onSubmit={savePost}
-              className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
+              className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="font-bold text-lg text-[#16163f]">
-                  {editingPostId ? 'Edit Berita' : isStudent ? 'Ajukan Berita Baru' : 'Tambah Berita Baru'}
+                  {editingPostId ? 'Edit Konten' : isStudent ? 'Ajukan Konten Baru' : 'Tambah Konten Baru'}
                 </h2>
                 {editingPostId && (
                   <button
@@ -1123,18 +1138,18 @@ export default function AdminDashboardClient({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Judul Berita</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Judul Konten</label>
                 <input
                   type="text"
                   required
                   value={postTitle}
                   onChange={(e) => setPostTitle(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Judul berita atau laporan kegiatan..."
+                  placeholder="Judul konten atau laporan kegiatan..."
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
                   <select
@@ -1259,14 +1274,14 @@ export default function AdminDashboardClient({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Isi Berita
+                  Isi Konten
                 </label>
                 <RichTextEditor
                   value={postContent}
                   onChange={setPostContent}
                   resetKey={`${editingPostId ?? 'new'}-${editorKey}`}
                   onUploadImage={uploadSingleFile}
-                  placeholder="Tulis laporan kegiatan di sini. Gunakan tombol di atas untuk judul, daftar, tautan, tabel, atau menyisipkan foto..."
+                  placeholder="Tulis isi konten atau laporan kegiatan di sini. Gunakan tombol di atas untuk judul, daftar, tautan, tabel, atau menyisipkan foto..."
                 />
               </div>
 
@@ -1282,77 +1297,184 @@ export default function AdminDashboardClient({
                     : editingPostId
                       ? isStudent
                         ? 'Kirim Ulang untuk Persetujuan'
-                        : 'Perbarui Berita'
+                        : 'Perbarui Konten'
                       : isStudent
-                        ? 'Ajukan ke Admin Guru'
+                        ? 'Ajukan Konten ke Admin Guru'
                         : 'Simpan / Terbitkan'}
                 </span>
               </button>
             </form>
 
-            <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h2 className="font-bold text-lg text-[#16163f]">
-                {isStudent ? `Kiriman Berita Saya (${visiblePosts.length})` : `Daftar Berita (${visiblePosts.length})`}
-              </h2>
+            <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div>
+                <h2 className="font-bold text-base text-[#16163f]">
+                  {isStudent ? `Kiriman Konten Unit (${visiblePosts.length})` : `Daftar Konten (${visiblePosts.length})`}
+                </h2>
+                {isStudent && adminUnit && (
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Menampilkan arsip kiriman milik sendiri &amp; kepengurusan sebelumnya untuk unit <strong>{adminUnit}</strong>. Konten yang sudah terbit terkunci dan hanya bisa direvisi jika dikembalikan Admin Guru.
+                  </p>
+                )}
+              </div>
+
               {visiblePosts.length === 0 ? (
-                <p className="text-sm text-slate-500 py-8 text-center">
-                  Belum ada berita. Gunakan formulir di sebelah kiri untuk membuat berita baru.
+                <p className="text-xs text-slate-500 py-8 text-center">
+                  Belum ada konten. Gunakan formulir di sebelah kiri untuk mengajukan konten baru.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 max-h-[75vh] overflow-y-auto">
+                <div className="divide-y divide-slate-100 max-h-[82vh] overflow-y-auto pr-1">
                   {visiblePosts.map((p) => {
                     const lockedForStudent = isStudent && p.status === 'published';
+                    const isReturning = returnPostId === p.id;
+                    const pUnit = resolvePostUnit(p);
                     return (
                       <div key={p.id} className="py-3 space-y-2">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <img
-                              src={p.coverImage}
-                              alt={p.title}
-                              className="w-16 h-12 rounded-lg object-cover bg-slate-100 shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <div className="font-semibold text-sm text-[#16163f] truncate">{p.title}</div>
-                              <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
-                                <span className="text-[#058fd3] font-medium">{p.category}</span>
-                                <StatusBadge status={p.status} />
-                                {p.authorName && (
-                                  <span className="text-[11px] text-slate-400">oleh {p.authorName}</span>
-                                )}
-                              </div>
+                        <div className="flex items-start gap-2.5">
+                          <img
+                            src={p.coverImage}
+                            alt={p.title}
+                            className="w-14 h-11 rounded-lg object-contain bg-slate-50 border border-slate-200/80 p-0.5 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-xs sm:text-[13px] text-[#16163f] line-clamp-2 leading-snug">
+                              {p.title}
                             </div>
+                            <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="text-[#058fd3] font-medium">{p.category}</span>
+                              {pUnit && (
+                                <span className="px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 text-[10px] font-semibold">
+                                  {pUnit}
+                                </span>
+                              )}
+                              <StatusBadge status={p.status} />
+                            </div>
+                            {p.authorName && (
+                              <div className="text-[10.5px] text-slate-400 mt-0.5 truncate">
+                                oleh {p.authorName}
+                              </div>
+                            )}
                           </div>
-                          {!lockedForStudent && (
-                            <div className="flex items-center gap-2 shrink-0">
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {lockedForStudent ? (
+                            <>
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 text-slate-500 text-[11px] font-semibold"
+                                title="Konten sudah tayang dan tidak dapat dihapus atau diedit siswa"
+                              >
+                                <Lock className="w-3 h-3" />
+                                <span>Terkunci</span>
+                              </span>
+                              <Link
+                                href={`/berita/${p.slug}`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[#058fd3] hover:bg-sky-50 text-[11px] font-semibold"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Lihat</span>
+                              </Link>
+                            </>
+                          ) : (
+                            <>
                               <button
                                 type="button"
                                 onClick={() => startEditPost(p)}
-                                className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#058fd3]"
-                                title="Edit"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 hover:text-[#058fd3] text-[11px] font-semibold"
+                                title="Edit di form samping"
                               >
-                                <Edit3 className="w-4 h-4" />
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
                               </button>
                               <Link
                                 href={`/admin/konten/baru?edit=${p.id}`}
-                                className="p-2 rounded-lg text-slate-600 hover:bg-sky-50 hover:text-[#058fd3]"
+                                className="p-1.5 rounded-md text-slate-600 hover:bg-sky-50 hover:text-[#058fd3]"
                                 title="Buka editor lengkap dan preview"
                               >
-                                <ExternalLink className="w-4 h-4" />
+                                <ExternalLink className="w-3.5 h-3.5" />
                               </Link>
+                              {canApprove && p.status === 'published' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReturnPostId(isReturning ? null : p.id);
+                                    setReturnPostNote('');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold"
+                                  title="Kembalikan konten tayang ini ke siswa agar dapat diedit"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>Kembalikan</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => deletePost(p.id)}
-                                className="p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600"
+                                className="p-1.5 rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600"
                                 title="Hapus"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
-                            </div>
+                            </>
                           )}
                         </div>
+
+                        {canApprove && isReturning && (
+                          <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-2">
+                            <input
+                              type="text"
+                              value={returnPostNote}
+                              onChange={(e) => setReturnPostNote(e.target.value)}
+                              placeholder="Catatan revisi untuk siswa (opsional)..."
+                              className="w-full border border-amber-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
+                            />
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                disabled={moderatingKey === `post-${p.id}`}
+                                onClick={async () => {
+                                  await moderatePost(
+                                    p,
+                                    'rejected',
+                                    returnPostNote.trim() ||
+                                      'Dikembalikan oleh Admin Guru untuk diperbarui/diedit oleh siswa.'
+                                  );
+                                  setReturnPostId(null);
+                                  setReturnPostNote('');
+                                }}
+                                className="flex-1 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold disabled:opacity-50"
+                              >
+                                Kembalikan ke Siswa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReturnPostId(null);
+                                  setReturnPostNote('');
+                                }}
+                                className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px] font-semibold"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
                         {p.status === 'rejected' && p.reviewNote && (
-                          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800">
-                            <strong>Catatan Admin Guru ({p.reviewedBy || 'Guru'}):</strong> {p.reviewNote}
+                          <div className="rounded-lg bg-red-50 border border-red-200 px-2.5 py-2 text-[11px] text-red-800 space-y-1.5">
+                            <div>
+                              <strong>Catatan Admin Guru ({p.reviewedBy || 'Guru'}):</strong> {p.reviewNote}
+                            </div>
+                            {isStudent && (
+                              <button
+                                type="button"
+                                onClick={() => startEditPost(p)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-red-200 text-red-700 font-semibold hover:bg-red-100"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>Edit &amp; Ajukan Ulang</span>
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>

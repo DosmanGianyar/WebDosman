@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { canApproveContent, canManageUnit, requireAdmin } from '@/lib/auth';
+import { parseUnits } from '@/lib/simak';
+
+function resolvePostUnit(post: { unit?: string | null; authorName?: string | null }): string {
+  const direct = String(post.unit || '').trim();
+  if (direct) return direct;
+  const match = String(post.authorName || '').match(/\(([^)]+)\)$/);
+  return match ? match[1].trim() : '';
+}
 
 export async function GET(
   _req: Request,
@@ -57,32 +65,32 @@ export async function PUT(
         return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
       }
       const existing = store.posts[idx];
+      const existingUnit = resolvePostUnit(existing);
       if (!isApprover) {
-        if (existing.authorId !== admin.userId) {
-          return NextResponse.json(
-            { error: 'Anda hanya dapat mengedit kiriman Anda sendiri' },
-            { status: 403 }
-          );
-        }
         if (existing.status === 'published') {
           return NextResponse.json(
-            { error: 'Berita yang sudah tayang hanya dapat diubah oleh Admin Guru' },
+            {
+              error:
+                'Konten yang sudah diterbitkan tidak dapat diedit siswa. Minta Admin Guru mengembalikan konten untuk revisi terlebih dahulu.',
+            },
+            { status: 403 }
+          );
+        }
+        const canAccess =
+          existing.authorId === admin.userId ||
+          (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+        if (!canAccess) {
+          return NextResponse.json(
+            { error: 'Anda hanya dapat mengedit konten milik Anda atau unit ekstrakurikuler Anda' },
             { status: 403 }
           );
         }
       }
 
-      if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
-        return NextResponse.json(
-          { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
-          { status: 403 }
-        );
-      }
-
-      const requestedUnit = body.unit !== undefined ? String(body.unit).trim() : existing.unit || '';
+      const requestedUnit = body.unit !== undefined ? String(body.unit).trim() : existingUnit;
       if (!isApprover && requestedUnit && !canManageUnit(admin.role, admin.unit, requestedUnit)) {
         return NextResponse.json(
-          { error: 'Unit berita harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
+          { error: 'Unit konten harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
           { status: 403 }
         );
       }
@@ -128,7 +136,7 @@ export async function PUT(
         category,
         coverImage,
         status,
-        unit: requestedUnit || existing.unit || '',
+        unit: requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '',
         reviewNote,
         reviewedBy,
         publishedAt:
@@ -147,38 +155,37 @@ export async function PUT(
       return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
     }
 
+    const existingUnit = resolvePostUnit(existing);
     if (!isApprover) {
-      if (existing.authorId !== admin.userId) {
-        return NextResponse.json(
-          { error: 'Anda hanya dapat mengedit kiriman Anda sendiri' },
-          { status: 403 }
-        );
-      }
       if (existing.status === 'published') {
         return NextResponse.json(
-          { error: 'Berita yang sudah tayang hanya dapat diubah oleh Admin Guru' },
+          {
+            error:
+              'Konten yang sudah diterbitkan tidak dapat diedit siswa. Minta Admin Guru mengembalikan konten untuk revisi terlebih dahulu.',
+          },
           { status: 403 }
         );
       }
-    }
-
-    if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
-      return NextResponse.json(
-        { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
-        { status: 403 }
-      );
+      const canAccess =
+        existing.authorId === admin.userId ||
+        (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+      if (!canAccess) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat mengedit konten milik Anda atau unit ekstrakurikuler Anda' },
+          { status: 403 }
+        );
+      }
     }
 
     const requestedUnit =
-      body.unit !== undefined
-        ? String(body.unit).trim()
-        : (existing as typeof existing & { unit?: string }).unit || '';
+      body.unit !== undefined ? String(body.unit).trim() : existingUnit;
     if (!isApprover && requestedUnit && !canManageUnit(admin.role, admin.unit, requestedUnit)) {
       return NextResponse.json(
-        { error: 'Unit berita harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
+        { error: 'Unit konten harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
         { status: 403 }
       );
     }
+    const finalUnit = requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '';
 
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
@@ -222,7 +229,7 @@ export async function PUT(
         category,
         coverImage,
         status,
-        unit: requestedUnit,
+        unit: finalUnit,
         reviewNote,
         reviewedBy,
         ...(isApprover && status === 'published' && existing.status !== 'published'
@@ -266,11 +273,21 @@ export async function DELETE(
         return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
       }
       if (!canApproveContent(admin.role)) {
-        if (existing.authorId !== admin.userId || existing.status === 'published') {
+        if (existing.status === 'published') {
+          return NextResponse.json(
+            { error: 'Konten yang sudah diterbitkan tidak dapat dihapus oleh siswa.' },
+            { status: 403 }
+          );
+        }
+        const existingUnit = resolvePostUnit(existing);
+        const canAccess =
+          existing.authorId === admin.userId ||
+          (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+        if (!canAccess) {
           return NextResponse.json(
             {
               error:
-                'Kontributor siswa hanya dapat menghapus draf atau antrean miliknya yang belum tayang',
+                'Kontributor siswa hanya dapat menghapus konten belum tayang milik sendiri atau unit ekstrakurikuler Anda',
             },
             { status: 403 }
           );
@@ -286,22 +303,25 @@ export async function DELETE(
       return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
     }
     if (!canApproveContent(admin.role)) {
-      if (existing.authorId !== admin.userId || existing.status === 'published') {
+      if (existing.status === 'published') {
+        return NextResponse.json(
+          { error: 'Konten yang sudah diterbitkan tidak dapat dihapus oleh siswa.' },
+          { status: 403 }
+        );
+      }
+      const existingUnit = resolvePostUnit(existing);
+      const canAccess =
+        existing.authorId === admin.userId ||
+        (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+      if (!canAccess) {
         return NextResponse.json(
           {
             error:
-              'Kontributor siswa hanya dapat menghapus draf atau antrean miliknya yang belum tayang',
+              'Kontributor siswa hanya dapat menghapus konten belum tayang milik sendiri atau unit ekstrakurikuler Anda',
           },
           { status: 403 }
         );
       }
-    }
-
-    if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
-      return NextResponse.json(
-        { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
-        { status: 403 }
-      );
     }
 
     await prisma.post.delete({ where: { id: numId } });

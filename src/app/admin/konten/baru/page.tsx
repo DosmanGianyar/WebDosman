@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import ContentEditorClient from '@/components/ContentEditorClient';
-import { canApproveContent, getAdminSession, normalizeRole } from '@/lib/auth';
+import { canApproveContent, canManageUnit, getAdminSession, normalizeRole } from '@/lib/auth';
 import { getPosts, getSiteSettings, type PostDTO } from '@/lib/data';
 import { POST_CATEGORIES_SETTING_KEY, parsePostCategories } from '@/lib/categories';
 
@@ -32,7 +32,14 @@ export default async function NewContentPage({
     if (!initialPost) notFound();
 
     if (!canApproveContent(role)) {
-      if (initialPost.authorId !== session.userId || initialPost.status === 'published') {
+      const postUnit = String(
+        initialPost.unit || initialPost.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
+      ).trim();
+      const canAccess =
+        initialPost.status !== 'published' &&
+        (initialPost.authorId === session.userId ||
+          (Boolean(postUnit) && canManageUnit(role, session.unit, postUnit)));
+      if (!canAccess) {
         notFound();
       }
     }

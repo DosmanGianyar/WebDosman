@@ -69,7 +69,7 @@ export default function RichTextEditor({
   onChange,
   resetKey,
   onUploadImage,
-  placeholder = 'Tulis isi berita di sini...',
+  placeholder = 'Tulis isi konten di sini...',
 }: RichTextEditorProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const onChangeRef = useRef(onChange);
@@ -102,7 +102,7 @@ export default function RichTextEditor({
     editorProps: {
       attributes: {
         class:
-          'tiptap wp-content min-h-[260px] max-h-[460px] overflow-y-auto px-4 py-3 text-sm focus:outline-none',
+          'tiptap wp-content min-h-[360px] max-h-[600px] overflow-y-auto px-4 py-3 text-sm focus:outline-none',
       },
     },
     onUpdate: ({ editor: ed }) => {
