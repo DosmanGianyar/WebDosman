@@ -97,6 +97,12 @@ export default function StudentOrgChart({ data }: StudentOrgChartProps) {
   const wakilList = data.executives.filter((e) => e.tier === 'wakil');
   const bphList = data.executives.filter((e) => e.tier !== 'ketua' && e.tier !== 'wakil');
 
+  // Pisahkan Pembina Utama (Kepala Sekolah) dari Wakil Pembina / Pengarah agar bagan lebih hierarkis
+  const leadAdvisors = data.advisors.filter((a) =>
+    /penanggung\s*jawab|kepala\s*sekolah|^pembina(\s+osis|\s+mpk)?$/i.test(a.roleTitle.trim())
+  );
+  const supportAdvisors = data.advisors.filter((a) => !leadAdvisors.includes(a));
+
   const isMpk = data.orgType === 'mpk';
 
   return (
@@ -129,22 +135,53 @@ export default function StudentOrgChart({ data }: StudentOrgChartProps) {
 
       {/* BAGAN ORGANISASI */}
       <section className="space-y-0">
-        {/* Level 1: Pembina & Penanggung Jawab */}
+        {/* Level 1: Pembina Utama & Pengarah */}
         {data.advisors.length > 0 && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
-              <ShieldCheck className="w-4 h-4 text-brand-blue" />
-              <span>Penanggung Jawab &amp; Pembina</span>
+          <div className="space-y-0">
+            <div className="space-y-4">
+              <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+                <ShieldCheck className="w-4 h-4 text-brand-blue" />
+                <span>Pimpinan &amp; Pembina {isMpk ? 'MPK' : 'OSIS'}</span>
+              </div>
+
+              {leadAdvisors.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-4">
+                  {leadAdvisors.map((adv) => (
+                    <div key={adv.id} className="w-full max-w-xs">
+                      <MemberCard member={adv} onSelect={setSelected} />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {supportAdvisors.length > 0 && (
+                <>
+                  {leadAdvisors.length > 0 && (
+                    <div className="flex justify-center">
+                      <div className="w-0.5 h-6 bg-brand-blue/35" />
+                    </div>
+                  )}
+                  <div className="max-w-5xl mx-auto border-t-2 border-brand-blue/20 pt-5">
+                    <div
+                      className={`grid gap-3.5 ${
+                        supportAdvisors.length === 1
+                          ? 'grid-cols-1 max-w-xs mx-auto'
+                          : supportAdvisors.length === 2
+                            ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto'
+                            : supportAdvisors.length === 3
+                              ? 'grid-cols-1 sm:grid-cols-3 max-w-4xl mx-auto'
+                              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+                      }`}
+                    >
+                      {supportAdvisors.map((adv) => (
+                        <MemberCard key={adv.id} member={adv} onSelect={setSelected} />
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
-            <div
-              className={`grid gap-4 max-w-3xl mx-auto ${
-                data.advisors.length === 1 ? 'grid-cols-1 max-w-xs' : 'grid-cols-1 sm:grid-cols-2'
-              }`}
-            >
-              {data.advisors.map((adv) => (
-                <MemberCard key={adv.id} member={adv} onSelect={setSelected} />
-              ))}
-            </div>
+
             {/* Connector Line */}
             <div className="flex justify-center">
               <div className="w-0.5 h-8 bg-gradient-to-b from-brand-blue/50 to-brand-gold" />
@@ -242,6 +279,11 @@ export default function StudentOrgChart({ data }: StudentOrgChartProps) {
                     <h3 className="font-display text-base font-bold">{div.name}</h3>
                     {div.focus && (
                       <p className="text-xs text-sky-100/90 mt-0.5 leading-snug">{div.focus}</p>
+                    )}
+                    {div.advisorName && (
+                      <p className="text-[11px] text-amber-200 font-semibold mt-1.5">
+                        Pembina: {div.advisorName}
+                      </p>
                     )}
                   </div>
 

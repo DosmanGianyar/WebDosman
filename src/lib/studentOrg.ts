@@ -21,6 +21,7 @@ export interface StudentOrgDivision {
   id: string;
   name: string;
   focus: string;
+  advisorName?: string;
   coordinatorName: string;
   coordinatorRole: string;
   coordinatorClass: string;

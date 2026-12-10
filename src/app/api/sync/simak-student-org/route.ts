@@ -5,6 +5,7 @@ import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { getSiteSettings } from '@/lib/data';
 import { buildSimakApiUrl } from '@/lib/simak';
+import { normalizeStaffName } from '@/lib/staff';
 import {
   parseStudentOrg,
   type ExecutiveTier,
@@ -44,7 +45,7 @@ interface SimakStudentOrgPayload {
 }
 
 function normKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalizeStaffName(name).replace(/\s+/g, '');
 }
 
 function classifyExecutiveTier(member: SimakOrgMember): ExecutiveTier | null {
@@ -64,6 +65,51 @@ function classifyExecutiveTier(member: SimakOrgMember): ExecutiveTier | null {
     return 'sekretaris_bendahara';
   }
   return null;
+}
+
+function bphSortRank(roleTitle: string): number {
+  const lower = roleTitle.toLowerCase();
+  const isWakilOr2 = /wakil|2\b|ii\b/.test(lower);
+  if (lower.includes('sekretaris')) return isWakilOr2 ? 2 : 1;
+  if (lower.includes('bendahara')) return isWakilOr2 ? 4 : 3;
+  return 5;
+}
+
+function advisorSortRank(roleTitle: string): number {
+  const lower = roleTitle.toLowerCase();
+  if (/penanggung\s*jawab|kepala\s*sekolah|^pembina(\s+osis|\s+mpk)?$/.test(lower)) return 1;
+  if (/wakil\s*pembina/.test(lower)) return 2;
+  if (/pengarah/.test(lower)) return 3;
+  if (/sekretaris/.test(lower)) return 4;
+  if (/bendahara/.test(lower)) return 5;
+  return 6;
+}
+
+function divisionMemberRank(position: string): number {
+  const lower = position.toLowerCase();
+  const isWakil = /wakil/.test(lower);
+  if (!isWakil && /(^|\s)(ketua|koordinator)\b/.test(lower)) return 1;
+  if (isWakil && /ketua|koordinator/.test(lower)) return 2;
+  if (/sekretaris/.test(lower)) return 3;
+  if (/bendahara/.test(lower)) return 4;
+  return 5;
+}
+
+function extractDivisionMatchKey(raw: string): string {
+  // Normalisasi "Sekbid 4 (Sub. Akademik) — ..." dan "Sekbid 4 (Sub Akademik) — ..." agar cocok
+  const head = raw.split(/\s*[—–]\s*/)[0] || raw;
+  return head.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function splitDivisionNameAndFocus(raw: string): { name: string; focus: string } {
+  const parts = raw.split(/\s*[—–]\s*/);
+  if (parts.length >= 2) {
+    return {
+      name: parts[0].trim(),
+      focus: parts.slice(1).join(' — ').trim(),
+    };
+  }
+  return { name: raw.trim(), focus: '' };
 }
 
 export async function POST(req: Request) {
@@ -118,7 +164,7 @@ export async function POST(req: Request) {
     const settings = await getSiteSettings();
     const existing = parseStudentOrg(settings[settingKey], orgType);
 
-    // Kumpulkan foto yang sudah pernah diupload manual agar tidak hilang saat sinkron
+    // Kumpulkan foto yang sudah pernah diunggah manual agar tidak hilang saat sinkron
     const photoByName = new Map<string, string>();
     for (const m of [...existing.advisors, ...existing.executives]) {
       if (m.name && m.photoUrl) photoByName.set(normKey(m.name), m.photoUrl);
@@ -130,27 +176,45 @@ export async function POST(req: Request) {
     }
 
     const simakAdvisors = Array.isArray(payload.advisors) ? payload.advisors : [];
-    const advisors: StudentOrgMember[] = [];
-
-    // Pertahankan Penanggung Jawab (Kepala Sekolah) bila tidak ada di daftar pembina SIMAK
-    const existingKepsek = existing.advisors.find((a) => /kepala\s*sekolah|penanggung\s*jawab/i.test(a.roleTitle));
-    if (
-      existingKepsek &&
-      !simakAdvisors.some((a) => normKey(a.name) === normKey(existingKepsek.name))
-    ) {
-      advisors.push(existingKepsek);
-    }
+    const topAdvisors: StudentOrgMember[] = [];
+    const divisionAdvisorMap = new Map<string, string[]>();
+    const seenAdvisorKeys = new Set<string>();
 
     for (const adv of simakAdvisors) {
-      if (!adv.name?.trim()) continue;
-      advisors.push({
+      const name = String(adv.name || '').trim();
+      if (!name) continue;
+      const pos = String(adv.position || '').trim() || `Pembina ${orgType.toUpperCase()}`;
+      const div = String(adv.division || '').trim();
+
+      // Jika pembina khusus Sekbid / Komisi, tempelkan langsung ke kartu Sekbid/Komisi terkait
+      if (/sekbid|seksi\s*bidang|komisi/i.test(div) || /pembina\s+(sekbid|seksi|komisi)/i.test(pos)) {
+        const key = extractDivisionMatchKey(div || pos.replace(/^pembina\s+/i, ''));
+        if (key) {
+          const arr = divisionAdvisorMap.get(key) || [];
+          if (!arr.includes(name)) arr.push(name);
+          divisionAdvisorMap.set(key, arr);
+        }
+        continue;
+      }
+
+      const dedupKey = normKey(name);
+      if (seenAdvisorKeys.has(dedupKey)) continue;
+      seenAdvisorKeys.add(dedupKey);
+
+      topAdvisors.push({
         id: `${orgType}-adv-${adv.external_id}`,
-        roleTitle: adv.position?.trim() || `Pembina ${orgType.toUpperCase()}`,
-        name: adv.name.trim(),
-        className: adv.division?.trim() || 'Pembina',
-        photoUrl: photoByName.get(normKey(adv.name)) || '',
+        roleTitle: pos,
+        name,
+        className: div || 'Pembina',
+        photoUrl: photoByName.get(dedupKey) || '',
       });
     }
+
+    topAdvisors.sort(
+      (a, b) =>
+        advisorSortRank(a.roleTitle) - advisorSortRank(b.roleTitle) ||
+        a.roleTitle.localeCompare(b.roleTitle, 'id', { numeric: true })
+    );
 
     const simakMembers = Array.isArray(payload.members) ? payload.members : [];
     const executives: StudentOrgMember[] = [];
@@ -189,29 +253,44 @@ export async function POST(req: Request) {
       wakil: 2,
       sekretaris_bendahara: 3,
     };
-    executives.sort(
-      (a, b) =>
-        (tierRank[a.tier || 'sekretaris_bendahara'] - tierRank[b.tier || 'sekretaris_bendahara']) ||
-        a.roleTitle.localeCompare(b.roleTitle, 'id')
-    );
+    executives.sort((a, b) => {
+      const tr =
+        tierRank[a.tier || 'sekretaris_bendahara'] - tierRank[b.tier || 'sekretaris_bendahara'];
+      if (tr !== 0) return tr;
+      if (a.tier === 'sekretaris_bendahara') {
+        const br = bphSortRank(a.roleTitle) - bphSortRank(b.roleTitle);
+        if (br !== 0) return br;
+      }
+      return a.roleTitle.localeCompare(b.roleTitle, 'id', { numeric: true });
+    });
 
     const divisions: StudentOrgDivision[] = [];
-    for (const [divName, members] of Array.from(divisionBuckets.entries()).sort((a, b) =>
-      a[0].localeCompare(b[0], 'id')
-    )) {
-      const coordIdx = members.findIndex((m) =>
-        /koordinator|ketua/i.test(String(m.position || ''))
+    const sortedEntries = Array.from(divisionBuckets.entries()).sort((a, b) =>
+      a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' })
+    );
+
+    for (const [rawDivName, members] of sortedEntries) {
+      const sortedMembers = [...members].sort(
+        (a, b) =>
+          divisionMemberRank(String(a.position || '')) -
+            divisionMemberRank(String(b.position || '')) ||
+          a.name.localeCompare(b.name, 'id')
       );
-      const coord = coordIdx >= 0 ? members[coordIdx] : members[0];
-      const others = members.filter((_, i) => i !== (coordIdx >= 0 ? coordIdx : 0));
+
+      const coord = sortedMembers[0];
+      const others = sortedMembers.slice(1);
+      const { name: cleanName, focus } = splitDivisionNameAndFocus(rawDivName);
+      const matchKey = extractDivisionMatchKey(rawDivName);
+      const matchedAdvisors = divisionAdvisorMap.get(matchKey) || [];
 
       divisions.push({
-        id: `${orgType}-div-${normKey(divName) || divisions.length + 1}`,
-        name: divName,
-        focus: '',
+        id: `${orgType}-div-${matchKey || divisions.length + 1}`,
+        name: cleanName,
+        focus,
+        advisorName: matchedAdvisors.join(', '),
         coordinatorName: coord?.name?.trim() || '',
         coordinatorRole:
-          coord?.position?.trim() || (orgType === 'mpk' ? 'Ketua Komisi' : 'Koordinator'),
+          coord?.position?.trim() || (orgType === 'mpk' ? 'Ketua Komisi' : 'Ketua Sekbid'),
         coordinatorClass: coord?.class_name?.trim() || '',
         coordinatorPhoto: coord?.name ? photoByName.get(normKey(coord.name)) || '' : '',
         members: others.map((m) => ({
@@ -234,7 +313,7 @@ export async function POST(req: Request) {
       ...existing,
       period: formattedPeriod,
       description: String(payload.description || '').trim() || existing.description,
-      advisors: advisors.length > 0 ? advisors : existing.advisors,
+      advisors: topAdvisors.length > 0 ? topAdvisors : existing.advisors,
       executives: executives.length > 0 ? executives : existing.executives,
       divisions: divisions.length > 0 ? divisions : existing.divisions,
     };
