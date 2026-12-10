@@ -6,13 +6,11 @@ import {
   ExternalLink,
   Loader2,
   Plus,
-  RotateCcw,
   Save,
   Trash2,
   Upload,
 } from 'lucide-react';
 import {
-  DEFAULT_ORG_STRUCTURE,
   type OrgMember,
   type OrgStructureData,
 } from '@/lib/orgStructure';
@@ -260,18 +258,6 @@ export default function OrgStructureAdminTab({
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Lihat Bagan Publik</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm('Kembalikan data struktur organisasi ke bawaan awal?')) {
-                setData(structuredClone(DEFAULT_ORG_STRUCTURE));
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Bawaan</span>
-          </button>
           <button
             type="submit"
             disabled={saving || Boolean(uploadingKey)}
