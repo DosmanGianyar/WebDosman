@@ -148,6 +148,7 @@ model StaffProfile {
   source        String    @default("manual")
   simakUserId   String?   @unique
   simakPhotoKey String    @default("")
+  birthYear     Int?
   sortOrder     Int       @default(0)
   retiredAt     DateTime?
   lastSyncedAt  DateTime?

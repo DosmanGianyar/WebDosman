@@ -17,6 +17,7 @@ export interface StaffProfileDTO {
   source: StaffSource;
   simakUserId: string | null;
   simakPhotoKey: string;
+  birthYear: number | null;
   sortOrder: number;
   retiredAt: string | null;
   lastSyncedAt: string | null;
@@ -117,6 +118,34 @@ export function findBestUnlinkedMatch<
   return null;
 }
 
+export function parseBirthYear(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1940 || n > 2029) return null;
+  return n;
+}
+
+export function compareStaffProfiles(
+  a: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'>,
+  b: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'>
+): number {
+  const catA = a.category === 'guru' ? 0 : 1;
+  const catB = b.category === 'guru' ? 0 : 1;
+  if (catA !== catB) return catA - catB;
+
+  const yearA = typeof a.birthYear === 'number' ? a.birthYear : null;
+  const yearB = typeof b.birthYear === 'number' ? b.birthYear : null;
+  if (yearA !== null && yearB !== null) {
+    if (yearA !== yearB) return yearA - yearB;
+  } else if (yearA !== null) {
+    return -1;
+  } else if (yearB !== null) {
+    return 1;
+  }
+
+  return a.name.localeCompare(b.name, 'id', { sensitivity: 'base' });
+}
+
 function mapPrismaRow(row: {
   id: number;
   name: string;
@@ -128,6 +157,7 @@ function mapPrismaRow(row: {
   source: string;
   simakUserId: string | null;
   simakPhotoKey: string;
+  birthYear: number | null;
   sortOrder: number;
   retiredAt: Date | null;
   lastSyncedAt: Date | null;
@@ -147,6 +177,7 @@ function mapPrismaRow(row: {
     source: row.source === 'simak' ? 'simak' : 'manual',
     simakUserId: row.simakUserId || null,
     simakPhotoKey: row.simakPhotoKey || '',
+    birthYear: row.birthYear ?? null,
     sortOrder: row.sortOrder ?? 0,
     retiredAt: row.retiredAt ? row.retiredAt.toISOString() : null,
     lastSyncedAt: row.lastSyncedAt ? row.lastSyncedAt.toISOString() : null,
@@ -172,6 +203,7 @@ export async function ensureLegacyStaffSeeded(): Promise<void> {
         source: 'manual',
         simakUserId: null,
         simakPhotoKey: '',
+        birthYear: null,
         sortOrder: item.sortOrder,
         retiredAt: null,
         lastSyncedAt: null,
@@ -203,6 +235,7 @@ export async function ensureLegacyStaffSeeded(): Promise<void> {
         source: 'manual',
         simakUserId: null,
         simakPhotoKey: '',
+        birthYear: null,
         sortOrder: item.sortOrder,
       })),
     });
@@ -226,8 +259,12 @@ export async function getStaffProfiles(options?: {
     if (options?.status) {
       list = list.filter((s) => s.status === options.status);
     }
-    list.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id'));
-    return list;
+    const normalized = list.map((s) => ({
+      ...s,
+      birthYear: s.birthYear ?? null,
+    }));
+    normalized.sort(compareStaffProfiles);
+    return normalized;
   }
 
   try {
@@ -236,9 +273,8 @@ export async function getStaffProfiles(options?: {
         ...(options?.category ? { category: options.category } : {}),
         ...(options?.status ? { status: options.status } : {}),
       },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
-    return rows.map(mapPrismaRow);
+    return rows.map(mapPrismaRow).sort(compareStaffProfiles);
   } catch (err) {
     console.warn('getStaffProfiles fallback:', err);
     return [];

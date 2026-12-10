@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { buildSimakApiUrl } from '@/lib/simak';
-import { ensureLegacyStaffSeeded, findBestUnlinkedMatch, type StaffCategory } from '@/lib/staff';
+import { ensureLegacyStaffSeeded, findBestUnlinkedMatch, parseBirthYear, type StaffCategory } from '@/lib/staff';
 
 interface SimakStaffItem {
   external_id: string;
@@ -12,6 +12,7 @@ interface SimakStaffItem {
   category: StaffCategory;
   subject?: string | null;
   position?: string | null;
+  nip_birth_year?: number | null;
   photo_key?: string | null;
   photo_url?: string | null;
 }
@@ -131,6 +132,7 @@ export async function POST() {
         const extId = item.external_id.trim();
         seenSimakIds.add(extId);
         const subjectText = String(item.subject || item.position || '').trim();
+        const birthYear = parseBirthYear(item.nip_birth_year);
 
         let target = list.find((s) => s.simakUserId === extId) || null;
         if (!target) {
@@ -143,6 +145,7 @@ export async function POST() {
           target.name = item.name.trim();
           target.category = item.category;
           target.subject = subjectText || target.subject;
+          target.birthYear = birthYear;
           target.status = 'aktif';
           target.retiredAt = null;
           target.source = 'simak';
@@ -164,6 +167,7 @@ export async function POST() {
             source: 'simak',
             simakUserId: extId,
             simakPhotoKey: '',
+            birthYear,
             sortOrder: list.length + 1,
             retiredAt: null,
             lastSyncedAt: nowIso,
@@ -212,6 +216,7 @@ export async function POST() {
       const extId = item.external_id.trim();
       seenSimakIds.add(extId);
       const subjectText = String(item.subject || item.position || '').trim();
+      const birthYear = parseBirthYear(item.nip_birth_year);
 
       let existing = bySimakId.get(extId) || null;
       if (!existing) {
@@ -232,6 +237,7 @@ export async function POST() {
             name: item.name.trim(),
             category: item.category,
             subject: subjectText || existing.subject,
+            birthYear,
             status: 'aktif',
             retiredAt: null,
             source: 'simak',
@@ -249,6 +255,7 @@ export async function POST() {
             servicePeriod: '',
             photoUrl: '',
             simakPhotoKey: '',
+            birthYear,
             status: 'aktif',
             source: 'simak',
             simakUserId: extId,

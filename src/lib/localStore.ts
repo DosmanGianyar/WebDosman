@@ -95,6 +95,7 @@ export interface LocalStaffRecord {
   source: 'simak' | 'manual';
   simakUserId: string | null;
   simakPhotoKey: string;
+  birthYear?: number | null;
   sortOrder: number;
   retiredAt: string | null;
   lastSyncedAt: string | null;
