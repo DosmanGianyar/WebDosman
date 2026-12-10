@@ -78,10 +78,17 @@ export interface LocalSessionRecord {
   createdAt: string;
 }
 
+export interface LocalPageOverride {
+  title: string;
+  content: string;
+  updatedAt: string;
+}
+
 export interface LocalCmsStoreData {
   users: LocalUserRecord[];
   sessions: LocalSessionRecord[];
   settings: Record<string, string>;
+  pages?: Record<string, LocalPageOverride>;
   posts: LocalPostRecord[];
   galleries: LocalGalleryRecord[];
   subscribers: LocalSubscriberRecord[];
@@ -244,6 +251,7 @@ export function readLocalStore(): LocalCmsStoreData {
       users,
       sessions,
       settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {},
+      pages: parsed.pages && typeof parsed.pages === 'object' ? parsed.pages : {},
       posts,
       galleries,
       subscribers,

@@ -34,10 +34,12 @@ import {
   Lock,
   Calendar,
   Link2,
+  FileText,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
+import NavPagesAdminTab from '@/components/NavPagesAdminTab';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import {
   DEFAULT_POST_CATEGORIES,
@@ -175,7 +177,7 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'gallery' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'posts' | 'gallery' | 'pages' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
@@ -866,6 +868,7 @@ export default function AdminDashboardClient({
     { id: 'gallery' as const, label: `Galeri Dokumentasi (${visibleGalleries.length})`, icon: ImageIcon },
     ...(isGlobalAdmin
       ? [
+        { id: 'pages' as const, label: 'Halaman Navigasi', icon: FileText },
         { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
         { id: 'users_guru' as const, label: `Akun Pengelola Guru (${guruUsers.length})`, icon: Users },
         { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
@@ -1970,8 +1973,17 @@ export default function AdminDashboardClient({
           </div>
         )}
 
+        {/* TAB HALAMAN NAVIGASI (KHUSUS ADMIN) */}
+        {tab === 'pages' && isGlobalAdmin && (
+          <NavPagesAdminTab
+            uploadFile={uploadSingleFile}
+            onNotify={notify}
+            onOpenStrukturTab={() => setTab('struktur')}
+          />
+        )}
+
         {/* TAB STRUKTUR ORGANISASI */}
-        {tab === 'struktur' && canApprove && (
+        {tab === 'struktur' && isGlobalAdmin && (
           <OrgStructureAdminTab
             initialData={parseOrgStructure(settings.orgStructureJson)}
             uploadFile={uploadSingleFile}

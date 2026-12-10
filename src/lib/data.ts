@@ -298,6 +298,15 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
   return { ...found };
 }
 
+export interface NavigationPageDTO {
+  slug: string;
+  group: string;
+  menuLabel: string;
+  title: string;
+  content: string;
+  isSpecialStructure: boolean;
+}
+
 export async function getPageBySlug(slug: string): Promise<PageDTO | null> {
   if (process.env.DATABASE_URL) {
     try {
@@ -306,10 +315,73 @@ export async function getPageBySlug(slug: string): Promise<PageDTO | null> {
     } catch {
       // fallback below
     }
+  } else {
+    const localOverride = readLocalStore().pages?.[slug];
+    if (localOverride) {
+      return {
+        id: 0,
+        slug,
+        title: localOverride.title,
+        content: localOverride.content,
+      };
+    }
   }
   const idx = wpSeed.pages.findIndex((p) => p.slug === slug);
   if (idx === -1) return null;
   return { id: idx + 1, ...wpSeed.pages[idx] };
+}
+
+export async function getNavigationPages(): Promise<NavigationPageDTO[]> {
+  const menus = getMenuTree();
+  const seen = new Set<string>();
+  const entries: Array<{ slug: string; group: string; menuLabel: string }> = [];
+
+  for (const parent of menus) {
+    for (const child of parent.children) {
+      if (!child.href.startsWith('/halaman/')) continue;
+      const slug = child.href.replace('/halaman/', '').replace(/\/+$/, '').trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      entries.push({
+        slug,
+        group: parent.label,
+        menuLabel: child.label,
+      });
+    }
+  }
+
+  let dbPagesMap = new Map<string, { title: string; content: string }>();
+  if (process.env.DATABASE_URL) {
+    try {
+      const rows = await prisma.page.findMany({
+        where: { slug: { in: entries.map((e) => e.slug) } },
+        select: { slug: true, title: true, content: true },
+      });
+      dbPagesMap = new Map(rows.map((r) => [r.slug, { title: r.title, content: r.content }]));
+    } catch {
+      // fallback below
+    }
+  } else {
+    const localPages = readLocalStore().pages || {};
+    for (const [slug, val] of Object.entries(localPages)) {
+      dbPagesMap.set(slug, { title: val.title, content: val.content });
+    }
+  }
+
+  const seedMap = new Map(wpSeed.pages.map((p) => [p.slug, p]));
+
+  return entries.map((entry) => {
+    const fromDb = dbPagesMap.get(entry.slug);
+    const fromSeed = seedMap.get(entry.slug);
+    return {
+      slug: entry.slug,
+      group: entry.group,
+      menuLabel: entry.menuLabel,
+      title: fromDb?.title || fromSeed?.title || entry.menuLabel,
+      content: fromDb?.content ?? fromSeed?.content ?? '',
+      isSpecialStructure: entry.slug === 'struktur-organisasi',
+    };
+  });
 }
 
 export function inferGalleryYear(imageUrl: string, fallbackYear?: number): number {
