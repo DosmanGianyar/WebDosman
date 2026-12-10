@@ -1,9 +1,16 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
-import { canApproveContent, getAdminSession, normalizeRole } from '@/lib/auth';
+import {
+  canApproveContent,
+  canManageGlobalAdmin,
+  getAdminSession,
+  isScopedPembina,
+  normalizeRole,
+} from '@/lib/auth';
 import { getGalleries, getPosts, getSiteSettings } from '@/lib/data';
 import { isLocalFallbackMode, readLocalStore } from '@/lib/localStore';
 import { prisma } from '@/lib/prisma';
+import { matchesAnyUnit } from '@/lib/simak';
 import AdminDashboardClient, { type AdminUserDTO } from '@/components/AdminDashboardClient';
 
 export const dynamic = 'force-dynamic';
@@ -19,13 +26,15 @@ export default async function AdminPage() {
   if (!canApprove) {
     redirect('/kontributor');
   }
+  const scopedPembina = isScopedPembina(role, session.unit, session.externalRole);
+  const globalAdmin = canManageGlobalAdmin(role, session.unit, session.externalRole);
   const localMode = isLocalFallbackMode();
 
   const [posts, galleries, settings, subscribersRaw, usersRaw] = await Promise.all([
     getPosts({ limit: 200, includeDrafts: true }),
     getGalleries({ includeUnpublished: true }),
     getSiteSettings(),
-    canApprove
+    globalAdmin
       ? localMode
         ? Promise.resolve(
             readLocalStore().subscribers.map((s) => ({
@@ -52,18 +61,26 @@ export default async function AdminPage() {
     canApprove
       ? localMode
         ? Promise.resolve(
-            readLocalStore().users.map((u) => ({
-              id: u.id,
-              username: u.username,
-              name: u.name,
-              role: normalizeRole(u.role),
-              unit: u.unit || '',
-              isActive: u.isActive,
-              createdAt: u.createdAt,
-            }))
+            readLocalStore().users
+              .filter((u) =>
+                scopedPembina
+                  ? normalizeRole(u.role) === 'kontributor_siswa' &&
+                    matchesAnyUnit(session.unit, u.unit)
+                  : true
+              )
+              .map((u) => ({
+                id: u.id,
+                username: u.username,
+                name: u.name,
+                role: normalizeRole(u.role),
+                unit: u.unit || '',
+                isActive: u.isActive,
+                createdAt: u.createdAt,
+              }))
           )
         : prisma.adminUser
             .findMany({
+              ...(scopedPembina ? { where: { role: 'kontributor_siswa' } } : {}),
               orderBy: { createdAt: 'desc' },
               select: {
                 id: true,
@@ -76,15 +93,17 @@ export default async function AdminPage() {
               },
             })
             .then((rows) =>
-              rows.map((u) => ({
-                id: u.id,
-                username: u.username,
-                name: u.name,
-                role: normalizeRole(u.role),
-                unit: u.unit || '',
-                isActive: u.isActive,
-                createdAt: u.createdAt.toISOString(),
-              }))
+              rows
+                .filter((u) => (scopedPembina ? matchesAnyUnit(session.unit, u.unit) : true))
+                .map((u) => ({
+                  id: u.id,
+                  username: u.username,
+                  name: u.name,
+                  role: normalizeRole(u.role),
+                  unit: u.unit || '',
+                  isActive: u.isActive,
+                  createdAt: u.createdAt.toISOString(),
+                }))
             )
             .catch(() => [])
       : Promise.resolve<AdminUserDTO[]>([]),
@@ -95,6 +114,7 @@ export default async function AdminPage() {
       adminName={session.name || session.username}
       adminRole={role}
       adminUnit={session.unit || ''}
+      adminExternalRole={session.externalRole || ''}
       adminUserId={session.userId}
       initialPosts={posts}
       initialGalleries={galleries}

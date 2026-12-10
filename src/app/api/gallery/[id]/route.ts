@@ -1,7 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, canManageUnit, requireAdmin, type SessionPayload } from '@/lib/auth';
+import {
+  canApproveContent,
+  canManageUnit,
+  canModerateItem,
+  isScopedPembina,
+  requireAdmin,
+  resolvePostUnit,
+  type SessionPayload,
+} from '@/lib/auth';
 
 interface GalleryExisting {
   title: string;
@@ -45,7 +53,9 @@ function computeUpdate(
   admin: SessionPayload
 ): UpdateResult {
   const isApprover = canApproveContent(admin.role);
-  if (!isApprover && !canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
+  const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
+  const existingUnit = resolvePostUnit(existing) || existing.album;
+  if (!isApprover && !canManageUnit(admin.role, admin.unit, existingUnit, admin.externalRole)) {
     return {
       error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri',
       status: 403,
@@ -53,13 +63,25 @@ function computeUpdate(
   }
   if (!isApprover && (existing.authorId !== admin.userId || existing.status === 'published')) {
     return {
-      error: 'Hanya Admin Guru yang dapat memoderasi atau mengubah foto yang sudah tayang',
+      error: 'Hanya Admin Guru atau Pembina yang dapat memoderasi atau mengubah foto yang sudah tayang',
+      status: 403,
+    };
+  }
+  if (scopedPembina && !canModerateItem(admin, existing)) {
+    return {
+      error: 'Anda hanya dapat menyetujui atau mengubah foto dari ekstrakurikuler/OSIS binaan Anda',
       status: 403,
     };
   }
 
   const title = body.title !== undefined ? String(body.title).trim() : existing.title;
   const album = body.album !== undefined ? String(body.album).trim() : existing.album;
+  if (scopedPembina && album && !canManageUnit(admin.role, admin.unit, album, admin.externalRole)) {
+    return {
+      error: 'Album galeri harus sesuai dengan unit ekstrakurikuler/OSIS binaan Anda',
+      status: 403,
+    };
+  }
   if (!title) return { error: 'Judul / nama foto tidak boleh kosong', status: 400 };
 
   let imageUrl = existing.imageUrl;
@@ -136,6 +158,7 @@ export async function PUT(
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const isApprover = canApproveContent(admin.role);
+    const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
 
     let resolvedPostUpdate:
       | { defined: false }
@@ -156,16 +179,14 @@ export async function PUT(
           if (!found) {
             return NextResponse.json({ error: 'Artikel tujuan tidak ditemukan' }, { status: 404 });
           }
-          const postUnit = String(
-            found.unit || found.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
-          ).trim();
+          const postUnit = resolvePostUnit(found);
           if (
-            !isApprover &&
+            (!isApprover || scopedPembina) &&
             found.authorId !== admin.userId &&
-            (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit))
+            (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit, admin.externalRole))
           ) {
             return NextResponse.json(
-              { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit Anda' },
+              { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit binaan Anda' },
               { status: 403 }
             );
           }
@@ -191,16 +212,14 @@ export async function PUT(
           if (!found) {
             return NextResponse.json({ error: 'Artikel tujuan tidak ditemukan' }, { status: 404 });
           }
-          const postUnit = String(
-            found.unit || found.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
-          ).trim();
+          const postUnit = resolvePostUnit(found);
           if (
-            !isApprover &&
+            (!isApprover || scopedPembina) &&
             found.authorId !== admin.userId &&
-            (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit))
+            (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit, admin.externalRole))
           ) {
             return NextResponse.json(
-              { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit Anda' },
+              { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit binaan Anda' },
               { status: 403 }
             );
           }
@@ -314,6 +333,14 @@ export async function DELETE(
             { status: 403 }
           );
         }
+      } else if (
+        isScopedPembina(admin.role, admin.unit, admin.externalRole) &&
+        !canModerateItem(admin, existing)
+      ) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat menghapus foto dari ekstrakurikuler/OSIS binaan Anda' },
+          { status: 403 }
+        );
       }
       store.galleries = store.galleries.filter((g) => g.id !== numId);
       writeLocalStore(store);
@@ -331,12 +358,27 @@ export async function DELETE(
           { status: 403 }
         );
       }
-      if (!canManageUnit(admin.role, admin.unit, (existing as typeof existing & { unit?: string }).unit)) {
+      if (
+        !canManageUnit(
+          admin.role,
+          admin.unit,
+          (existing as typeof existing & { unit?: string }).unit || existing.album,
+          admin.externalRole
+        )
+      ) {
         return NextResponse.json(
           { error: 'Anda hanya dapat mengelola konten unit ekstrakurikuler Anda sendiri' },
           { status: 403 }
         );
       }
+    } else if (
+      isScopedPembina(admin.role, admin.unit, admin.externalRole) &&
+      !canModerateItem(admin, existing)
+    ) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat menghapus foto dari ekstrakurikuler/OSIS binaan Anda' },
+        { status: 403 }
+      );
     }
 
     await prisma.galleryItem.delete({ where: { id: numId } });

@@ -1,4 +1,18 @@
+import { matchesAnyUnit, parseUnits } from '@/lib/simak';
+
 export type UserRole = 'superadmin' | 'admin_guru' | 'kontributor_siswa';
+
+const GLOBAL_ADMIN_UNITS = new Set([
+  'guru moderator',
+  'humas',
+  'kurikulum',
+  'kesiswaan',
+  'admin sekolah',
+  'tim it',
+  'tim it dosman',
+  'kepala sekolah',
+  'semua',
+]);
 
 export function normalizeRole(role?: string | null): UserRole {
   if (role === 'superadmin') return 'superadmin';
@@ -13,4 +27,83 @@ export function canApproveContent(role?: string | null): boolean {
 
 export function isSuperAdmin(role?: string | null): boolean {
   return normalizeRole(role) === 'superadmin';
+}
+
+/**
+ * Menentukan apakah akun admin_guru dibatasi pada unit ekstrakurikuler/OSIS binaannya (Pembina).
+ */
+export function isScopedPembina(
+  role?: string | null,
+  unit?: string | null,
+  externalRole?: string | null
+): boolean {
+  if (normalizeRole(role) !== 'admin_guru') return false;
+  if (String(externalRole || '').trim().toLowerCase() === 'pembina') return true;
+  const units = parseUnits(unit);
+  if (units.length === 0) return false;
+  return !units.some((u) => GLOBAL_ADMIN_UNITS.has(u.toLowerCase()));
+}
+
+/**
+ * Superadmin atau Admin Guru pengelola tingkat sekolah (non-pembina unit).
+ */
+export function canManageGlobalAdmin(
+  role?: string | null,
+  unit?: string | null,
+  externalRole?: string | null
+): boolean {
+  if (isSuperAdmin(role)) return true;
+  return (
+    normalizeRole(role) === 'admin_guru' &&
+    !isScopedPembina(role, unit, externalRole)
+  );
+}
+
+/**
+ * Mengambil nama unit dari field `unit`, atau mengekstrak kurung terakhir dari `authorName` (termasuk kurung bersarang).
+ */
+export function resolvePostUnit(post: {
+  unit?: string | null;
+  authorName?: string | null;
+}): string {
+  const direct = String(post.unit || '').trim();
+  if (direct) return direct;
+  const author = String(post.authorName || '').trim();
+  if (!author.endsWith(')')) return '';
+  let depth = 0;
+  for (let i = author.length - 1; i >= 0; i--) {
+    if (author[i] === ')') depth++;
+    else if (author[i] === '(') {
+      depth--;
+      if (depth === 0) {
+        return author.slice(i + 1, -1).trim();
+      }
+    }
+  }
+  return '';
+}
+
+export function canModerateScopedItem(
+  session: {
+    userId: number;
+    role?: string | null;
+    unit?: string | null;
+    externalRole?: string | null;
+  },
+  item: {
+    authorId?: number | null;
+    unit?: string | null;
+    authorName?: string | null;
+    album?: string | null;
+  }
+): boolean {
+  if (canManageGlobalAdmin(session.role, session.unit, session.externalRole)) {
+    return true;
+  }
+  if (isScopedPembina(session.role, session.unit, session.externalRole)) {
+    if (item.authorId != null && item.authorId === session.userId) return true;
+    const itemUnit = resolvePostUnit(item) || String(item.album || '').trim();
+    return Boolean(itemUnit) && matchesAnyUnit(session.unit, itemUnit);
+  }
+  return false;
 }

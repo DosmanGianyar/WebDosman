@@ -52,6 +52,11 @@ import {
   toDateInputValue,
 } from '@/lib/eventDate';
 import type { UserRole } from '@/lib/auth';
+import {
+  canManageGlobalAdmin,
+  isScopedPembina,
+  resolvePostUnit as resolveScopedPostUnit,
+} from '@/lib/roles';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
 import { matchesAnyUnit, parseUnits } from '@/lib/simak';
 
@@ -93,6 +98,7 @@ interface AdminDashboardClientProps {
   adminName: string;
   adminRole: UserRole;
   adminUnit: string;
+  adminExternalRole?: string;
   adminUserId: number;
   initialPosts: PostDTO[];
   initialGalleries: GalleryDTO[];
@@ -148,6 +154,7 @@ export default function AdminDashboardClient({
   adminName,
   adminRole,
   adminUnit,
+  adminExternalRole,
   adminUserId,
   initialPosts,
   initialGalleries,
@@ -159,7 +166,10 @@ export default function AdminDashboardClient({
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
   const isSuperAdmin = adminRole === 'superadmin';
   const isStudent = adminRole === 'kontributor_siswa';
+  const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
+  const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
   const basePath = isStudent ? '/kontributor' : '/admin';
+  const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
     'moderation' | 'posts' | 'gallery' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
@@ -256,7 +266,7 @@ export default function AdminDashboardClient({
   // Gallery Form State
   const [galAlbum, setGalAlbum] = useState(() => {
     const units = parseUnits(adminUnit);
-    if (adminRole === 'kontributor_siswa' && units.length > 0) return units[0];
+    if ((adminRole === 'kontributor_siswa' || isPembina) && units.length > 0) return units[0];
     if (units.length > 0 && DEFAULT_EKSKUL_OPTIONS.includes(units[0])) return units[0];
     return 'OSIS';
   });
@@ -412,7 +422,7 @@ export default function AdminDashboardClient({
           coverImage: postCover,
           status: postStatus,
           content: postContent,
-          ...(isStudent ? { unit: postUnit || studentUnits[0] || '' } : {}),
+          ...(isStudent || isPembina ? { unit: postUnit || studentUnits[0] || '' } : {}),
         }),
       });
       const data = await res.json();
@@ -778,32 +788,41 @@ export default function AdminDashboardClient({
     }
   };
 
-  const resolvePostUnit = (p: PostDTO) =>
-    String(p.unit || p.authorName?.match(/\(([^)]+)\)$/)?.[1] || '').trim();
+  const resolvePostUnit = (p: PostDTO) => resolveScopedPostUnit(p);
 
-  const visiblePosts = isStudent
-    ? posts.filter((p) => {
+  const scopedPosts = isGlobalAdmin
+    ? posts
+    : posts.filter((p) => {
         const pUnit = resolvePostUnit(p);
         return p.authorId === adminUserId || (Boolean(pUnit) && matchesAnyUnit(adminUnit, pUnit));
-      })
-    : posts;
-  const visibleGalleries = isStudent
-    ? galleries.filter((g) => {
+      });
+  const scopedGalleries = isGlobalAdmin
+    ? galleries
+    : galleries.filter((g) => {
         const gUnit = String(g.unit || g.album || '').trim();
         return g.authorId === adminUserId || (Boolean(gUnit) && matchesAnyUnit(adminUnit, gUnit));
-      })
-    : galleries;
+      });
 
-  const pendingPosts = posts.filter((p) => p.status === 'pending');
-  const pendingGalleries = galleries.filter((g) => g.status === 'pending');
+  const activeUnitScope = isPembina && unitFilter !== 'Semua' ? unitFilter : '';
+  const visiblePosts = activeUnitScope
+    ? scopedPosts.filter((p) => matchesAnyUnit(activeUnitScope, resolvePostUnit(p)))
+    : scopedPosts;
+  const visibleGalleries = activeUnitScope
+    ? scopedGalleries.filter((g) => matchesAnyUnit(activeUnitScope, g.unit || g.album))
+    : scopedGalleries;
+
+  const pendingPosts = visiblePosts.filter((p) => p.status === 'pending');
+  const pendingGalleries = visibleGalleries.filter((g) => g.status === 'pending');
   const pendingTotal = pendingPosts.length + pendingGalleries.length;
 
   const roleBadgeLabel =
     adminRole === 'superadmin'
       ? 'Super Admin • Tim IT'
-      : adminRole === 'admin_guru'
-        ? `Admin Guru • Moderator${adminUnit ? ` (${adminUnit})` : ''}`
-        : `Kontributor Siswa${adminUnit ? ` • ${adminUnit}` : ''}`;
+      : isPembina
+        ? `Pembina Ekstra & OSIS${adminUnit ? ` (${adminUnit})` : ''}`
+        : adminRole === 'admin_guru'
+          ? `Admin Guru • Moderator${adminUnit ? ` (${adminUnit})` : ''}`
+          : `Kontributor Siswa${adminUnit ? ` • ${adminUnit}` : ''}`;
 
   const saveOrgStructure = async (nextOrg: OrgStructureData): Promise<boolean> => {
     const serialized = JSON.stringify(nextOrg);
@@ -838,7 +857,7 @@ export default function AdminDashboardClient({
       : []),
     { id: 'posts' as const, label: `Konten & Berita (${visiblePosts.length})`, icon: Newspaper },
     { id: 'gallery' as const, label: `Galeri Dokumentasi (${visibleGalleries.length})`, icon: ImageIcon },
-    ...(canApprove
+    ...(isGlobalAdmin
       ? [
         { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
         { id: 'users_guru' as const, label: `Akun Pengelola Guru (${guruUsers.length})`, icon: Users },
@@ -846,7 +865,11 @@ export default function AdminDashboardClient({
         { id: 'settings' as const, label: 'Pengaturan Beranda & Popup', icon: Settings },
         { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
       ]
-      : []),
+      : isPembina
+        ? [
+          { id: 'users_siswa' as const, label: `Siswa Binaan (${siswaUsers.length})`, icon: GraduationCap },
+        ]
+        : []),
   ];
 
   useEffect(() => {
@@ -870,7 +893,11 @@ export default function AdminDashboardClient({
             />
             <div>
               <div className="font-bold text-sm sm:text-base">
-                {isStudent ? 'Portal Kontributor Siswa DOSMAN' : 'Admin CMS DOSMAN'}
+                {isStudent
+                  ? 'Portal Kontributor Siswa DOSMAN'
+                  : isPembina
+                    ? 'Portal Pembina Ekstra & OSIS DOSMAN'
+                    : 'Admin CMS DOSMAN'}
               </div>
               <div className="text-[11px] text-[#d3b574] flex flex-wrap items-center gap-1.5">
                 <span>{adminName}</span>
@@ -919,8 +946,56 @@ export default function AdminDashboardClient({
           <div className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 text-xs sm:text-sm text-sky-900 flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 text-[#058fd3] shrink-0 mt-0.5" />
             <div>
-              <strong>Alur Publikasi Kontributor Siswa:</strong> Setiap berita dan foto dokumentasi yang Anda kirim akan berstatus <strong>Menunggu Persetujuan Admin Guru</strong> terlebih dahulu. Foto yang diunggah akan otomatis dikompresi ke format WebP ringan.
+              <strong>Alur Publikasi Kontributor Siswa:</strong> Setiap berita dan foto dokumentasi yang Anda kirim akan berstatus <strong>Menunggu Persetujuan Pembina / Admin Guru</strong> terlebih dahulu. Foto yang diunggah akan otomatis dikompresi ke format WebP ringan.
             </div>
+          </div>
+        )}
+
+        {isPembina && (
+          <div className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3.5 text-xs sm:text-sm text-sky-900 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-[#058fd3] shrink-0 mt-0.5" />
+              <div>
+                <strong>Akses Pembina Ekstrakurikuler &amp; OSIS:</strong> Bapak/Ibu dapat meninjau, menyetujui, atau mengembalikan artikel dan dokumentasi foto siswa dari seluruh unit binaan di bawah ini.
+              </div>
+            </div>
+            {studentUnits.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                {studentUnits.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setUnitFilter('Semua')}
+                      className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
+                        unitFilter === 'Semua'
+                          ? 'bg-[#16163f] text-white border-[#16163f]'
+                          : 'bg-white text-sky-900 border-sky-200 hover:border-[#058fd3]'
+                      }`}
+                    >
+                      Semua Binaan ({studentUnits.length})
+                    </button>
+                    {studentUnits.map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setUnitFilter(u)}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                          unitFilter === u
+                            ? 'bg-[#058fd3] text-white border-[#058fd3]'
+                            : 'bg-white text-sky-900 border-sky-200 hover:border-[#058fd3]'
+                        }`}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-white text-sky-900 border border-sky-200">
+                    Unit Binaan: {studentUnits[0]}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -961,10 +1036,14 @@ export default function AdminDashboardClient({
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-bold text-lg text-[#16163f]">
-                    Antrean Persetujuan Kiriman Siswa
+                    {isPembina
+                      ? 'Antrean Persetujuan Siswa Binaan'
+                      : 'Antrean Persetujuan Kiriman Siswa'}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Periksa judul, ejaan, kesesuaian isi, dan kualitas foto sebelum menayangkan ke halaman publik website sekolah.
+                    {isPembina
+                      ? `Menampilkan seluruh kiriman siswa dari unit binaan: ${studentUnits.join(', ') || '-'}.`
+                      : 'Periksa judul, ejaan, kesesuaian isi, dan kualitas foto sebelum menayangkan ke halaman publik website sekolah.'}
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
@@ -1227,7 +1306,7 @@ export default function AdminDashboardClient({
                       </option>
                     ))}
                   </select>
-                  {canApprove && !showInlineAddCategory && (
+                  {isGlobalAdmin && !showInlineAddCategory && (
                     <button
                       type="button"
                       onClick={() => setShowInlineAddCategory(true)}
@@ -1236,7 +1315,7 @@ export default function AdminDashboardClient({
                       + Tambah kategori baru
                     </button>
                   )}
-                  {canApprove && showInlineAddCategory && (
+                  {isGlobalAdmin && showInlineAddCategory && (
                     <div className="mt-2 flex items-center gap-1.5">
                       <input
                         type="text"
@@ -1320,10 +1399,12 @@ export default function AdminDashboardClient({
                 </div>
               </div>
 
-              {isStudent && studentUnits.length > 0 && (
+              {(isStudent || isPembina) && studentUnits.length > 0 && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Unit Organisasi / Ekstrakurikuler Pengirim
+                    {isPembina
+                      ? 'Unit Ekstrakurikuler / OSIS Binaan'
+                      : 'Unit Organisasi / Ekstrakurikuler Pengirim'}
                   </label>
                   {studentUnits.length > 1 ? (
                     <select
@@ -1614,7 +1695,7 @@ export default function AdminDashboardClient({
                     onChange={(e) => setGalAlbum(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
                   >
-                    {isStudent && studentUnits.length > 0 ? (
+                    {(isStudent || isPembina) && studentUnits.length > 0 ? (
                       studentUnits.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
@@ -2415,7 +2496,7 @@ export default function AdminDashboardClient({
         <GalleryEditModal
           item={editingGallery}
           canApprove={canApprove}
-          albumOptions={isStudent && studentUnits.length > 0 ? studentUnits : dynamicAlbumOptions}
+          albumOptions={(isStudent || isPembina) && studentUnits.length > 0 ? studentUnits : dynamicAlbumOptions}
           postOptions={visiblePosts.map((p) => ({
             id: p.id,
             title: p.title,

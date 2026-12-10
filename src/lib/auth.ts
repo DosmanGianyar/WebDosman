@@ -4,10 +4,28 @@ import { getIronSession, type SessionOptions } from 'iron-session';
 import { cookies } from 'next/headers';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { prisma } from '@/lib/prisma';
-import { canApproveContent, isSuperAdmin, normalizeRole, type UserRole } from '@/lib/roles';
+import {
+  canApproveContent,
+  canManageGlobalAdmin,
+  canModerateScopedItem,
+  isScopedPembina,
+  isSuperAdmin,
+  normalizeRole,
+  resolvePostUnit,
+  type UserRole,
+} from '@/lib/roles';
 import { matchesAnyUnit } from '@/lib/simak';
 
-export { canApproveContent, isSuperAdmin, normalizeRole, type UserRole };
+export {
+  canApproveContent,
+  canManageGlobalAdmin,
+  canModerateScopedItem,
+  isScopedPembina,
+  isSuperAdmin,
+  normalizeRole,
+  resolvePostUnit,
+  type UserRole,
+};
 
 export const SESSION_COOKIE_NAME = 'dosman_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 hari
@@ -22,6 +40,7 @@ export interface SessionPayload {
   name: string;
   role: string;
   unit?: string;
+  externalRole?: string;
   exp: number;
   sessionId?: string;
 }
@@ -196,6 +215,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
         name: user.name,
         role: normalizeRole(user.role),
         unit: user.unit || '',
+        externalRole: user.externalRole || '',
         exp: Math.floor(expMs / 1000),
         sessionId: record.id,
       };
@@ -211,6 +231,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
             name: true,
             role: true,
             unit: true,
+            externalRole: true,
             isActive: true,
           },
         },
@@ -247,6 +268,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
       name: record.user.name,
       role: normalizeRole(record.user.role),
       unit: record.user.unit || '',
+      externalRole: record.user.externalRole || '',
       exp: Math.floor(record.expiresAt.getTime() / 1000),
       sessionId: record.id,
     };
@@ -337,8 +359,21 @@ export async function destroyCurrentSession(options?: {
 export function canManageUnit(
   role?: string | null,
   adminUnit?: string | null,
-  contentUnit?: string | null
+  contentUnit?: string | null,
+  externalRole?: string | null
 ): boolean {
-  if (canApproveContent(role)) return true;
+  if (canManageGlobalAdmin(role, adminUnit, externalRole)) return true;
   return matchesAnyUnit(adminUnit, contentUnit);
+}
+
+export function canModerateItem(
+  session: Pick<SessionPayload, 'userId' | 'role' | 'unit' | 'externalRole'>,
+  item: {
+    authorId?: number | null;
+    unit?: string | null;
+    authorName?: string | null;
+    album?: string | null;
+  }
+): boolean {
+  return canModerateScopedItem(session, item);
 }

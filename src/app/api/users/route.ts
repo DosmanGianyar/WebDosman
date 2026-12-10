@@ -4,10 +4,12 @@ import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/loca
 import {
   canApproveContent,
   hashPassword,
+  isScopedPembina,
   isSuperAdmin,
   normalizeRole,
   requireAdmin,
 } from '@/lib/auth';
+import { matchesAnyUnit } from '@/lib/simak';
 
 export async function GET() {
   const admin = await requireAdmin();
@@ -18,10 +20,17 @@ export async function GET() {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
+
   if (isLocalFallbackMode()) {
     const store = readLocalStore();
+    const filtered = scopedPembina
+      ? store.users.filter(
+          (u) => normalizeRole(u.role) === 'kontributor_siswa' && matchesAnyUnit(admin.unit, u.unit)
+        )
+      : store.users;
     return NextResponse.json({
-      users: store.users.map((u) => ({
+      users: filtered.map((u) => ({
         id: u.id,
         username: u.username,
         name: u.name,
@@ -34,6 +43,7 @@ export async function GET() {
   }
 
   const rows = await prisma.adminUser.findMany({
+    ...(scopedPembina ? { where: { role: 'kontributor_siswa' } } : {}),
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -50,8 +60,12 @@ export async function GET() {
     },
   });
 
+  const visibleRows = scopedPembina
+    ? rows.filter((u) => matchesAnyUnit(admin.unit, u.unit))
+    : rows;
+
   return NextResponse.json({
-    users: rows.map((u) => ({
+    users: visibleRows.map((u) => ({
       ...u,
       role: normalizeRole(u.role),
       createdAt: u.createdAt.toISOString(),
@@ -88,15 +102,22 @@ export async function POST(req: Request) {
     }
 
     const callerIsSuper = isSuperAdmin(admin.role);
+    const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
     if (!callerIsSuper && requestedRole !== 'kontributor_siswa') {
       return NextResponse.json(
-        { error: 'Admin Guru hanya dapat membuat akun Kontributor Siswa / Ekskul' },
+        { error: 'Admin Guru atau Pembina hanya dapat membuat akun Kontributor Siswa / Ekskul' },
         { status: 403 }
       );
     }
 
     const resolvedUnit =
       unit || (requestedRole === 'kontributor_siswa' ? 'OSIS / Ekskul' : 'Guru Moderator');
+    if (scopedPembina && !matchesAnyUnit(admin.unit, resolvedUnit)) {
+      return NextResponse.json(
+        { error: 'Pembina hanya dapat membuat akun siswa untuk ekstrakurikuler/OSIS binaan Anda' },
+        { status: 403 }
+      );
+    }
     const passwordHash = await hashPassword(password);
 
     if (isLocalFallbackMode()) {

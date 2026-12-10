@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { requireAdmin } from '@/lib/auth';
+import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
 
 export async function GET() {
   const admin = await requireAdmin();
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
   if (isLocalFallbackMode()) {

@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, canManageUnit, normalizeRole, requireAdmin } from '@/lib/auth';
+import {
+  canApproveContent,
+  canManageUnit,
+  isScopedPembina,
+  normalizeRole,
+  requireAdmin,
+} from '@/lib/auth';
 import {
   getTodayDateInput,
   isValidEventDateInput,
@@ -73,8 +79,9 @@ export async function POST(req: Request) {
     const role = normalizeRole(admin.role);
     const adminUnits = parseUnits(admin.unit);
     const requestedUnit = String(body.unit || '').trim();
+    const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
     const unit =
-      role === 'kontributor_siswa'
+      role === 'kontributor_siswa' || scopedPembina
         ? requestedUnit || adminUnits[0] || ''
         : requestedUnit;
 
@@ -85,12 +92,21 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
-      if (!canManageUnit(admin.role, admin.unit, unit)) {
+      if (!canManageUnit(admin.role, admin.unit, unit, admin.externalRole)) {
         return NextResponse.json(
           { error: 'Anda hanya dapat mengirim berita untuk unit organisasi/ekstrakurikuler Anda sendiri' },
           { status: 403 }
         );
       }
+    } else if (
+      scopedPembina &&
+      unit &&
+      !canManageUnit(admin.role, admin.unit, unit, admin.externalRole)
+    ) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat menerbitkan konten untuk unit ekstrakurikuler/OSIS binaan Anda' },
+        { status: 403 }
+      );
     }
 
     if (!isValidEventDateInput(body.eventStartDate)) {
@@ -124,7 +140,7 @@ export async function POST(req: Request) {
     }
 
     const authorLabel =
-      role === 'kontributor_siswa' && unit
+      (role === 'kontributor_siswa' || scopedPembina) && unit
         ? `${admin.name} (${unit})`
         : admin.name || admin.username;
     const reviewedBy = isApprover && status === 'published' ? admin.name || admin.username : '';

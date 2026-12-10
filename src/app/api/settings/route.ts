@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, requireAdmin } from '@/lib/auth';
+import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/data';
 
 export async function GET() {
@@ -14,9 +14,9 @@ export async function PUT(req: Request) {
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (!canApproveContent(admin.role)) {
+  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
     return NextResponse.json(
-      { error: 'Hanya Admin Guru atau Super Admin yang dapat mengubah pengaturan website' },
+      { error: 'Hanya Pengelola Website Sekolah atau Super Admin yang dapat mengubah pengaturan website' },
       { status: 403 }
     );
   }

@@ -1,20 +1,20 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canApproveContent, canManageUnit, requireAdmin } from '@/lib/auth';
+import {
+  canApproveContent,
+  canManageUnit,
+  canModerateItem,
+  isScopedPembina,
+  requireAdmin,
+  resolvePostUnit,
+} from '@/lib/auth';
 import {
   isValidEventDateInput,
   parseEventDateInput,
   toDateInputValue,
 } from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
-
-function resolvePostUnit(post: { unit?: string | null; authorName?: string | null }): string {
-  const direct = String(post.unit || '').trim();
-  if (direct) return direct;
-  const match = String(post.authorName || '').match(/\(([^)]+)\)$/);
-  return match ? match[1].trim() : '';
-}
 
 export async function GET(
   _req: Request,
@@ -91,6 +91,7 @@ export async function PUT(
       }
       const existing = store.posts[idx];
       const existingUnit = resolvePostUnit(existing);
+      const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
       if (!isApprover) {
         if (existing.status === 'published') {
           return NextResponse.json(
@@ -103,17 +104,27 @@ export async function PUT(
         }
         const canAccess =
           existing.authorId === admin.userId ||
-          (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+          (Boolean(existingUnit) &&
+            canManageUnit(admin.role, admin.unit, existingUnit, admin.externalRole));
         if (!canAccess) {
           return NextResponse.json(
             { error: 'Anda hanya dapat mengedit konten milik Anda atau unit ekstrakurikuler Anda' },
             { status: 403 }
           );
         }
+      } else if (scopedPembina && !canModerateItem(admin, existing)) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat menyetujui atau mengubah konten dari ekstrakurikuler/OSIS binaan Anda' },
+          { status: 403 }
+        );
       }
 
       const requestedUnit = body.unit !== undefined ? String(body.unit).trim() : existingUnit;
-      if (!isApprover && requestedUnit && !canManageUnit(admin.role, admin.unit, requestedUnit)) {
+      if (
+        (!isApprover || scopedPembina) &&
+        requestedUnit &&
+        !canManageUnit(admin.role, admin.unit, requestedUnit, admin.externalRole)
+      ) {
         return NextResponse.json(
           { error: 'Unit konten harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
           { status: 403 }
@@ -209,6 +220,7 @@ export async function PUT(
     }
 
     const existingUnit = resolvePostUnit(existing);
+    const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
     if (!isApprover) {
       if (existing.status === 'published') {
         return NextResponse.json(
@@ -221,18 +233,28 @@ export async function PUT(
       }
       const canAccess =
         existing.authorId === admin.userId ||
-        (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+        (Boolean(existingUnit) &&
+          canManageUnit(admin.role, admin.unit, existingUnit, admin.externalRole));
       if (!canAccess) {
         return NextResponse.json(
           { error: 'Anda hanya dapat mengedit konten milik Anda atau unit ekstrakurikuler Anda' },
           { status: 403 }
         );
       }
+    } else if (scopedPembina && !canModerateItem(admin, existing)) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat menyetujui atau mengubah konten dari ekstrakurikuler/OSIS binaan Anda' },
+        { status: 403 }
+      );
     }
 
     const requestedUnit =
       body.unit !== undefined ? String(body.unit).trim() : existingUnit;
-    if (!isApprover && requestedUnit && !canManageUnit(admin.role, admin.unit, requestedUnit)) {
+    if (
+      (!isApprover || scopedPembina) &&
+      requestedUnit &&
+      !canManageUnit(admin.role, admin.unit, requestedUnit, admin.externalRole)
+    ) {
       return NextResponse.json(
         { error: 'Unit konten harus sesuai dengan unit organisasi/ekstrakurikuler Anda' },
         { status: 403 }
@@ -364,7 +386,8 @@ export async function DELETE(
         const existingUnit = resolvePostUnit(existing);
         const canAccess =
           existing.authorId === admin.userId ||
-          (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+          (Boolean(existingUnit) &&
+            canManageUnit(admin.role, admin.unit, existingUnit, admin.externalRole));
         if (!canAccess) {
           return NextResponse.json(
             {
@@ -374,6 +397,14 @@ export async function DELETE(
             { status: 403 }
           );
         }
+      } else if (
+        isScopedPembina(admin.role, admin.unit, admin.externalRole) &&
+        !canModerateItem(admin, existing)
+      ) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat menghapus konten dari ekstrakurikuler/OSIS binaan Anda' },
+          { status: 403 }
+        );
       }
       store.posts = store.posts.filter((p) => p.id !== numId);
       writeLocalStore(store);
@@ -394,7 +425,8 @@ export async function DELETE(
       const existingUnit = resolvePostUnit(existing);
       const canAccess =
         existing.authorId === admin.userId ||
-        (Boolean(existingUnit) && canManageUnit(admin.role, admin.unit, existingUnit));
+        (Boolean(existingUnit) &&
+          canManageUnit(admin.role, admin.unit, existingUnit, admin.externalRole));
       if (!canAccess) {
         return NextResponse.json(
           {
@@ -404,6 +436,14 @@ export async function DELETE(
           { status: 403 }
         );
       }
+    } else if (
+      isScopedPembina(admin.role, admin.unit, admin.externalRole) &&
+      !canModerateItem(admin, existing)
+    ) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat menghapus konten dari ekstrakurikuler/OSIS binaan Anda' },
+        { status: 403 }
+      );
     }
 
     await prisma.post.delete({ where: { id: numId } });

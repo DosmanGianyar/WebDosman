@@ -19,6 +19,8 @@ import {
 import RichTextEditor from '@/components/RichTextEditor';
 import type { PostDTO } from '@/lib/data';
 import type { UserRole } from '@/lib/auth';
+import { canManageGlobalAdmin, isScopedPembina } from '@/lib/roles';
+import { parseUnits } from '@/lib/simak';
 import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
@@ -50,6 +52,7 @@ interface ContentEditorClientProps {
   adminName: string;
   adminRole: UserRole;
   adminUnit: string;
+  adminExternalRole?: string;
   adminUserId: number;
   initialPost: PostDTO | null;
   initialCategories?: string[];
@@ -82,12 +85,17 @@ export default function ContentEditorClient({
   adminName,
   adminRole,
   adminUnit,
+  adminExternalRole,
   adminUserId,
   initialPost,
   initialCategories,
 }: ContentEditorClientProps) {
   const router = useRouter();
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
+  const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
+  const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
+  const unitOptions = useMemo(() => parseUnits(adminUnit), [adminUnit]);
+  const [unit, setUnit] = useState(() => initialPost?.unit || unitOptions[0] || '');
   const basePath = canApprove ? '/admin' : '/kontributor';
   const isEditing = Boolean(initialPost);
   const storageKey = `dosman-content-editor:${initialPost?.id ?? 'new'}:${adminUserId}`;
@@ -273,6 +281,7 @@ export default function ContentEditorClient({
           coverImage,
           status: nextStatus,
           content,
+          ...(isPembina || adminRole === 'kontributor_siswa' ? { unit } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -283,7 +292,7 @@ export default function ContentEditorClient({
 
       const savedPost = data.post as PostDTO;
       if (
-        canApprove &&
+        isGlobalAdmin &&
         category === 'Lainnya' &&
         effectiveCategory &&
         !categories.some((c) => c.toLowerCase() === effectiveCategory.toLowerCase())
@@ -540,6 +549,32 @@ export default function ContentEditorClient({
                     {!canApprove && <p className="mt-1.5 text-xs text-slate-500">Kiriman Anda akan ditinjau sebelum tampil di website.</p>}
                   </div>
                 </div>
+
+                {(isPembina || adminRole === 'kontributor_siswa') && unitOptions.length > 0 && (
+                  <div>
+                    <label htmlFor="content-unit" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                      Unit Ekstrakurikuler / OSIS
+                    </label>
+                    {unitOptions.length > 1 ? (
+                      <select
+                        id="content-unit"
+                        value={unit || unitOptions[0]}
+                        onChange={(event) => setUnit(event.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
+                      >
+                        {unitOptions.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm font-semibold text-sky-900">
+                        {unitOptions[0]}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>

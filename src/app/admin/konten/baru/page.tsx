@@ -1,6 +1,13 @@
 import { notFound, redirect } from 'next/navigation';
 import ContentEditorClient from '@/components/ContentEditorClient';
-import { canApproveContent, canManageUnit, getAdminSession, normalizeRole } from '@/lib/auth';
+import {
+  canApproveContent,
+  canManageUnit,
+  canModerateItem,
+  getAdminSession,
+  isScopedPembina,
+  normalizeRole,
+} from '@/lib/auth';
 import { getPosts, getSiteSettings, type PostDTO } from '@/lib/data';
 import { POST_CATEGORIES_SETTING_KEY, parsePostCategories } from '@/lib/categories';
 
@@ -38,7 +45,11 @@ export default async function NewContentPage({
     initialPost = postsRaw.find((post) => post.id === id) || null;
     if (!initialPost) notFound();
 
-    if (!canApproveContent(role)) {
+    if (isScopedPembina(role, session.unit, session.externalRole)) {
+      if (!canModerateItem(session, initialPost)) {
+        notFound();
+      }
+    } else if (!canApproveContent(role)) {
       const postUnit = String(
         initialPost.unit || initialPost.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
       ).trim();
@@ -57,6 +68,7 @@ export default async function NewContentPage({
       adminName={session.name || session.username}
       adminRole={role}
       adminUnit={session.unit || ''}
+      adminExternalRole={session.externalRole || ''}
       adminUserId={session.userId}
       initialPost={initialPost}
       initialCategories={initialCategories}

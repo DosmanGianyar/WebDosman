@@ -4,11 +4,13 @@ import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/loca
 import {
   canApproveContent,
   hashPassword,
+  isScopedPembina,
   isSuperAdmin,
   normalizeRole,
   requireAdmin,
   revokeAllUserSessions,
 } from '@/lib/auth';
+import { matchesAnyUnit } from '@/lib/simak';
 
 export async function PATCH(
   req: Request,
@@ -31,6 +33,7 @@ export async function PATCH(
   try {
     const body = await req.json();
     const callerIsSuper = isSuperAdmin(admin.role);
+    const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -42,6 +45,12 @@ export async function PATCH(
       if (!callerIsSuper && normalizeRole(target.role) !== 'kontributor_siswa') {
         return NextResponse.json(
           { error: 'Hanya Super Admin yang dapat mengubah akun Guru atau Super Admin' },
+          { status: 403 }
+        );
+      }
+      if (scopedPembina && !matchesAnyUnit(admin.unit, target.unit)) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat mengelola akun siswa dari ekstrakurikuler/OSIS binaan Anda' },
           { status: 403 }
         );
       }
@@ -105,6 +114,12 @@ export async function PATCH(
     if (!callerIsSuper && targetRole !== 'kontributor_siswa') {
       return NextResponse.json(
         { error: 'Hanya Super Admin yang dapat mengubah akun Guru atau Super Admin' },
+        { status: 403 }
+      );
+    }
+    if (scopedPembina && !matchesAnyUnit(admin.unit, target.unit)) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat mengelola akun siswa dari ekstrakurikuler/OSIS binaan Anda' },
         { status: 403 }
       );
     }
@@ -219,6 +234,15 @@ export async function DELETE(
           { status: 403 }
         );
       }
+      if (
+        isScopedPembina(admin.role, admin.unit, admin.externalRole) &&
+        !matchesAnyUnit(admin.unit, target.unit)
+      ) {
+        return NextResponse.json(
+          { error: 'Anda hanya dapat menghapus akun siswa dari ekstrakurikuler/OSIS binaan Anda' },
+          { status: 403 }
+        );
+      }
       await revokeAllUserSessions(numId);
       store.users = store.users.filter((u) => u.id !== numId);
       writeLocalStore(store);
@@ -238,6 +262,15 @@ export async function DELETE(
     if (!isSuperAdmin(admin.role) && normalizeRole(target.role) !== 'kontributor_siswa') {
       return NextResponse.json(
         { error: 'Admin Guru hanya dapat menghapus akun Kontributor Siswa' },
+        { status: 403 }
+      );
+    }
+    if (
+      isScopedPembina(admin.role, admin.unit, admin.externalRole) &&
+      !matchesAnyUnit(admin.unit, target.unit)
+    ) {
+      return NextResponse.json(
+        { error: 'Anda hanya dapat menghapus akun siswa dari ekstrakurikuler/OSIS binaan Anda' },
         { status: 403 }
       );
     }
