@@ -21,6 +21,65 @@ function getInitials(name: string): string {
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
+function isLegacyPemprovCard(photoUrl: string): boolean {
+  return photoUrl.startsWith('/uploads/2024/05/');
+}
+
+function StaffPhotoFrame({
+  person,
+  hoverZoom = false,
+}: {
+  person: StaffProfileDTO;
+  hoverZoom?: boolean;
+}) {
+  if (person.photoUrl && isLegacyPemprovCard(person.photoUrl)) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={person.photoUrl}
+        alt={person.name}
+        loading="lazy"
+        className={`h-full w-full object-cover object-top ${
+          hoverZoom ? 'group-hover:scale-[1.03] transition-transform duration-300' : ''
+        }`}
+      />
+    );
+  }
+
+  return (
+    <div className="h-full w-full bg-white flex flex-col items-center justify-start select-none">
+      {/* Kop Logo & Aksara Pemerintah Provinsi Bali */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/pemprov-bali-header.webp"
+        alt="Pemerintah Provinsi Bali"
+        className="w-full h-[44.3%] object-contain object-bottom shrink-0 pointer-events-none"
+      />
+
+      {/* Bingkai Pas Foto selaras dengan kartu lama */}
+      <div className="mt-[1%] w-[55%] h-[53.5%] border-[1.5px] sm:border-2 border-slate-900 bg-slate-200 overflow-hidden shrink-0">
+        {person.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={person.photoUrl}
+            alt={person.name}
+            loading="lazy"
+            className={`h-full w-full object-cover object-top ${
+              hoverZoom ? 'group-hover:scale-[1.04] transition-transform duration-300' : ''
+            }`}
+          />
+        ) : (
+          <div className="h-full w-full bg-gradient-to-br from-slate-200 to-sky-100 flex items-center justify-center">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-blue/15 flex items-center justify-center font-display text-lg sm:text-xl font-bold text-brand-blue-dark">
+              {getInitials(person.name)}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function StaffDirectoryClient({
   category,
   title,
@@ -200,25 +259,11 @@ export default function StaffDirectoryClient({
               <button
                 type="button"
                 onClick={() => person.photoUrl && setLightboxItem(person)}
-                className={`relative aspect-[3/4] w-full overflow-hidden bg-gradient-to-br from-slate-100 to-sky-50 ${
+                className={`relative aspect-[3/4] w-full overflow-hidden bg-white ${
                   person.photoUrl ? 'cursor-zoom-in' : 'cursor-default'
                 }`}
               >
-                {person.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={person.photoUrl}
-                    alt={person.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="h-full w-full flex flex-col items-center justify-center gap-2 text-brand-blue-dark/70">
-                    <div className="w-16 h-16 rounded-full bg-brand-blue/15 flex items-center justify-center font-display text-xl font-bold text-brand-blue-dark">
-                      {getInitials(person.name)}
-                    </div>
-                  </div>
-                )}
+                <StaffPhotoFrame person={person} hoverZoom />
 
                 {person.status === 'pensiun' && (
                   <span className="absolute top-2.5 right-2.5 rounded-full bg-amber-500/95 text-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-sm">
@@ -227,18 +272,18 @@ export default function StaffDirectoryClient({
                 )}
               </button>
 
-              <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2">
-                <h2 className="text-sm sm:text-[15px] font-bold text-brand-night leading-snug">
+              <div className="px-3.5 pb-4 pt-2.5 sm:px-4 sm:pb-4.5 flex-1 flex flex-col items-center justify-start text-center gap-1.5 border-t border-slate-100">
+                <h2 className="text-sm sm:text-[15px] font-bold text-brand-night leading-snug text-center">
                   {person.name}
                 </h2>
 
                 {person.subject ? (
-                  <div className="inline-flex items-start gap-1.5 text-xs text-brand-blue-dark font-medium">
-                    <BookOpen className="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-blue" />
+                  <div className="inline-flex items-center justify-center gap-1.5 text-xs text-brand-blue-dark font-medium text-center">
+                    <BookOpen className="w-3.5 h-3.5 shrink-0 text-brand-blue" />
                     <span className="leading-snug">{person.subject}</span>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-400 text-center">
                     {isGuru ? 'Tenaga Pendidik' : 'Tenaga Kependidikan'}
                   </p>
                 )}
@@ -266,16 +311,11 @@ export default function StaffDirectoryClient({
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="aspect-[3/4] w-full bg-slate-100">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={lightboxItem.photoUrl}
-                alt={lightboxItem.name}
-                className="w-full h-full object-cover object-top"
-              />
+            <div className="aspect-[3/4] w-full bg-white">
+              <StaffPhotoFrame person={lightboxItem} />
             </div>
-            <div className="p-5 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
+            <div className="p-5 space-y-1.5 text-center border-t border-slate-100">
+              <div className="flex flex-col items-center justify-center gap-1.5">
                 <h3 className="font-display text-lg font-bold text-brand-night">
                   {lightboxItem.name}
                 </h3>
