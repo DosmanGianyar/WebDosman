@@ -18,6 +18,11 @@ import {
 import RichTextEditor from '@/components/RichTextEditor';
 import type { PostDTO } from '@/lib/data';
 import type { UserRole } from '@/lib/auth';
+import {
+  DEFAULT_POST_CATEGORIES,
+  POST_CATEGORIES_SETTING_KEY,
+  sanitizeCategoryList,
+} from '@/lib/categories';
 
 type ContentStatus = 'draft' | 'pending' | 'published';
 type PreviewMode = 'edit' | 'preview';
@@ -39,16 +44,9 @@ interface ContentEditorClientProps {
   adminUnit: string;
   adminUserId: number;
   initialPost: PostDTO | null;
+  initialCategories?: string[];
 }
 
-const CATEGORIES = [
-  'Berita',
-  'Pengumuman',
-  'Kurikulum',
-  'Kesiswaan',
-  'Prestasi',
-  'PRISMA',
-];
 const DEFAULT_COVER = '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
 
 function getPlainText(html: string): string {
@@ -78,11 +76,17 @@ export default function ContentEditorClient({
   adminUnit,
   adminUserId,
   initialPost,
+  initialCategories,
 }: ContentEditorClientProps) {
   const router = useRouter();
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
   const isEditing = Boolean(initialPost);
   const storageKey = `dosman-content-editor:${initialPost?.id ?? 'new'}:${adminUserId}`;
+  const [categories, setCategories] = useState<string[]>(() =>
+    initialCategories && initialCategories.length > 0
+      ? sanitizeCategoryList(initialCategories)
+      : [...DEFAULT_POST_CATEGORIES]
+  );
   const initialCategory = initialPost?.category ?? 'Berita';
   const initialStatus: ContentStatus =
     initialPost?.status === 'published' || initialPost?.status === 'pending'
@@ -93,12 +97,20 @@ export default function ContentEditorClient({
 
   const [postId, setPostId] = useState<number | null>(initialPost?.id ?? null);
   const [title, setTitle] = useState(initialPost?.title ?? '');
-  const [category, setCategory] = useState(
-    CATEGORIES.includes(initialCategory) ? initialCategory : 'Lainnya'
-  );
-  const [customCategory, setCustomCategory] = useState(
-    initialPost && !CATEGORIES.includes(initialPost.category) ? initialPost.category : ''
-  );
+  const [category, setCategory] = useState(() => {
+    const baseList =
+      initialCategories && initialCategories.length > 0
+        ? initialCategories
+        : DEFAULT_POST_CATEGORIES;
+    return baseList.includes(initialCategory) ? initialCategory : 'Lainnya';
+  });
+  const [customCategory, setCustomCategory] = useState(() => {
+    const baseList =
+      initialCategories && initialCategories.length > 0
+        ? initialCategories
+        : DEFAULT_POST_CATEGORIES;
+    return initialPost && !baseList.includes(initialPost.category) ? initialPost.category : '';
+  });
   const [excerpt, setExcerpt] = useState(initialPost?.excerpt ?? '');
   const [coverImage, setCoverImage] = useState(initialPost?.coverImage || DEFAULT_COVER);
   const [content, setContent] = useState(initialPost?.content ?? '');
@@ -239,6 +251,24 @@ export default function ContentEditorClient({
       }
 
       const savedPost = data.post as PostDTO;
+      if (
+        canApprove &&
+        category === 'Lainnya' &&
+        effectiveCategory &&
+        !categories.some((c) => c.toLowerCase() === effectiveCategory.toLowerCase())
+      ) {
+        const nextCategories = sanitizeCategoryList([...categories, effectiveCategory]);
+        setCategories(nextCategories);
+        setCategory(effectiveCategory);
+        setCustomCategory('');
+        fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            settings: { [POST_CATEGORIES_SETTING_KEY]: JSON.stringify(nextCategories) },
+          }),
+        }).catch(() => {});
+      }
       setPostId(savedPost.id);
       setStatus(savedPost.status === 'published' ? 'published' : savedPost.status === 'pending' ? 'pending' : 'draft');
       setNotice(
@@ -448,7 +478,7 @@ export default function ContentEditorClient({
                       }}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
                     >
-                      {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
+                      {categories.map((item) => <option key={item}>{item}</option>)}
                       <option value="Lainnya">Kategori lainnya...</option>
                     </select>
                     {(category === 'Lainnya' || customCategory) && (

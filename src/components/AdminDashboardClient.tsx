@@ -28,11 +28,19 @@ import {
   RefreshCw,
   GraduationCap,
   Search,
+  Tag,
+  X,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
+import {
+  DEFAULT_POST_CATEGORIES,
+  POST_CATEGORIES_SETTING_KEY,
+  parsePostCategories,
+  sanitizeCategoryList,
+} from '@/lib/categories';
 import type { UserRole } from '@/lib/auth';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
 import { parseUnits } from '@/lib/simak';
@@ -205,6 +213,24 @@ export default function AdminDashboardClient({
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [postTitle, setPostTitle] = useState('');
   const [postCategory, setPostCategory] = useState('Berita');
+  const [showInlineAddCategory, setShowInlineAddCategory] = useState(false);
+  const [inlineCategoryInput, setInlineCategoryInput] = useState('');
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [savingCategories, setSavingCategories] = useState(false);
+
+  const managedCategories = useMemo(
+    () => parsePostCategories(settings[POST_CATEGORIES_SETTING_KEY]),
+    [settings]
+  );
+
+  const postCategoryOptions = useMemo(() => {
+    const list = [...managedCategories];
+    const current = postCategory.trim();
+    if (current && !list.some((c) => c.toLowerCase() === current.toLowerCase())) {
+      list.push(current);
+    }
+    return list;
+  }, [managedCategories, postCategory]);
   const [postUnit, setPostUnit] = useState(() => parseUnits(adminUnit)[0] || '');
   const [postCover, setPostCover] = useState('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
   const [postStatus, setPostStatus] = useState<'published' | 'pending' | 'draft'>(
@@ -591,6 +617,70 @@ export default function AdminDashboardClient({
       }
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const saveManagedCategories = async (nextList: string[], successMsg?: string) => {
+    const cleaned = sanitizeCategoryList(nextList);
+    setSavingCategories(true);
+    try {
+      const serialized = JSON.stringify(cleaned);
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: { [POST_CATEGORIES_SETTING_KEY]: serialized } }),
+      });
+      if (res.ok) {
+        setSettings((s) => ({ ...s, [POST_CATEGORIES_SETTING_KEY]: serialized }));
+        if (successMsg) notify(successMsg);
+        return cleaned;
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Gagal menyimpan daftar kategori');
+        return null;
+      }
+    } finally {
+      setSavingCategories(false);
+    }
+  };
+
+  const handleAddCategory = async (rawName: string, selectAfter = false) => {
+    const cleanName = rawName.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!cleanName) return;
+    const existing = managedCategories.find((c) => c.toLowerCase() === cleanName.toLowerCase());
+    if (existing) {
+      if (selectAfter) {
+        setPostCategory(existing);
+        setShowInlineAddCategory(false);
+        setInlineCategoryInput('');
+      }
+      notify(`Kategori "${existing}" sudah ada`);
+      return;
+    }
+    const saved = await saveManagedCategories(
+      [...managedCategories, cleanName],
+      `Kategori "${cleanName}" ditambahkan`
+    );
+    if (saved) {
+      if (selectAfter) {
+        setPostCategory(cleanName);
+        setShowInlineAddCategory(false);
+        setInlineCategoryInput('');
+      } else {
+        setNewCategoryInput('');
+      }
+    }
+  };
+
+  const handleRemoveCategory = async (catName: string) => {
+    if (managedCategories.length <= 1) {
+      alert('Minimal harus ada 1 kategori berita.');
+      return;
+    }
+    const nextList = managedCategories.filter((c) => c.toLowerCase() !== catName.toLowerCase());
+    const saved = await saveManagedCategories(nextList, `Kategori "${catName}" dihapus`);
+    if (saved && postCategory.toLowerCase() === catName.toLowerCase()) {
+      setPostCategory(saved[0] || 'Berita');
     }
   };
 
@@ -1052,13 +1142,52 @@ export default function AdminDashboardClient({
                     onChange={(e) => setPostCategory(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
                   >
-                    <option value="Berita">Berita</option>
-                    <option value="Pengumuman">Pengumuman</option>
-                    <option value="Kurikulum">Kurikulum</option>
-                    <option value="Kesiswaan">Kesiswaan</option>
-                    <option value="Prestasi">Prestasi</option>
-                    <option value="PRISMA">PRISMA</option>
+                    {postCategoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
+                  {canApprove && !showInlineAddCategory && (
+                    <button
+                      type="button"
+                      onClick={() => setShowInlineAddCategory(true)}
+                      className="mt-1.5 text-[11px] font-semibold text-[#058fd3] hover:text-[#16163f]"
+                    >
+                      + Tambah kategori baru
+                    </button>
+                  )}
+                  {canApprove && showInlineAddCategory && (
+                    <div className="mt-2 flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={inlineCategoryInput}
+                        onChange={(e) => setInlineCategoryInput(e.target.value)}
+                        maxLength={40}
+                        placeholder="Nama kategori baru..."
+                        className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#058fd3]"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingCategories || !inlineCategoryInput.trim()}
+                        onClick={() => handleAddCategory(inlineCategoryInput, true)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#058fd3] text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        Simpan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowInlineAddCategory(false);
+                          setInlineCategoryInput('');
+                        }}
+                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                        title="Batal"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Status Pengiriman</label>
@@ -1750,10 +1879,85 @@ export default function AdminDashboardClient({
 
         {/* TAB 4: SETTINGS */}
         {tab === 'settings' && canApprove && (
-          <form
-            onSubmit={saveSettings}
-            className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-5 max-w-4xl"
-          >
+          <div className="space-y-6 max-w-4xl">
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-lg text-[#16163f] flex items-center gap-2">
+                    <Tag className="w-5 h-5 text-[#058fd3]" />
+                    <span>Kelola Kategori Berita &amp; Konten</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Kategori di bawah akan langsung muncul pada pilihan kategori berita di Dashboard Admin maupun Editor Konten.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingCategories}
+                  onClick={() => {
+                    if (confirm('Kembalikan daftar kategori ke daftar bawaan lengkap?')) {
+                      saveManagedCategories(DEFAULT_POST_CATEGORIES, 'Daftar kategori dikembalikan ke bawaan');
+                    }
+                  }}
+                  className="text-xs font-semibold text-slate-600 hover:text-[#058fd3] border border-slate-200 px-3 py-1.5 rounded-lg"
+                >
+                  Reset Bawaan
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {managedCategories.map((cat) => (
+                  <span
+                    key={cat}
+                    className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-[#16163f] px-3 py-1.5 rounded-full text-xs font-semibold"
+                  >
+                    <span>{cat}</span>
+                    {managedCategories.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={savingCategories}
+                        onClick={() => handleRemoveCategory(cat)}
+                        className="text-slate-400 hover:text-red-600 transition-colors"
+                        title={`Hapus kategori ${cat}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                <input
+                  type="text"
+                  value={newCategoryInput}
+                  onChange={(e) => setNewCategoryInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCategory(newCategoryInput, false);
+                    }
+                  }}
+                  maxLength={40}
+                  placeholder="Tambah kategori baru (mis. Alumni, Komite, Lomba)..."
+                  className="flex-1 min-w-[220px] border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#058fd3]"
+                />
+                <button
+                  type="button"
+                  disabled={savingCategories || !newCategoryInput.trim()}
+                  onClick={() => handleAddCategory(newCategoryInput, false)}
+                  className="px-4 py-2 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{savingCategories ? 'Menyimpan...' : 'Tambah Kategori'}</span>
+                </button>
+              </div>
+            </div>
+
+            <form
+              onSubmit={saveSettings}
+              className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-5"
+            >
             <h2 className="font-bold text-lg text-[#16163f]">Pengaturan Beranda &amp; Identitas</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
@@ -1885,6 +2089,7 @@ export default function AdminDashboardClient({
               <span>{savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
             </button>
           </form>
+          </div>
         )}
 
         {/* TAB 5: NEWSLETTER */}

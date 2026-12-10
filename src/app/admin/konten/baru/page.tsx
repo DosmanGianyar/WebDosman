@@ -1,7 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
 import ContentEditorClient from '@/components/ContentEditorClient';
 import { canApproveContent, getAdminSession, normalizeRole } from '@/lib/auth';
-import { getPosts, type PostDTO } from '@/lib/data';
+import { getPosts, getSiteSettings, type PostDTO } from '@/lib/data';
+import { POST_CATEGORIES_SETTING_KEY, parsePostCategories } from '@/lib/categories';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,12 +18,17 @@ export default async function NewContentPage({
   const { edit } = await searchParams;
   let initialPost: PostDTO | null = null;
 
+  const [settings, postsRaw] = await Promise.all([
+    getSiteSettings(),
+    edit ? getPosts({ limit: 500, includeDrafts: true }) : Promise.resolve([]),
+  ]);
+  const initialCategories = parsePostCategories(settings[POST_CATEGORIES_SETTING_KEY]);
+
   if (edit) {
     const id = Number(edit);
     if (!Number.isInteger(id) || id < 1) notFound();
 
-    const posts = await getPosts({ limit: 500, includeDrafts: true });
-    initialPost = posts.find((post) => post.id === id) || null;
+    initialPost = postsRaw.find((post) => post.id === id) || null;
     if (!initialPost) notFound();
 
     if (!canApproveContent(role)) {
@@ -39,6 +45,7 @@ export default async function NewContentPage({
       adminUnit={session.unit || ''}
       adminUserId={session.userId}
       initialPost={initialPost}
+      initialCategories={initialCategories}
     />
   );
 }
