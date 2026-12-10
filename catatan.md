@@ -14,8 +14,9 @@ Container LXC terisolasi khusus untuk **Website DOSMAN** (Next.js Full-Stack + P
 | **Hostname** | `website-dosman` | Ubuntu 24.04 LTS (Noble) |
 | **Resource** | `2 vCPU`, `3 GB RAM`, `1 GB Swap`, `50 GB Disk` | Storage `local-lvm` |
 | **IP LAN** | `192.168.50.249/24` | Bridge `vmbr0`, Gateway `192.168.50.1`, DNS `8.8.8.8 1.1.1.1` |
-| **URL Akses Publik** | `http://36.93.15.146:8115` | MikroTik Dst-NAT port `8115` → `192.168.50.249:80` (+ Hairpin NAT) |
-| **URL Admin CMS** | `http://36.93.15.146:8115/admin` | Akun superadmin aktif: `daput` (password dikelola langsung di database server) |
+| **URL Akses Publik** | `https://sman1-gianyar.sch.id` | Reverse Proxy HTTPS di VM `192.168.50.253` → `192.168.50.249:80` (SSL Let's Encrypt auto-renew; backup sementara: `http://36.93.15.146:8115`) |
+| **URL Admin CMS** | `https://sman1-gianyar.sch.id/admin` | Akun superadmin aktif: `daput` (password dikelola langsung di database server) |
+| **Reverse Proxy & SSL** | `/www/server/panel/vhost/nginx/sman1-gianyar.sch.id.conf` (VM `192.168.50.253`) | Redirect `http://` & `www.` → `https://sman1-gianyar.sch.id`, deploy hook `/etc/letsencrypt/renewal-hooks/deploy/reload-aapanel-nginx.sh` |
 | **Tailscale** | `tailscaled` aktif (menunggu login `tailscale up`) | `/dev/net/tun` sudah dipassthrough |
 | **SSH Username** | `dosman` | User non-root dengan hak `sudo` |
 | **SSH Host Key Fingerprint** | `SHA256:HzYXmk4tiNIlXomfkbKvN117woxNx7bmRUnqTV1rENY` | Ed25519 host key CT 115 |
@@ -89,8 +90,8 @@ Setelah login SSH berhasil, jalankan di shell server:
 Verifikasi website dan halaman admin setelah deploy:
 
 ```powershell
-Invoke-WebRequest -Uri "http://36.93.15.146:8115" -UseBasicParsing
-Invoke-WebRequest -Uri "http://36.93.15.146:8115/admin/login" -UseBasicParsing
+Invoke-WebRequest -Uri "https://sman1-gianyar.sch.id" -UseBasicParsing
+Invoke-WebRequest -Uri "https://sman1-gianyar.sch.id/admin/login" -UseBasicParsing
 ```
 
 Kedua alamat diharapkan memberi HTTP `200`. Jangan menjalankan deploy saat perubahan belum di-push ke `main`; server hanya mengambil commit yang tersedia di GitHub.
