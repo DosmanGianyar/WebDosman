@@ -10,12 +10,24 @@ import { parseOrgStructure } from '@/lib/orgStructure';
 
 export const dynamic = 'force-dynamic';
 
+const NON_NAVIGABLE_PARENT_SLUGS = new Set([
+  'profil',
+  'kurikulum',
+  'kesiswaan',
+  'sarpras',
+  'humas',
+]);
+
 export default async function StaticPageView({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (NON_NAVIGABLE_PARENT_SLUGS.has(slug)) {
+    notFound();
+  }
+
   const [settings, page] = await Promise.all([getSiteSettings(), getPageBySlug(slug)]);
 
   if (!page && slug !== 'struktur-organisasi') {

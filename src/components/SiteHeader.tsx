@@ -34,6 +34,8 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMobileSub, setOpenMobileSub] = useState<string | null>(null);
+  const [openDesktopId, setOpenDesktopId] = useState<string | null>(null);
+  const [hoverDesktopId, setHoverDesktopId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
 
@@ -54,6 +56,36 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Tutup dropdown/drawer otomatis saat berpindah halaman, klik luar header, atau tekan Escape
+  useEffect(() => {
+    setOpenDesktopId(null);
+    setHoverDesktopId(null);
+    setMobileOpen(false);
+    setOpenMobileSub(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setOpenDesktopId(null);
+        setHoverDesktopId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDesktopId(null);
+        setHoverDesktopId(null);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -78,7 +110,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
       : rawLogo;
 
   const isHrefActive = (href: string) => {
-    if (!href || isExternalUrl(href)) return false;
+    if (!href || href === '#' || isExternalUrl(href)) return false;
     if (href === '/') return pathname === '/';
     return pathname === href || pathname.startsWith(`${href}/`);
   };
@@ -190,39 +222,87 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
           {/* Desktop Nav */}
           <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
             {displayMenus.map((item) => {
-              const hasChildren = item.children && item.children.length > 0;
+              const hasChildren = Boolean(item.children && item.children.length > 0);
+              const isDropdownOpen =
+                hasChildren && (openDesktopId === item.id || hoverDesktopId === item.id);
               const active = isItemActive(item);
+              const closeDesktopMenu = () => {
+                setOpenDesktopId(null);
+                setHoverDesktopId(null);
+              };
+
               const linkClass = `relative inline-flex items-center gap-1 whitespace-nowrap px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold rounded-lg transition-colors after:absolute after:left-2.5 after:right-2.5 after:bottom-1 after:h-[2px] after:rounded-full after:transition-all after:duration-200 ${
-                active
+                active || isDropdownOpen
                   ? 'text-brand-blue after:bg-gradient-to-r after:from-brand-blue after:to-brand-gold after:scale-x-100'
-                  : 'text-brand-night hover:text-brand-blue after:bg-brand-blue/70 after:scale-x-0 group-hover:after:scale-x-100'
+                  : 'text-brand-night hover:text-brand-blue after:bg-brand-blue/70 after:scale-x-0 hover:after:scale-x-100'
               }`;
 
+              const directHref =
+                item.label.trim().toLowerCase() === 'beranda' ? '/' : item.href;
+
               return (
-                <div key={item.id} className="relative group">
-                  {isExternalUrl(item.href) ? (
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                <div
+                  key={item.id}
+                  className="relative"
+                  onMouseEnter={() => {
+                    if (hasChildren) setHoverDesktopId(item.id);
+                  }}
+                  onMouseLeave={() => {
+                    if (hasChildren) {
+                      setHoverDesktopId((cur) => (cur === item.id ? null : cur));
+                    }
+                  }}
+                >
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      aria-expanded={isDropdownOpen}
+                      aria-haspopup="menu"
+                      onClick={() => {
+                        if (openDesktopId === item.id) {
+                          setOpenDesktopId(null);
+                          setHoverDesktopId(null);
+                        } else {
+                          setOpenDesktopId(item.id);
+                        }
+                      }}
                       className={linkClass}
                     >
                       <span>{item.label}</span>
-                      {hasChildren && (
-                        <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0 transition-transform duration-200 group-hover:rotate-180" />
-                      )}
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 opacity-70 shrink-0 transition-transform duration-200 ${
+                          isDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  ) : isExternalUrl(directHref) ? (
+                    <a
+                      href={directHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={closeDesktopMenu}
+                      className={linkClass}
+                    >
+                      <span>{item.label}</span>
                     </a>
                   ) : (
-                    <Link href={item.href} className={linkClass}>
+                    <Link
+                      href={directHref || '/'}
+                      onClick={closeDesktopMenu}
+                      className={linkClass}
+                    >
                       <span>{item.label}</span>
-                      {hasChildren && (
-                        <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0 transition-transform duration-200 group-hover:rotate-180" />
-                      )}
                     </Link>
                   )}
 
                   {hasChildren && (
-                    <div className="invisible opacity-0 translate-y-1.5 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-0 top-full pt-2 z-50">
+                    <div
+                      className={`transition-all duration-200 absolute left-0 top-full pt-2 z-50 ${
+                        isDropdownOpen
+                          ? 'visible opacity-100 translate-y-0'
+                          : 'invisible opacity-0 translate-y-1.5 pointer-events-none'
+                      }`}
+                    >
                       <div className="w-64 max-h-[70vh] overflow-y-auto rounded-2xl bg-white/95 backdrop-blur-xl text-brand-night shadow-[0_18px_45px_rgba(6,26,46,0.14)] ring-1 ring-slate-200/90 border-t-2 border-t-brand-blue p-1.5">
                         {item.children.map((sub) => {
                           const subActive = isHrefActive(sub.href);
@@ -238,13 +318,19 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
                               href={sub.href}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={closeDesktopMenu}
                               className={subClass}
                             >
                               <span>{sub.label}</span>
                               <ArrowUpRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
                             </a>
                           ) : (
-                            <Link key={sub.id} href={sub.href} className={subClass}>
+                            <Link
+                              key={sub.id}
+                              href={sub.href}
+                              onClick={closeDesktopMenu}
+                              className={subClass}
+                            >
                               <span>{sub.label}</span>
                             </Link>
                           );
@@ -288,52 +374,65 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
             </form>
 
             {displayMenus.map((item) => {
-              const hasChildren = item.children && item.children.length > 0;
+              const hasChildren = Boolean(item.children && item.children.length > 0);
               const isOpen = openMobileSub === item.id;
               const active = isItemActive(item);
+              const directHref =
+                item.label.trim().toLowerCase() === 'beranda' ? '/' : item.href;
+
               return (
                 <div key={item.id} className="border-b border-slate-100 pb-1">
-                  <div
-                    className={`flex items-center justify-between rounded-xl px-3 py-1 transition-colors ${
-                      active ? 'bg-brand-blue/10' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    {isExternalUrl(item.href) ? (
-                      <a
-                        href={item.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setMobileOpen(false)}
-                        className="py-2 text-sm font-semibold text-brand-night flex-1"
-                      >
-                        {item.label}
-                      </a>
-                    ) : (
-                      <Link
-                        href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        className={`py-2 text-sm font-semibold flex-1 ${
-                          active ? 'text-brand-blue-dark' : 'text-brand-night'
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenMobileSub(isOpen ? null : item.id)}
+                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
+                        active || isOpen ? 'bg-brand-blue/10' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <span
+                        className={`text-sm font-semibold ${
+                          active || isOpen ? 'text-brand-blue-dark' : 'text-brand-night'
                         }`}
                       >
                         {item.label}
-                      </Link>
-                    )}
-                    {hasChildren && (
-                      <button
-                        type="button"
-                        onClick={() => setOpenMobileSub(isOpen ? null : item.id)}
-                        aria-label={`Submenu ${item.label}`}
-                        className="p-2 text-slate-500 hover:text-brand-blue"
-                      >
-                        <ChevronRight
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            isOpen ? 'rotate-90 text-brand-blue' : ''
+                      </span>
+                      <ChevronRight
+                        className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
+                          isOpen ? 'rotate-90 text-brand-blue' : ''
+                        }`}
+                      />
+                    </button>
+                  ) : (
+                    <div
+                      className={`flex items-center justify-between rounded-xl px-3 py-1 transition-colors ${
+                        active ? 'bg-brand-blue/10' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      {isExternalUrl(directHref) ? (
+                        <a
+                          href={directHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setMobileOpen(false)}
+                          className="py-2 text-sm font-semibold text-brand-night flex-1"
+                        >
+                          {item.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={directHref || '/'}
+                          onClick={() => setMobileOpen(false)}
+                          className={`py-2 text-sm font-semibold flex-1 ${
+                            active ? 'text-brand-blue-dark' : 'text-brand-night'
                           }`}
-                        />
-                      </button>
-                    )}
-                  </div>
+                        >
+                          {item.label}
+                        </Link>
+                      )}
+                    </div>
+                  )}
                   {hasChildren && isOpen && (
                     <div className="ml-3 pl-3 my-1.5 border-l-2 border-brand-blue/25 space-y-1">
                       {item.children.map((sub) => {
