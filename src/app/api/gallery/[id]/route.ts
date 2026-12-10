@@ -15,6 +15,7 @@ interface GalleryExisting {
   reviewedBy: string;
   authorId: number | null;
   unit?: string;
+  postId?: number | null;
 }
 
 type UpdateResult =
@@ -134,6 +135,84 @@ export async function PUT(
 
   try {
     const body = (await req.json()) as Record<string, unknown>;
+    const isApprover = canApproveContent(admin.role);
+
+    let resolvedPostUpdate:
+      | { defined: false }
+      | { defined: true; postId: number | null; postSlug: string | null; postTitle: string | null } = {
+      defined: false,
+    };
+
+    if (body.postId !== undefined) {
+      if (body.postId === null || String(body.postId).trim() === '') {
+        resolvedPostUpdate = { defined: true, postId: null, postSlug: null, postTitle: null };
+      } else {
+        const candidateId = Number(body.postId);
+        if (!Number.isInteger(candidateId) || candidateId < 1) {
+          return NextResponse.json({ error: 'ID artikel tujuan tidak valid' }, { status: 400 });
+        }
+        if (isLocalFallbackMode()) {
+          const found = readLocalStore().posts.find((p) => p.id === candidateId);
+          if (!found) {
+            return NextResponse.json({ error: 'Artikel tujuan tidak ditemukan' }, { status: 404 });
+          }
+          const postUnit = String(
+            found.unit || found.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
+          ).trim();
+          if (
+            !isApprover &&
+            found.authorId !== admin.userId &&
+            (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit))
+          ) {
+            return NextResponse.json(
+              { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit Anda' },
+              { status: 403 }
+            );
+          }
+          resolvedPostUpdate = {
+            defined: true,
+            postId: found.id,
+            postSlug: found.status === 'published' ? found.slug : null,
+            postTitle: found.title,
+          };
+        } else {
+          const found = await prisma.post.findUnique({
+            where: { id: candidateId },
+            select: {
+              id: true,
+              slug: true,
+              title: true,
+              status: true,
+              authorId: true,
+              authorName: true,
+              unit: true,
+            },
+          });
+          if (!found) {
+            return NextResponse.json({ error: 'Artikel tujuan tidak ditemukan' }, { status: 404 });
+          }
+          const postUnit = String(
+            found.unit || found.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
+          ).trim();
+          if (
+            !isApprover &&
+            found.authorId !== admin.userId &&
+            (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit))
+          ) {
+            return NextResponse.json(
+              { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit Anda' },
+              { status: 403 }
+            );
+          }
+          resolvedPostUpdate = {
+            defined: true,
+            postId: found.id,
+            postSlug: found.status === 'published' ? found.slug : null,
+            postTitle: found.title,
+          };
+        }
+      }
+    }
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -145,14 +224,28 @@ export async function PUT(
       if ('error' in result) {
         return NextResponse.json({ error: result.error }, { status: result.status });
       }
+      const nextPostId = resolvedPostUpdate.defined
+        ? resolvedPostUpdate.postId
+        : (store.galleries[idx].postId ?? null);
+      const linkedLocalPost = nextPostId ? store.posts.find((p) => p.id === nextPostId) : undefined;
       const updated = {
         ...store.galleries[idx],
         ...result.data,
+        postId: nextPostId,
         eventDate: result.data.eventDate.toISOString(),
       };
       store.galleries[idx] = updated;
       writeLocalStore(store);
-      return NextResponse.json({ item: updated });
+      return NextResponse.json({
+        item: {
+          ...updated,
+          postSlug:
+            linkedLocalPost && linkedLocalPost.status === 'published'
+              ? linkedLocalPost.slug
+              : null,
+          postTitle: linkedLocalPost ? linkedLocalPost.title : null,
+        },
+      });
     }
 
     const existing = await prisma.galleryItem.findUnique({ where: { id: numId } });
@@ -166,13 +259,24 @@ export async function PUT(
 
     const item = await prisma.galleryItem.update({
       where: { id: numId },
-      data: result.data,
+      data: {
+        ...result.data,
+        ...(resolvedPostUpdate.defined ? { postId: resolvedPostUpdate.postId } : {}),
+      },
+      include: {
+        post: {
+          select: { id: true, slug: true, title: true, status: true },
+        },
+      },
     });
 
     return NextResponse.json({
       item: {
         ...item,
         eventDate: item.eventDate.toISOString(),
+        postId: item.postId ?? null,
+        postSlug: item.post && item.post.status === 'published' ? item.post.slug : null,
+        postTitle: item.post?.title ?? null,
       },
     });
   } catch (err) {

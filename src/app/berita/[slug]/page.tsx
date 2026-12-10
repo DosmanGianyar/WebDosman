@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Calendar, Tag } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
-import { getMenuTree, getPostBySlug, getPosts, getSiteSettings } from '@/lib/data';
+import PostGalleryGrid from '@/components/PostGalleryGrid';
+import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export default async function BeritaDetailPage({
     notFound();
   }
 
+  const linkedGalleries = await getGalleries({ postId: post.id });
   const related = recentPosts.filter((p) => p.slug !== post.slug).slice(0, 4);
 
   return (
@@ -82,6 +84,10 @@ export default async function BeritaDetailPage({
               className="wp-content"
               dangerouslySetInnerHTML={{ __html: post.content }}
             />
+
+            {linkedGalleries.length > 0 && (
+              <PostGalleryGrid items={linkedGalleries} postTitle={post.title} />
+            )}
           </article>
 
           <aside className="lg:col-span-4 space-y-6">

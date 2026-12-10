@@ -7,7 +7,13 @@ import { getGalleries } from '@/lib/data';
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const includeUnpublished = searchParams.get('all') === '1' && Boolean(await requireAdmin());
-  const galleries = await getGalleries({ includeUnpublished });
+  const rawPostId = searchParams.get('postId');
+  const parsedPostId = rawPostId ? Number(rawPostId) : undefined;
+  const postId =
+    parsedPostId !== undefined && Number.isInteger(parsedPostId) && parsedPostId > 0
+      ? parsedPostId
+      : undefined;
+  const galleries = await getGalleries({ includeUnpublished, postId });
   return NextResponse.json({ galleries });
 }
 
@@ -20,7 +26,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const album = String(body.album || 'TGM').trim();
-    const title = String(body.title || '').trim();
+    let title = String(body.title || '').trim();
     const sortOrder = Number(body.sortOrder || 0);
     const rawYear = Number(body.year || new Date().getFullYear());
     const year =
@@ -34,11 +40,14 @@ export async function POST(req: Request) {
     const singleUrl = String(body.imageUrl || '').trim();
     const urls = rawUrls.length > 0 ? rawUrls : singleUrl ? [singleUrl] : [];
 
-    if (!title || urls.length === 0) {
-      return NextResponse.json(
-        { error: 'Judul kegiatan dan minimal 1 foto wajib diisi' },
-        { status: 400 }
-      );
+    const rawPostId = body.postId;
+    let parsedPostId: number | null = null;
+    if (rawPostId !== undefined && rawPostId !== null && String(rawPostId).trim() !== '') {
+      const candidate = Number(rawPostId);
+      if (!Number.isInteger(candidate) || candidate < 1) {
+        return NextResponse.json({ error: 'ID artikel tujuan tidak valid' }, { status: 400 });
+      }
+      parsedPostId = candidate;
     }
 
     const isApprover = canApproveContent(admin.role);
@@ -55,6 +64,64 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: 'Galeri kontributor harus memakai unit organisasi/ekstrakurikuler Anda sendiri' },
         { status: 403 }
+      );
+    }
+
+    let linkedPost: { id: number; slug: string; title: string; status: string } | null = null;
+    if (parsedPostId !== null) {
+      if (isLocalFallbackMode()) {
+        const store = readLocalStore();
+        const found = store.posts.find((p) => p.id === parsedPostId);
+        if (!found) {
+          return NextResponse.json({ error: 'Artikel tujuan tidak ditemukan' }, { status: 404 });
+        }
+        const postUnit = String(
+          found.unit || found.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
+        ).trim();
+        if (
+          !isApprover &&
+          found.authorId !== admin.userId &&
+          (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit))
+        ) {
+          return NextResponse.json(
+            { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit Anda' },
+            { status: 403 }
+          );
+        }
+        linkedPost = { id: found.id, slug: found.slug, title: found.title, status: found.status };
+      } else {
+        const found = await prisma.post.findUnique({
+          where: { id: parsedPostId },
+          select: { id: true, slug: true, title: true, status: true, authorId: true, authorName: true, unit: true },
+        });
+        if (!found) {
+          return NextResponse.json({ error: 'Artikel tujuan tidak ditemukan' }, { status: 404 });
+        }
+        const postUnit = String(
+          found.unit || found.authorName?.match(/\(([^)]+)\)$/)?.[1] || ''
+        ).trim();
+        if (
+          !isApprover &&
+          found.authorId !== admin.userId &&
+          (!postUnit || !canManageUnit(admin.role, admin.unit, postUnit))
+        ) {
+          return NextResponse.json(
+            { error: 'Anda hanya dapat menautkan foto ke artikel milik Anda atau unit Anda' },
+            { status: 403 }
+          );
+        }
+        linkedPost = { id: found.id, slug: found.slug, title: found.title, status: found.status };
+      }
+    }
+
+    if (!title && linkedPost) {
+      title = linkedPost.title;
+    }
+
+    if (!title || urls.length === 0) {
+      return NextResponse.json(
+        { error: 'Judul kegiatan dan minimal 1 foto wajib diisi' },
+        { status: 400 }
       );
     }
 
@@ -89,10 +156,16 @@ export async function POST(req: Request) {
         sortOrder: sortOrder + idx,
         createdAt: now,
         unit,
+        postId: linkedPost ? linkedPost.id : null,
       }));
       store.galleries = [...created, ...store.galleries];
       writeLocalStore(store);
-      return NextResponse.json({ items: created, item: created[0] }, { status: 201 });
+      const createdWithMeta = created.map((item) => ({
+        ...item,
+        postSlug: linkedPost && linkedPost.status === 'published' ? linkedPost.slug : null,
+        postTitle: linkedPost ? linkedPost.title : null,
+      }));
+      return NextResponse.json({ items: createdWithMeta, item: createdWithMeta[0] }, { status: 201 });
     }
 
     const items = await prisma.$transaction(
@@ -111,6 +184,7 @@ export async function POST(req: Request) {
             reviewNote: '',
             sortOrder: sortOrder + idx,
             unit,
+            postId: linkedPost ? linkedPost.id : null,
           },
         })
       )
@@ -119,6 +193,9 @@ export async function POST(req: Request) {
     const mapped = items.map((g) => ({
       ...g,
       eventDate: g.eventDate.toISOString(),
+      postId: g.postId ?? null,
+      postSlug: linkedPost && linkedPost.status === 'published' ? linkedPost.slug : null,
+      postTitle: linkedPost ? linkedPost.title : null,
     }));
 
     return NextResponse.json({ items: mapped, item: mapped[0] }, { status: 201 });

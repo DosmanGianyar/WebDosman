@@ -4,10 +4,17 @@ import React, { useState } from 'react';
 import { X, Upload, Save, Loader2, ImageIcon } from 'lucide-react';
 import type { GalleryDTO } from '@/lib/data';
 
+interface PostOption {
+  id: number;
+  title: string;
+  status: string;
+}
+
 interface GalleryEditModalProps {
   item: GalleryDTO;
   canApprove: boolean;
   albumOptions: string[];
+  postOptions?: PostOption[];
   uploadFile: (file: File) => Promise<string | null>;
   onClose: () => void;
   onSaved: (item: GalleryDTO) => void;
@@ -22,12 +29,14 @@ export default function GalleryEditModal({
   item,
   canApprove,
   albumOptions,
+  postOptions = [],
   uploadFile,
   onClose,
   onSaved,
 }: GalleryEditModalProps) {
   const inOptions = albumOptions.includes(item.album);
   const [title, setTitle] = useState(item.title);
+  const [postId, setPostId] = useState(item.postId ? String(item.postId) : '');
   const [albumChoice, setAlbumChoice] = useState(inOptions ? item.album : '__custom__');
   const [customAlbum, setCustomAlbum] = useState(inOptions ? '' : item.album);
   const [year, setYear] = useState(item.year);
@@ -66,6 +75,7 @@ export default function GalleryEditModal({
           eventDate: eventDate || undefined,
           sortOrder,
           imageUrl,
+          postId: postId ? Number(postId) : null,
           ...(canApprove ? { status, reviewNote } : {}),
         }),
       });
@@ -145,6 +155,25 @@ export default function GalleryEditModal({
 
           {/* Detail */}
           <div className="md:col-span-3 space-y-4">
+            <div>
+              <label className={labelCls}>Tautkan ke Konten / Artikel (Opsional)</label>
+              <select
+                value={postId}
+                onChange={(e) => setPostId(e.target.value)}
+                className={inputCls}
+              >
+                <option value="">— Tidak ditautkan (Galeri berdiri sendiri) —</option>
+                {postOptions.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.title}
+                    {p.status !== 'published'
+                      ? ` (${p.status === 'pending' ? 'Menunggu' : p.status === 'rejected' ? 'Revisi' : 'Draf'})`
+                      : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div>
               <label className={labelCls}>Nama / Judul Foto</label>
               <input

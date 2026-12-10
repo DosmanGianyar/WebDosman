@@ -937,7 +937,7 @@ export function GallerySection({
                     {item.title}
                   </h3>
                   <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span>Dokumentasi {item.album}</span>
+                    <span>{item.postSlug ? 'Tertaut Artikel' : `Dokumentasi ${item.album}`}</span>
                     <span className="font-semibold text-brand-blue-dark">Lihat Foto →</span>
                   </div>
                 </div>
@@ -1026,9 +1026,21 @@ export function GallerySection({
                 </div>
                 <h4 className="font-bold text-brand-night text-base">{activeLightbox.title}</h4>
               </div>
-              <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                Foto {lightboxIdx + 1} dari {visibleItems.length}
-              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                {activeLightbox.postSlug && (
+                  <Link
+                    href={`/berita/${activeLightbox.postSlug}`}
+                    onClick={() => setLightboxIdx(null)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-brand-blue/10 text-brand-blue-dark border border-brand-blue/25 hover:bg-brand-blue hover:text-white px-3.5 py-1.5 text-xs font-bold transition-colors"
+                  >
+                    <span>Baca Artikel Terkait</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                  Foto {lightboxIdx + 1} dari {visibleItems.length}
+                </span>
+              </div>
             </div>
           </div>
         </div>

@@ -55,6 +55,7 @@ export interface LocalGalleryRecord {
   sortOrder: number;
   createdAt: string;
   unit: string;
+  postId?: number | null;
 }
 
 export interface LocalSubscriberRecord {
@@ -174,6 +175,7 @@ function buildInitialStore(): LocalCmsStoreData {
       sortOrder: g.sortOrder ?? idx + 1,
       createdAt: now,
       unit: '',
+      postId: null,
     };
   });
 

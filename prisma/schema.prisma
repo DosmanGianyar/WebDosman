@@ -65,8 +65,9 @@ model Post {
   eventEndDate   DateTime?
   publishedAt    DateTime  @default(now())
   createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  unit           String    @default("")
+  updatedAt      DateTime      @updatedAt
+  unit           String        @default("")
+  galleries      GalleryItem[]
 
   @@index([status, publishedAt])
   @@index([status, eventStartDate, publishedAt])
@@ -96,9 +97,12 @@ model GalleryItem {
   sortOrder  Int      @default(0)
   createdAt  DateTime @default(now())
   unit       String   @default("")
+  postId     Int?
+  post       Post?    @relation(fields: [postId], references: [id], onDelete: SetNull)
 
   @@index([album, sortOrder])
   @@index([status, year])
+  @@index([postId, status])
 }
 
 model AppShortcut {

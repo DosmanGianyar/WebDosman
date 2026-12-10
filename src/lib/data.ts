@@ -50,6 +50,9 @@ export interface GalleryDTO {
   reviewNote?: string;
   sortOrder: number;
   unit?: string;
+  postId?: number | null;
+  postSlug?: string | null;
+  postTitle?: string | null;
 }
 
 export interface AppShortcutDTO {
@@ -325,14 +328,28 @@ export function inferGalleryYear(imageUrl: string, fallbackYear?: number): numbe
 
 export async function getGalleries(options?: {
   includeUnpublished?: boolean;
+  postId?: number;
 }): Promise<GalleryDTO[]> {
   if (process.env.DATABASE_URL) {
     try {
       const rows = await prisma.galleryItem.findMany({
-        where: options?.includeUnpublished ? {} : { status: 'published' },
+        where: {
+          ...(options?.includeUnpublished ? {} : { status: 'published' }),
+          ...(options?.postId ? { postId: options.postId } : {}),
+        },
+        include: {
+          post: {
+            select: {
+              id: true,
+              slug: true,
+              title: true,
+              status: true,
+            },
+          },
+        },
         orderBy: [{ year: 'desc' }, { sortOrder: 'asc' }, { id: 'desc' }],
       });
-      if (rows.length > 0 || options?.includeUnpublished) {
+      if (rows.length > 0 || options?.includeUnpublished || options?.postId) {
         return rows.map((g) => ({
           id: g.id,
           album: g.album,
@@ -347,18 +364,38 @@ export async function getGalleries(options?: {
           reviewNote: g.reviewNote,
           sortOrder: g.sortOrder,
           unit: (g as typeof g & { unit?: string }).unit || '',
+          postId: g.postId ?? null,
+          postSlug:
+            g.post && (g.post.status === 'published' || options?.includeUnpublished)
+              ? g.post.slug
+              : null,
+          postTitle: g.post?.title ?? null,
         }));
       }
     } catch {
       // fallback below
     }
   }
-  let localGalleries = readLocalStore().galleries.map((g) => ({
-    ...g,
-    year: inferGalleryYear(g.imageUrl, g.year),
-  }));
+  const store = readLocalStore();
+  const postById = new Map(store.posts.map((p) => [p.id, p]));
+  let localGalleries = store.galleries.map((g) => {
+    const linked = g.postId ? postById.get(g.postId) : undefined;
+    return {
+      ...g,
+      year: inferGalleryYear(g.imageUrl, g.year),
+      postId: g.postId ?? null,
+      postSlug:
+        linked && (linked.status === 'published' || options?.includeUnpublished)
+          ? linked.slug
+          : null,
+      postTitle: linked?.title ?? null,
+    };
+  });
   if (!options?.includeUnpublished) {
     localGalleries = localGalleries.filter((g) => g.status === 'published');
+  }
+  if (options?.postId) {
+    localGalleries = localGalleries.filter((g) => g.postId === options.postId);
   }
   localGalleries.sort((a, b) => {
     if (b.year !== a.year) return b.year - a.year;

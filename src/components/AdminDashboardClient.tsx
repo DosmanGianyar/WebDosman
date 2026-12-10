@@ -33,6 +33,7 @@ import {
   RotateCcw,
   Lock,
   Calendar,
+  Link2,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
@@ -261,6 +262,7 @@ export default function AdminDashboardClient({
   });
   const [galCustomAlbum, setGalCustomAlbum] = useState('');
   const [galYear, setGalYear] = useState<number>(new Date().getFullYear());
+  const [galPostId, setGalPostId] = useState('');
   const [galTitle, setGalTitle] = useState('');
   const [galUrls, setGalUrls] = useState<string[]>([]);
   const [galUrlInput, setGalUrlInput] = useState('');
@@ -475,6 +477,7 @@ export default function AdminDashboardClient({
           album: albumName,
           title: galTitle,
           year: galYear,
+          postId: galPostId ? Number(galPostId) : null,
           imageUrls: combinedUrls,
         }),
       });
@@ -489,6 +492,7 @@ export default function AdminDashboardClient({
             : [];
         setGalleries((prev) => [...added, ...prev]);
         setGalTitle('');
+        setGalPostId('');
         setGalUrls([]);
         setGalUrlInput('');
         notify(
@@ -1102,6 +1106,12 @@ export default function AdminDashboardClient({
                                     <StatusBadge status={g.status} />
                                   </div>
                                   <div className="text-sm font-bold text-[#16163f]">{g.title}</div>
+                                  {g.postTitle && (
+                                    <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[#058fd3]">
+                                      <Link2 className="w-3 h-3 shrink-0" />
+                                      <span className="truncate">Tertaut: {g.postTitle}</span>
+                                    </div>
+                                  )}
                                   <div className="text-xs text-slate-500">
                                     Pengunggah: <strong>{g.authorName || 'Kontributor'}</strong>
                                   </div>
@@ -1654,6 +1664,49 @@ export default function AdminDashboardClient({
               )}
 
               <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Tautkan ke Konten / Artikel (Opsional)
+                </label>
+                <select
+                  value={galPostId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const prevPost = galPostId
+                      ? visiblePosts.find((p) => String(p.id) === galPostId)
+                      : undefined;
+                    const nextPost = nextId
+                      ? visiblePosts.find((p) => String(p.id) === nextId)
+                      : undefined;
+                    setGalPostId(nextId);
+                    if (nextPost) {
+                      if (!galTitle.trim() || (prevPost && galTitle.trim() === prevPost.title)) {
+                        setGalTitle(nextPost.title);
+                      }
+                      const yearStr = (nextPost.eventStartDate || nextPost.publishedAt || '').slice(0, 4);
+                      const parsedYear = Number(yearStr);
+                      if (parsedYear >= 2020 && parsedYear <= 2099) {
+                        setGalYear(parsedYear);
+                      }
+                    }
+                  }}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">— Tidak ditautkan (Galeri berdiri sendiri) —</option>
+                  {visiblePosts.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {p.title}
+                      {p.status !== 'published'
+                        ? ` (${p.status === 'pending' ? 'Menunggu' : p.status === 'rejected' ? 'Revisi' : 'Draf'})`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Jika ditautkan, foto juga tampil di bawah artikel terkait. Jika kosong, galeri berdiri sendiri dengan judulnya sendiri.
+                </p>
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Judul / Keterangan Kegiatan</label>
                 <input
                   type="text"
@@ -1768,6 +1821,12 @@ export default function AdminDashboardClient({
                               <StatusBadge status={g.status} />
                             </div>
                             <div className="text-xs font-semibold text-[#16163f] line-clamp-1">{g.title}</div>
+                            {g.postTitle && (
+                              <div className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#058fd3] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full max-w-full">
+                                <Link2 className="w-3 h-3 shrink-0" />
+                                <span className="truncate">Tertaut: {g.postTitle}</span>
+                              </div>
+                            )}
                             {g.authorName && (
                               <div className="text-[11px] text-slate-400">oleh {g.authorName}</div>
                             )}
@@ -2357,6 +2416,11 @@ export default function AdminDashboardClient({
           item={editingGallery}
           canApprove={canApprove}
           albumOptions={isStudent && studentUnits.length > 0 ? studentUnits : dynamicAlbumOptions}
+          postOptions={visiblePosts.map((p) => ({
+            id: p.id,
+            title: p.title,
+            status: p.status,
+          }))}
           uploadFile={uploadSingleFile}
           onClose={() => setEditingGallery(null)}
           onSaved={(updated) => {
