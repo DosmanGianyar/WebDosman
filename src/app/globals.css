@@ -427,6 +427,44 @@
   margin: 1.75rem 0;
 }
 
+.dosman-page-content .dosman-video-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 30px rgba(6, 26, 46, 0.12);
+  background: #061A2E !important;
+  margin: 1rem 0 1.25rem;
+}
+
+.dosman-page-content .dosman-video-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.dosman-page-content .dosman-lyrics-box {
+  margin: 1rem 0 1.75rem;
+  padding: 1.25rem 1.5rem !important;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc !important;
+}
+
+.dosman-page-content .dosman-lyrics-box p {
+  text-align: left !important;
+  margin-bottom: 0.75rem;
+}
+
+.dosman-page-content .dosman-lyrics-box p:last-child {
+  margin-bottom: 0;
+}
+
 /* Editor teks TipTap */
 .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
