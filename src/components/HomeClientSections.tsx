@@ -31,6 +31,7 @@ import {
   Music,
   Calendar,
   Camera,
+  Vote,
 } from 'lucide-react';
 import type { AppShortcutDTO, GalleryDTO, SiteSettingsMap, StatSlide } from '@/lib/data';
 
@@ -114,12 +115,12 @@ const APP_VISUAL_RULES: Array<{ keywords: string[]; meta: AppVisualMeta }> = [
     },
   },
   {
-    keywords: ['osis', 'mpk'],
+    keywords: ['e-voting', 'evoting', 'pemilihan osis', 'osis', 'mpk'],
     meta: {
-      Icon: Users,
-      category: 'Organisasi Siswa',
-      description: 'Portal kegiatan kepemimpinan & aspirasi siswa',
-      iconBoxClass: 'bg-cyan-50 text-cyan-600 group-hover:bg-cyan-600 group-hover:text-white',
+      Icon: Vote,
+      category: 'Demokrasi Digital',
+      description: 'Pemilihan Ketua OSIS berbasis Kiosk Bilik Suara PC, integrasi DPT & Live Count real-time',
+      iconBoxClass: 'bg-cyan-50 text-cyan-700 group-hover:bg-cyan-600 group-hover:text-white',
       badgeClass: 'bg-cyan-50 text-cyan-800 border-cyan-200/80',
     },
   },
@@ -218,7 +219,6 @@ const REMOVED_LEGACY_APP_KEYWORDS = [
   'sarpras',
   'dapodik',
   'kurikulum merdeka',
-  'osis',
   'spmb',
   'ppdb',
 ];
@@ -231,6 +231,10 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
 
   const existingSimak = activeApps.find((a) => a.name.toLowerCase().includes('simak'));
   const existingExam = activeApps.find((a) => a.name.toLowerCase().includes('exam'));
+  const existingOsis = activeApps.find((a) => {
+    const lower = a.name.toLowerCase();
+    return lower.includes('e-voting') || lower.includes('evoting') || lower.includes('osis');
+  });
 
   const simakApp: AppShortcutDTO = {
     id: existingSimak?.id ?? 0,
@@ -248,10 +252,24 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
       }
     : null;
 
+  const osisApp: AppShortcutDTO = {
+    id: existingOsis?.id ?? 9901,
+    name: 'E-Voting OSIS DOSMAN',
+    imageUrl: '',
+    targetUrl: '/aplikasi/evoting-osis',
+    sortOrder: 2,
+  };
+
   const restApps = activeApps
     .filter((a) => {
       const lower = a.name.toLowerCase();
-      return !lower.includes('simak') && !lower.includes('exam');
+      return (
+        !lower.includes('simak') &&
+        !lower.includes('exam') &&
+        !lower.includes('e-voting') &&
+        !lower.includes('evoting') &&
+        !lower.includes('osis')
+      );
     })
     .map((a) =>
       a.name.toLowerCase().includes('mathdosman')
@@ -262,6 +280,7 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
   const orderedApps: AppShortcutDTO[] = [
     simakApp,
     ...(examApp ? [examApp] : []),
+    osisApp,
     ...restApps,
   ];
 

@@ -719,6 +719,11 @@
       "url": "/aplikasi/exam-dosman"
     },
     {
+      "name": "E-Voting OSIS DOSMAN",
+      "img": "",
+      "url": "/aplikasi/evoting-osis"
+    },
+    {
       "name": "e-Rapor DOSMAN",
       "img": "",
       "url": "http://36.93.15.146:8240/"

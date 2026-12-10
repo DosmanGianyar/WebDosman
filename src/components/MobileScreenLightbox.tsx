@@ -17,6 +17,7 @@ interface MobileScreenLightboxProps {
   activeIndex: number | null;
   onClose: () => void;
   onChangeIndex: (nextIndex: number) => void;
+  maxWidthClass?: string;
 }
 
 export default function MobileScreenLightbox({
@@ -24,6 +25,7 @@ export default function MobileScreenLightbox({
   activeIndex,
   onClose,
   onChangeIndex,
+  maxWidthClass = 'max-w-md',
 }: MobileScreenLightboxProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -70,7 +72,7 @@ export default function MobileScreenLightbox({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md mx-auto my-auto bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200"
+        className={`relative w-full ${maxWidthClass} mx-auto my-auto bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200`}
         onClick={(e) => e.stopPropagation()}
       >
         <button
