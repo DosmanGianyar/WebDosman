@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Users, Award, BookOpen, X } from 'lucide-react';
 import type { StaffCategory, StaffProfileDTO } from '@/lib/staff';
 
@@ -86,6 +86,35 @@ export default function StaffDirectoryClient({
   items,
 }: StaffDirectoryClientProps) {
   const [activeTab, setActiveTab] = useState<'aktif' | 'pensiun'>('aktif');
+  const [tabHydrated, setTabHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('tab');
+      if (fromUrl === 'pensiun' || fromUrl === 'aktif') {
+        setActiveTab(fromUrl);
+      }
+    } catch {
+      // ignore
+    }
+    setTabHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!tabHydrated) return;
+    try {
+      const url = new URL(window.location.href);
+      if (activeTab === 'pensiun') {
+        url.searchParams.set('tab', 'pensiun');
+      } else {
+        url.searchParams.delete('tab');
+      }
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore
+    }
+  }, [activeTab, tabHydrated]);
   const [search, setSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [lightboxItem, setLightboxItem] = useState<StaffProfileDTO | null>(null);

@@ -180,6 +180,7 @@ export default function AdminDashboardClient({
   const [tab, setTab] = useState<
     'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
+  const [tabHydrated, setTabHydrated] = useState(false);
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
   const [galleries, setGalleries] = useState<GalleryDTO[]>(initialGalleries);
@@ -883,6 +884,58 @@ export default function AdminDashboardClient({
         ]
         : []),
   ];
+
+  const allowedTabIds = useMemo(() => {
+    const ids: Array<typeof tab> = ['posts', 'gallery'];
+    if (canApprove) ids.push('moderation');
+    if (isGlobalAdmin) {
+      ids.push('pages', 'staff', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
+    } else if (isPembina) {
+      ids.push('users_siswa');
+    }
+    return ids;
+  }, [canApprove, isGlobalAdmin, isPembina]);
+
+  useEffect(() => {
+    const storageKey = `dosman_admin_tab_${basePath}`;
+    const resolveTabFromBrowser = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = params.get('tab') as typeof tab | null;
+        if (fromUrl && allowedTabIds.includes(fromUrl)) {
+          setTab(fromUrl);
+          return;
+        }
+        const fromStorage = window.sessionStorage.getItem(storageKey) as typeof tab | null;
+        if (fromStorage && allowedTabIds.includes(fromStorage)) {
+          setTab(fromStorage);
+        }
+      } catch {
+        // ignore storage/URL errors
+      }
+    };
+
+    resolveTabFromBrowser();
+    setTabHydrated(true);
+
+    window.addEventListener('popstate', resolveTabFromBrowser);
+    return () => window.removeEventListener('popstate', resolveTabFromBrowser);
+  }, [allowedTabIds, basePath]);
+
+  useEffect(() => {
+    if (!tabHydrated) return;
+    const storageKey = `dosman_admin_tab_${basePath}`;
+    try {
+      window.sessionStorage.setItem(storageKey, tab);
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('tab') !== tab) {
+        url.searchParams.set('tab', tab);
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {
+      // ignore history/storage errors
+    }
+  }, [tab, tabHydrated, basePath]);
 
   useEffect(() => {
     if (!isSuperAdmin) return;
