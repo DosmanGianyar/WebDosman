@@ -3,11 +3,25 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Award, ShieldCheck, Users, Layers, ArrowRight, X } from 'lucide-react';
+import StaffPortraitAvatar from '@/components/StaffPortraitAvatar';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
 
 interface StudentOrgChartProps {
   data: StudentOrgData;
   showAdvisors?: boolean;
+  staffPhotoMap?: Record<string, string>;
+}
+
+const TITLES_REGEX =
+  /\b(prof|dr|drs|dra|ir|h|hj|s\s*\.?\s*pd|m\s*\.?\s*pd|s\s*\.?\s*kom|m\s*\.?\s*kom|s\s*\.?\s*si|m\s*\.?\s*si|s\s*\.?\s*ag|m\s*\.?\s*ag|s\s*\.?\s*e|m\s*\.?\s*m|s\s*\.?\s*h|m\s*\.?\s*h|s\s*\.?\s*sn|m\s*\.?\s*sn|s\s*\.?\s*or|s\s*\.?\s*s|m\s*\.?\s*hum|s\s*\.?\s*sos|s\s*\.?\s*psi|m\s*\.?\s*psi|s\s*\.?\s*t|m\s*\.?\s*t|s\s*\.?\s*ak|a\s*\.?\s*md|gr|st|sh|se)\b/gi;
+
+function normStaffKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(TITLES_REGEX, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function getInitials(name: string): string {
@@ -67,19 +81,8 @@ function MemberCard({
         <span>{member.roleTitle || 'Pengurus'}</span>
       </span>
 
-      <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-sky-50 mb-3 flex items-center justify-center shrink-0">
-        {member.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={member.photoUrl}
-            alt={member.name}
-            className="w-full h-full object-cover object-top"
-          />
-        ) : (
-          <span className="font-display text-lg font-bold text-brand-blue-dark">
-            {getInitials(member.name)}
-          </span>
-        )}
+      <div className="mb-3">
+        <StaffPortraitAvatar name={member.name || 'D'} photoUrl={member.photoUrl} sizeClass="w-20 h-20" />
       </div>
 
       <h3 className="text-sm sm:text-[15px] font-bold text-brand-night leading-snug">
@@ -95,20 +98,27 @@ function MemberCard({
 export default function StudentOrgChart({
   data,
   showAdvisors = false,
+  staffPhotoMap = {},
 }: StudentOrgChartProps) {
   const [selected, setSelected] = useState<StudentOrgMember | null>(null);
+
+  const enrichedAdvisors = data.advisors.map((a) => ({
+    ...a,
+    photoUrl: a.photoUrl || staffPhotoMap[normStaffKey(a.name)] || '',
+  }));
 
   const ketuaList = data.executives.filter((e) => e.tier === 'ketua');
   const wakilList = data.executives.filter((e) => e.tier === 'wakil');
   const bphList = data.executives.filter((e) => e.tier !== 'ketua' && e.tier !== 'wakil');
 
   // Pisahkan Pembina Utama (Kepala Sekolah) dari Wakil Pembina / Pengarah agar bagan lebih hierarkis
-  const leadAdvisors = data.advisors.filter((a) =>
+  const leadAdvisors = enrichedAdvisors.filter((a) =>
     /penanggung\s*jawab|kepala\s*sekolah|^pembina(\s+osis|\s+mpk)?$/i.test(a.roleTitle.trim())
   );
-  const supportAdvisors = data.advisors.filter((a) => !leadAdvisors.includes(a));
+  const supportAdvisors = enrichedAdvisors.filter((a) => !leadAdvisors.includes(a));
 
   const isMpk = data.orgType === 'mpk';
+  const isEkstra = data.orgType === 'ekstra';
 
   return (
     <div className="space-y-10">
@@ -136,7 +146,7 @@ export default function StudentOrgChart({
             {data.description}
           </p>
         )}
-        {!isMpk && !showAdvisors && (
+        {!isMpk && !isEkstra && !showAdvisors && (
           <div className="pt-1 flex justify-center">
             <Link
               href="/halaman/pembina-osis"
@@ -152,12 +162,16 @@ export default function StudentOrgChart({
       {/* BAGAN ORGANISASI */}
       <section className="space-y-0">
         {/* Level 1: Pembina Utama & Pengarah (hanya tampil jika showAdvisors aktif) */}
-        {showAdvisors && data.advisors.length > 0 && (
+        {showAdvisors && enrichedAdvisors.length > 0 && (
           <div className="space-y-0">
             <div className="space-y-4">
               <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
                 <ShieldCheck className="w-4 h-4 text-brand-blue" />
-                <span>Pimpinan &amp; Pembina {isMpk ? 'MPK' : 'OSIS'}</span>
+                <span>
+                  {isEkstra
+                    ? 'Guru Pembina Ekstrakurikuler'
+                    : `Pimpinan & Pembina ${isMpk ? 'MPK' : 'OSIS'}`}
+                </span>
               </div>
 
               {leadAdvisors.length > 0 && (
@@ -282,7 +296,13 @@ export default function StudentOrgChart({
           <div className="border-t-2 border-brand-blue/25 pt-6 space-y-5">
             <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
               <Layers className="w-4 h-4 text-brand-blue" />
-              <span>{isMpk ? 'Komisi-Komisi MPK' : 'Seksi Bidang OSIS'}</span>
+              <span>
+                {isMpk
+                  ? 'Komisi-Komisi MPK'
+                  : isEkstra
+                    ? 'Divisi / Bidang & Anggota'
+                    : 'Seksi Bidang OSIS'}
+              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -379,19 +399,13 @@ export default function StudentOrgChart({
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="w-28 h-28 rounded-full mx-auto overflow-hidden border-2 border-brand-blue/30 bg-slate-100 flex items-center justify-center">
-              {selected.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={selected.photoUrl}
-                  alt={selected.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              ) : (
-                <span className="font-display text-2xl font-bold text-brand-blue-dark">
-                  {getInitials(selected.name)}
-                </span>
-              )}
+            <div className="flex justify-center">
+              <StaffPortraitAvatar
+                name={selected.name}
+                photoUrl={selected.photoUrl}
+                sizeClass="w-28 h-28"
+                textSizeClass="text-2xl"
+              />
             </div>
             <span className="inline-block rounded-full bg-brand-blue/10 text-brand-blue-dark px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
               {selected.roleTitle}

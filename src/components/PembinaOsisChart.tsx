@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Award, Layers, ShieldCheck, Users, ArrowRight, X } from 'lucide-react';
+import StaffPortraitAvatar from '@/components/StaffPortraitAvatar';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
 
 interface PembinaOsisChartProps {
@@ -92,19 +93,8 @@ function AdvisorCard({
         <span>{roleTitle}</span>
       </span>
 
-      <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-sky-50 mb-3 flex items-center justify-center shrink-0">
-        {photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={photoUrl}
-            alt={name}
-            className="w-full h-full object-cover object-top"
-          />
-        ) : (
-          <span className="font-display text-lg font-bold text-brand-blue-dark">
-            {getInitials(name)}
-          </span>
-        )}
+      <div className="mb-3">
+        <StaffPortraitAvatar name={name} photoUrl={photoUrl} sizeClass="w-20 h-20" />
       </div>
 
       <h3 className="text-sm sm:text-[15px] font-bold text-brand-night leading-snug">{name}</h3>
@@ -303,20 +293,12 @@ export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisCha
                       )}
                     </div>
                     <div className="p-4 flex items-center gap-3.5">
-                      <div className="w-12 h-12 rounded-full overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center">
-                        {photoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={photoUrl}
-                            alt={advisorName}
-                            className="w-full h-full object-cover object-top"
-                          />
-                        ) : (
-                          <span className="text-xs font-bold text-brand-blue-dark">
-                            {getInitials(advisorName)}
-                          </span>
-                        )}
-                      </div>
+                      <StaffPortraitAvatar
+                        name={advisorName}
+                        photoUrl={photoUrl}
+                        sizeClass="w-12 h-12"
+                        textSizeClass="text-xs"
+                      />
                       <div className="min-w-0">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-brand-blue-dark">
                           Pembina {div.name}
@@ -351,19 +333,13 @@ export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisCha
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="w-28 h-28 rounded-full mx-auto overflow-hidden border-2 border-brand-blue/30 bg-slate-100 flex items-center justify-center">
-              {selected.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={selected.photoUrl}
-                  alt={selected.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              ) : (
-                <span className="font-display text-2xl font-bold text-brand-blue-dark">
-                  {getInitials(selected.name)}
-                </span>
-              )}
+            <div className="flex justify-center">
+              <StaffPortraitAvatar
+                name={selected.name}
+                photoUrl={selected.photoUrl}
+                sizeClass="w-28 h-28"
+                textSizeClass="text-2xl"
+              />
             </div>
             <span className="inline-block rounded-full bg-brand-blue/10 text-brand-blue-dark px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
               {selected.roleTitle}

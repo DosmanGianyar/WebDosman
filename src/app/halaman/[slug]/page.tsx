@@ -84,10 +84,10 @@ export default async function StaticPageView({
 
   if (slug === 'pembina-osis') {
     const orgData = parseStudentOrg(settings.osisStructureJson, 'osis');
-    const teachers = await getStaffProfiles({ category: 'guru' });
+    const allStaff = await getStaffProfiles();
     const staffPhotoMap: Record<string, string> = {};
-    for (const t of teachers) {
-      if (t.photoUrl && !t.photoUrl.startsWith('/uploads/2024/05/')) {
+    for (const t of allStaff) {
+      if (t.photoUrl) {
         staffPhotoMap[normalizeStaffName(t.name)] = t.photoUrl;
       }
     }

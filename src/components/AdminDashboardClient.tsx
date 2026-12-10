@@ -43,6 +43,7 @@ import NavPagesAdminTab from '@/components/NavPagesAdminTab';
 import StaffAdminTab from '@/components/StaffAdminTab';
 import ExtracurricularAdminTab from '@/components/ExtracurricularAdminTab';
 import StudentOrgAdminTab from '@/components/StudentOrgAdminTab';
+import ExtraOrgAdminTab from '@/components/ExtraOrgAdminTab';
 import SimakSyncCenterButton, { type SimakSyncCompletePayload } from '@/components/SimakSyncCenterButton';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import { parseStudentOrg } from '@/lib/studentOrg';
@@ -178,11 +179,16 @@ export default function AdminDashboardClient({
   const isStudent = adminRole === 'kontributor_siswa';
   const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
+  const canEditOsisScoped = !isGlobalAdmin && matchesAnyUnit(adminUnit, 'OSIS');
+  const canEditMpkScoped = !isGlobalAdmin && matchesAnyUnit(adminUnit, 'MPK');
+  const canEditEkstraScoped =
+    !isGlobalAdmin &&
+    parseUnits(adminUnit).some((u) => !['osis', 'mpk'].includes(u.trim().toLowerCase()));
   const basePath = isStudent ? '/kontributor' : '/admin';
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [strukturSubTab, setStrukturSubTab] = useState<'sekolah' | 'osis' | 'mpk'>('sekolah');
   const [syncVersion, setSyncVersion] = useState(0);
@@ -885,11 +891,20 @@ export default function AdminDashboardClient({
         { id: 'settings' as const, label: 'Pengaturan Beranda & Popup', icon: Settings },
         { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
       ]
-      : isPembina
-        ? [
-          { id: 'users_siswa' as const, label: `Siswa Binaan (${siswaUsers.length})`, icon: GraduationCap },
-        ]
-        : []),
+      : [
+        ...(canEditOsisScoped
+          ? [{ id: 'my_osis' as const, label: 'Bagan & Foto OSIS', icon: Network }]
+          : []),
+        ...(canEditMpkScoped
+          ? [{ id: 'my_mpk' as const, label: 'Bagan & Foto MPK', icon: Network }]
+          : []),
+        ...(canEditEkstraScoped
+          ? [{ id: 'my_ekstra' as const, label: 'Bagan Pengurus Ekstra', icon: Network }]
+          : []),
+        ...(isPembina
+          ? [{ id: 'users_siswa' as const, label: `Siswa Binaan (${siswaUsers.length})`, icon: GraduationCap }]
+          : []),
+      ]),
   ];
 
   const allowedTabIds = useMemo(() => {
@@ -897,11 +912,14 @@ export default function AdminDashboardClient({
     if (canApprove) ids.push('moderation');
     if (isGlobalAdmin) {
       ids.push('pages', 'staff', 'ekstra', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
-    } else if (isPembina) {
-      ids.push('users_siswa');
+    } else {
+      if (canEditOsisScoped) ids.push('my_osis');
+      if (canEditMpkScoped) ids.push('my_mpk');
+      if (canEditEkstraScoped) ids.push('my_ekstra');
+      if (isPembina) ids.push('users_siswa');
     }
     return ids;
-  }, [canApprove, isGlobalAdmin, isPembina]);
+  }, [canApprove, isGlobalAdmin, isPembina, canEditOsisScoped, canEditMpkScoped, canEditEkstraScoped]);
 
   useEffect(() => {
     const storageKey = `dosman_admin_tab_${basePath}`;
@@ -2122,7 +2140,7 @@ export default function AdminDashboardClient({
               <StudentOrgAdminTab
                 key={`osis-${syncVersion}`}
                 initialData={parseStudentOrg(settings.osisStructureJson, 'osis')}
-                settingKey="osisStructureJson"
+                saveEndpoint="/api/student-org/osis"
                 publicPath="/halaman/pengurus-osis"
                 onSaved={(serialized) => {
                   setSettings((prev) => ({ ...prev, osisStructureJson: serialized }));
@@ -2135,7 +2153,7 @@ export default function AdminDashboardClient({
               <StudentOrgAdminTab
                 key={`mpk-${syncVersion}`}
                 initialData={parseStudentOrg(settings.mpkStructureJson, 'mpk')}
-                settingKey="mpkStructureJson"
+                saveEndpoint="/api/student-org/mpk"
                 publicPath="/halaman/pengurus-mpk"
                 onSaved={(serialized) => {
                   setSettings((prev) => ({ ...prev, mpkStructureJson: serialized }));
@@ -2144,6 +2162,43 @@ export default function AdminDashboardClient({
               />
             )}
           </div>
+        )}
+
+        {/* TAB SCOPED: BAGAN & FOTO OSIS (KETUA / PENGELOLA OSIS) */}
+        {tab === 'my_osis' && canEditOsisScoped && (
+          <StudentOrgAdminTab
+            key={`my-osis-${syncVersion}`}
+            initialData={parseStudentOrg(settings.osisStructureJson, 'osis')}
+            saveEndpoint="/api/student-org/osis"
+            publicPath="/halaman/pengurus-osis"
+            onSaved={(serialized) => {
+              setSettings((prev) => ({ ...prev, osisStructureJson: serialized }));
+              notify('Struktur & foto OSIS berhasil disimpan');
+            }}
+          />
+        )}
+
+        {/* TAB SCOPED: BAGAN & FOTO MPK (KETUA / PENGELOLA MPK) */}
+        {tab === 'my_mpk' && canEditMpkScoped && (
+          <StudentOrgAdminTab
+            key={`my-mpk-${syncVersion}`}
+            initialData={parseStudentOrg(settings.mpkStructureJson, 'mpk')}
+            saveEndpoint="/api/student-org/mpk"
+            publicPath="/halaman/pengurus-mpk"
+            onSaved={(serialized) => {
+              setSettings((prev) => ({ ...prev, mpkStructureJson: serialized }));
+              notify('Struktur & foto MPK berhasil disimpan');
+            }}
+          />
+        )}
+
+        {/* TAB SCOPED: BAGAN PENGURUS EKSTRA (KETUA / PENGELOLA / PEMBINA EKSTRA) */}
+        {tab === 'my_ekstra' && canEditEkstraScoped && (
+          <ExtraOrgAdminTab
+            adminUnit={adminUnit}
+            isGlobalAdmin={false}
+            onNotify={notify}
+          />
         )}
 
         {/* TAB 3: AKUN PENGELOLA GURU & AKUN SISWA (TERPISAH) */}

@@ -21,7 +21,8 @@ import type {
 
 interface StudentOrgAdminTabProps {
   initialData: StudentOrgData;
-  settingKey: 'osisStructureJson' | 'mpkStructureJson';
+  settingKey?: 'osisStructureJson' | 'mpkStructureJson';
+  saveEndpoint?: string;
   publicPath: string;
   onSaved: (serialized: string) => void;
 }
@@ -29,45 +30,18 @@ interface StudentOrgAdminTabProps {
 export default function StudentOrgAdminTab({
   initialData,
   settingKey,
+  saveEndpoint,
   publicPath,
   onSaved,
 }: StudentOrgAdminTabProps) {
   const [data, setData] = useState<StudentOrgData>(initialData);
   const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
   const isMpk = data.orgType === 'mpk';
-
-  async function handleSyncSimak() {
-    setSyncing(true);
-    setError('');
-    setNotice('');
-    try {
-      const res = await fetch('/api/sync/simak-student-org', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orgType: data.orgType }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || `Gagal menarik data ${isMpk ? 'MPK' : 'OSIS'} dari SIMAK`);
-      if (json.data) {
-        setData(json.data as StudentOrgData);
-      }
-      if (json.serialized) {
-        onSaved(json.serialized);
-      }
-      const st = json.stats || {};
-      setNotice(
-        `Berhasil sinkron ${isMpk ? 'MPK' : 'OSIS'} dari SIMAK (${st.advisors || 0} pembina, ${st.executives || 0} pengurus inti, ${st.divisions || 0} bidang/komisi, total ${st.totalMembers || 0} siswa). Foto yang sudah diunggah manual tetap dipertahankan.`
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menarik data dari SIMAK');
-    } finally {
-      setSyncing(false);
-    }
-  }
+  const isEkstra = data.orgType === 'ekstra';
+  const orgLabel = isMpk ? 'MPK' : isEkstra ? 'Ekstrakurikuler' : 'OSIS';
 
   async function uploadPhoto(file: File): Promise<string> {
     const compressed = await compressImageForUpload(file, {
@@ -88,15 +62,20 @@ export default function StudentOrgAdminTab({
     setNotice('');
     try {
       const serialized = JSON.stringify(data);
-      const res = await fetch('/api/settings', {
+      const endpoint = saveEndpoint || '/api/settings';
+      const payload = saveEndpoint
+        ? { structureJson: serialized }
+        : { [settingKey || 'osisStructureJson']: serialized };
+
+      const res = await fetch(endpoint, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [settingKey]: serialized }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan struktur');
       onSaved(serialized);
-      setNotice(`Struktur ${isMpk ? 'MPK' : 'OSIS'} berhasil disimpan.`);
+      setNotice(`Struktur ${orgLabel} berhasil disimpan.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan');
     } finally {
@@ -191,10 +170,11 @@ export default function StudentOrgAdminTab({
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            Editor Bagan &amp; Pengurus {isMpk ? 'MPK' : 'OSIS'}
+            Editor Bagan &amp; Pengurus {orgLabel}
           </h2>
           <p className="text-xs text-slate-600">
-            Atur pengurus inti, jabatan, pembina, dan {isMpk ? 'komisi-komisi MPK' : 'seksi bidang OSIS'} beserta foto masing-masing.
+            Atur pengurus inti, jabatan, foto pengurus, dan{' '}
+            {isMpk ? 'komisi-komisi MPK' : isEkstra ? 'divisi / bidang ekstrakurikuler' : 'seksi bidang OSIS'}.
           </p>
         </div>
 
@@ -215,7 +195,7 @@ export default function StudentOrgAdminTab({
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark px-5 py-2 text-xs font-bold text-white hover:bg-brand-night disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
-            {saving ? 'Menyimpan...' : `Simpan Struktur ${isMpk ? 'MPK' : 'OSIS'}`}
+            {saving ? 'Menyimpan...' : `Simpan Struktur ${orgLabel}`}
           </button>
         </div>
 

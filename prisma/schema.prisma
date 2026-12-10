@@ -164,8 +164,9 @@ model ExtracurricularItem {
   description  String    @default("") @db.Text
   pembinaNames String    @default("")
   ketuaName    String    @default("")
-  logoUrl      String    @default("")
-  simakId      String?   @unique
+  logoUrl       String    @default("")
+  structureJson String    @default("") @db.LongText
+  simakId       String?   @unique
   simakLogoKey String    @default("")
   isActive     Boolean   @default(true)
   sortOrder    Int       @default(0)

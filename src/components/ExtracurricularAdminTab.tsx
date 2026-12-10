@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus,
-  RefreshCw,
   Search,
   Edit3,
   Trash2,
@@ -12,8 +11,12 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Network,
+  ArrowLeft,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
+import StudentOrgAdminTab from '@/components/StudentOrgAdminTab';
+import { parseExtraOrg } from '@/lib/studentOrg';
 import type { ExtracurricularDTO } from '@/lib/extracurriculars';
 
 interface SyncSummary {
@@ -32,6 +35,7 @@ export default function ExtracurricularAdminTab() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
+  const [editingOrgExtra, setEditingOrgExtra] = useState<ExtracurricularDTO | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -187,6 +191,35 @@ export default function ExtracurricularAdminTab() {
     );
   }, [items, search]);
 
+  if (editingOrgExtra) {
+    return (
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={() => setEditingOrgExtra(null)}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue-dark hover:underline"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Kembali ke Daftar Ekstrakurikuler
+        </button>
+        <StudentOrgAdminTab
+          key={`admin-extra-org-${editingOrgExtra.id}`}
+          initialData={parseExtraOrg(editingOrgExtra)}
+          saveEndpoint={`/api/extracurriculars/${editingOrgExtra.id}/structure`}
+          publicPath={`/ekstrakurikuler/${editingOrgExtra.id}`}
+          onSaved={(serialized) => {
+            setItems((prev) =>
+              prev.map((x) =>
+                x.id === editingOrgExtra.id ? { ...x, structureJson: serialized } : x
+              )
+            );
+            setEditingOrgExtra((prev) => (prev ? { ...prev, structureJson: serialized } : null));
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
@@ -307,6 +340,14 @@ export default function ExtracurricularAdminTab() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditingOrgExtra(item)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                  >
+                    <Network className="w-3.5 h-3.5" />
+                    Bagan
+                  </button>
                   <button
                     type="button"
                     onClick={() => openEditModal(item)}

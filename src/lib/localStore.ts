@@ -110,6 +110,7 @@ export interface LocalExtracurricularRecord {
   pembinaNames: string;
   ketuaName: string;
   logoUrl: string;
+  structureJson?: string;
   simakId: string | null;
   simakLogoKey: string;
   isActive: boolean;

@@ -8,6 +8,7 @@ export interface ExtracurricularDTO {
   pembinaNames: string;
   ketuaName: string;
   logoUrl: string;
+  structureJson: string;
   simakId: string | null;
   simakLogoKey: string;
   isActive: boolean;
@@ -22,7 +23,10 @@ export async function getExtracurriculars(options?: {
 }): Promise<ExtracurricularDTO[]> {
   if (isLocalFallbackMode()) {
     const store = readLocalStore();
-    let list = [...(store.extracurriculars || [])];
+    let list = (store.extracurriculars || []).map((e) => ({
+      ...e,
+      structureJson: e.structureJson || '',
+    }));
     if (options?.activeOnly) {
       list = list.filter((e) => e.isActive);
     }
@@ -43,6 +47,7 @@ export async function getExtracurriculars(options?: {
       pembinaNames: r.pembinaNames || '',
       ketuaName: r.ketuaName || '',
       logoUrl: r.logoUrl || '',
+      structureJson: r.structureJson || '',
       simakId: r.simakId || null,
       simakLogoKey: r.simakLogoKey || '',
       isActive: r.isActive,
@@ -54,5 +59,39 @@ export async function getExtracurriculars(options?: {
   } catch (err) {
     console.warn('getExtracurriculars fallback:', err);
     return [];
+  }
+}
+
+export async function getExtracurricularById(id: number): Promise<ExtracurricularDTO | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+
+  if (isLocalFallbackMode()) {
+    const store = readLocalStore();
+    const found = (store.extracurriculars || []).find((e) => e.id === id);
+    if (!found) return null;
+    return { ...found, structureJson: found.structureJson || '' };
+  }
+
+  try {
+    const r = await prisma.extracurricularItem.findUnique({ where: { id } });
+    if (!r) return null;
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description || '',
+      pembinaNames: r.pembinaNames || '',
+      ketuaName: r.ketuaName || '',
+      logoUrl: r.logoUrl || '',
+      structureJson: r.structureJson || '',
+      simakId: r.simakId || null,
+      simakLogoKey: r.simakLogoKey || '',
+      isActive: r.isActive,
+      sortOrder: r.sortOrder ?? 0,
+      lastSyncedAt: r.lastSyncedAt ? r.lastSyncedAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    };
+  } catch {
+    return null;
   }
 }

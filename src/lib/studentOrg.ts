@@ -1,4 +1,4 @@
-export type StudentOrgType = 'osis' | 'mpk';
+export type StudentOrgType = 'osis' | 'mpk' | 'ekstra';
 export type ExecutiveTier = 'ketua' | 'wakil' | 'sekretaris_bendahara';
 
 export interface StudentOrgMember {
@@ -242,6 +242,114 @@ export const DEFAULT_MPK_STRUCTURE: StudentOrgData = {
     },
   ],
 };
+
+export function buildDefaultExtraOrg(extra: {
+  id: number;
+  name: string;
+  description: string;
+  pembinaNames: string;
+  ketuaName: string;
+  logoUrl: string;
+}): StudentOrgData {
+  const pembinaList = extra.pembinaNames
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s && s !== '-' && s !== '—');
+
+  const advisors: StudentOrgMember[] = pembinaList.map((name, idx) => ({
+    id: `ekstra-${extra.id}-adv-${idx + 1}`,
+    roleTitle: pembinaList.length > 1 ? `Pembina ${idx + 1}` : 'Pembina',
+    name,
+    className: `Pembina ${extra.name}`,
+    photoUrl: '',
+  }));
+
+  const executives: StudentOrgMember[] = [
+    {
+      id: `ekstra-${extra.id}-ketua`,
+      roleTitle: `Ketua ${extra.name}`,
+      name: extra.ketuaName || 'Belum Diisi',
+      className: '',
+      photoUrl: '',
+      tier: 'ketua',
+    },
+    {
+      id: `ekstra-${extra.id}-wakil`,
+      roleTitle: 'Wakil Ketua',
+      name: 'Belum Diisi',
+      className: '',
+      photoUrl: '',
+      tier: 'wakil',
+    },
+    {
+      id: `ekstra-${extra.id}-sek`,
+      roleTitle: 'Sekretaris',
+      name: 'Belum Diisi',
+      className: '',
+      photoUrl: '',
+      tier: 'sekretaris_bendahara',
+    },
+    {
+      id: `ekstra-${extra.id}-bend`,
+      roleTitle: 'Bendahara',
+      name: 'Belum Diisi',
+      className: '',
+      photoUrl: '',
+      tier: 'sekretaris_bendahara',
+    },
+  ];
+
+  return {
+    orgType: 'ekstra',
+    title: `Pengurus Ekstrakurikuler ${extra.name}`,
+    subtitle: 'SMA Negeri 1 Gianyar • Widya Wahana Bhakti',
+    period: 'Masa Bakti 2025/2026',
+    description:
+      extra.description ||
+      `Struktur kepengurusan dan pembina ekstrakurikuler ${extra.name} SMA Negeri 1 Gianyar.`,
+    logoUrl: extra.logoUrl || '/images/logo-dosman.webp?v=2',
+    advisors,
+    executives,
+    divisions: [],
+  };
+}
+
+export function parseExtraOrg(extra: {
+  id: number;
+  name: string;
+  description: string;
+  pembinaNames: string;
+  ketuaName: string;
+  logoUrl: string;
+  structureJson?: string;
+}): StudentOrgData {
+  const fallback = buildDefaultExtraOrg(extra);
+  if (!extra.structureJson || !extra.structureJson.trim()) return fallback;
+  try {
+    const parsed = JSON.parse(extra.structureJson) as Partial<StudentOrgData>;
+    return {
+      orgType: 'ekstra',
+      title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : fallback.title,
+      subtitle:
+        typeof parsed.subtitle === 'string' && parsed.subtitle.trim()
+          ? parsed.subtitle
+          : fallback.subtitle,
+      period:
+        typeof parsed.period === 'string' && parsed.period.trim() ? parsed.period : fallback.period,
+      description:
+        typeof parsed.description === 'string' ? parsed.description : fallback.description,
+      logoUrl:
+        typeof parsed.logoUrl === 'string' && parsed.logoUrl.trim()
+          ? parsed.logoUrl
+          : fallback.logoUrl,
+      advisors: Array.isArray(parsed.advisors) && parsed.advisors.length > 0 ? parsed.advisors : fallback.advisors,
+      executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
+      divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export function parseStudentOrg(
   rawJson: string | undefined,

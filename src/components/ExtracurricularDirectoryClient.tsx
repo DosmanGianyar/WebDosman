@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Search, Sparkles, UserCheck, Users, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Search, Sparkles, UserCheck, Users } from 'lucide-react';
 import type { ExtracurricularDTO } from '@/lib/extracurriculars';
 
 interface ExtracurricularDirectoryClientProps {
@@ -12,7 +13,6 @@ export default function ExtracurricularDirectoryClient({
   items,
 }: ExtracurricularDirectoryClientProps) {
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<ExtracurricularDTO | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -81,18 +81,10 @@ export default function ExtracurricularDirectoryClient({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((item) => (
-            <article
+            <Link
               key={item.id}
-              onClick={() => setSelected(item)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setSelected(item);
-                }
-              }}
-              className="group relative rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs hover:shadow-md hover:border-brand-blue/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col items-center text-center gap-4 overflow-hidden"
+              href={`/ekstrakurikuler/${item.id}`}
+              className="group relative rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs hover:shadow-md hover:border-brand-blue/40 hover:-translate-y-0.5 transition-all flex flex-col items-center text-center gap-4 overflow-hidden"
             >
               <div
                 aria-hidden="true"
@@ -156,66 +148,13 @@ export default function ExtracurricularDirectoryClient({
                   </div>
                 </div>
               </div>
-            </article>
+
+              <div className="w-full pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs font-bold text-brand-blue-dark group-hover:text-brand-blue">
+                <span>Lihat Bagan &amp; Pengurus</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </Link>
           ))}
-        </div>
-      )}
-
-      {/* Detail Modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="relative max-w-md w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200 p-6 space-y-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              aria-label="Tutup detail"
-              className="absolute top-4 right-4 rounded-full bg-slate-100 text-slate-600 p-2 hover:bg-slate-200"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="flex flex-col items-center text-center gap-3">
-              <div className="w-28 h-28 rounded-2xl bg-slate-50 border border-slate-200 p-2.5 flex items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={selected.logoUrl || '/images/logo-dosman.webp?v=2'}
-                  alt={selected.name}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <h3 className="font-display text-xl font-extrabold text-brand-night">
-                {selected.name}
-              </h3>
-              {selected.description && (
-                <p className="text-sm text-slate-600 leading-relaxed">{selected.description}</p>
-              )}
-            </div>
-
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-3 text-sm">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Guru Pembina
-                </div>
-                <div className="font-semibold text-slate-900 mt-0.5">
-                  {selected.pembinaNames || 'Belum ditetapkan'}
-                </div>
-              </div>
-              <div className="border-t border-slate-200/70 pt-3">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Ketua Ekstrakurikuler
-                </div>
-                <div className="font-semibold text-slate-900 mt-0.5">
-                  {selected.ketuaName || 'Belum ditetapkan'}
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       )}
     </div>
