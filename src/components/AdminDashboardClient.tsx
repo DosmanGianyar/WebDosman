@@ -59,6 +59,9 @@ import {
 } from '@/lib/roles';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
 import { matchesAnyUnit, parseUnits } from '@/lib/simak';
+import { compressImageForUpload } from '@/lib/imageClient';
+
+const MAX_GALLERY_PHOTOS = 25;
 
 interface SubscriberDTO {
   id: number;
@@ -306,8 +309,9 @@ export default function AdminDashboardClient({
   };
 
   const uploadSingleFile = async (file: File): Promise<string | null> => {
+    const preparedFile = await compressImageForUpload(file);
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', preparedFile);
     const res = await fetch('/api/upload', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) {
@@ -331,12 +335,15 @@ export default function AdminDashboardClient({
   };
 
   const handleMultiGalleryUpload = async (files: FileList) => {
-    const remaining = 6 - galUrls.length;
+    const remaining = MAX_GALLERY_PHOTOS - galUrls.length;
     if (remaining <= 0) {
-      alert('Maksimal 6 foto dalam sekali pengiriman.');
+      alert(`Maksimal ${MAX_GALLERY_PHOTOS} foto dalam sekali pengiriman.`);
       return;
     }
     const chosen = Array.from(files).slice(0, remaining);
+    if (files.length > remaining) {
+      notify(`Hanya ${remaining} foto pertama yang diambil (batas maksimal ${MAX_GALLERY_PHOTOS} foto per kegiatan).`);
+    }
     setUploadingFiles(true);
     try {
       const uploaded: string[] = [];
@@ -1683,7 +1690,7 @@ export default function AdminDashboardClient({
                   {isStudent ? 'Unggah Dokumentasi Kegiatan' : 'Tambah Foto Galeri'}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Pilih hingga 6 foto terbaik per kegiatan. Foto otomatis dikonversi menjadi WebP ringan.
+                  Pilih hingga 25 foto terbaik per kegiatan. Foto otomatis dikompresi menjadi WebP ringan.
                 </p>
               </div>
 
@@ -1800,15 +1807,26 @@ export default function AdminDashboardClient({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-600">
-                  Upload Foto (maks. 6 foto, otomatis WebP)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Upload Foto (maks. {MAX_GALLERY_PHOTOS} foto, otomatis WebP)
+                  </label>
+                  {galUrls.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setGalUrls([])}
+                      className="text-[11px] font-semibold text-rose-600 hover:underline"
+                    >
+                      Hapus semua ({galUrls.length})
+                    </button>
+                  )}
+                </div>
                 <label className="cursor-pointer w-full flex items-center justify-center gap-2 bg-[#F4F9FF] hover:bg-sky-100 text-[#015F91] px-3 py-3 rounded-xl text-xs font-bold border border-dashed border-[#058fd3]/50 transition-colors">
                   <Upload className="w-4 h-4" />
                   <span>
                     {uploadingFiles
                       ? 'Mengompresi & Mengunggah...'
-                      : `Pilih Foto dari Perangkat (${galUrls.length}/6)`}
+                      : `Pilih Foto dari Perangkat (${galUrls.length}/${MAX_GALLERY_PHOTOS})`}
                   </span>
                   <input
                     type="file"
@@ -1818,13 +1836,14 @@ export default function AdminDashboardClient({
                     onChange={(e) => {
                       if (e.target.files && e.target.files.length > 0) {
                         void handleMultiGalleryUpload(e.target.files);
+                        e.target.value = '';
                       }
                     }}
                   />
                 </label>
 
                 {galUrls.length > 0 && (
-                  <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1 max-h-72 overflow-y-auto pr-1">
                     {galUrls.map((url, idx) => (
                       <div key={url + idx} className="relative rounded-lg overflow-hidden border border-slate-200 aspect-square bg-slate-100">
                         <img src={url} alt="" className="w-full h-full object-cover" />

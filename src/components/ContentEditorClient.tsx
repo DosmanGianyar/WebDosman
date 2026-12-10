@@ -6,17 +6,29 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   Check,
+  CheckCircle2,
   Clock3,
   Eye,
   FileText,
   ImagePlus,
   LoaderCircle,
   Monitor,
+  ShieldAlert,
   Smartphone,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
+import InstagramEmbedList from '@/components/InstagramEmbedList';
+import { compressImageForUpload } from '@/lib/imageClient';
+import {
+  buildInstagramLinkBlockHtml,
+  extractInstagramEmbedsFromHtml,
+  formatInstagramCaptionToHtml,
+  parseInstagramPostUrl,
+} from '@/lib/instagram';
 import type { PostDTO } from '@/lib/data';
 import type { UserRole } from '@/lib/auth';
 import { canManageGlobalAdmin, isScopedPembina } from '@/lib/roles';
@@ -59,6 +71,49 @@ interface ContentEditorClientProps {
 }
 
 const DEFAULT_COVER = '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+
+const CONTENT_TEMPLATES: Array<{
+  id: string;
+  label: string;
+  suggestedCategory: string;
+  html: string;
+}> = [
+  {
+    id: 'prestasi',
+    label: 'Prestasi / Juara Lomba',
+    suggestedCategory: 'Prestasi',
+    html: `<p><strong>Gianyar</strong> — Peserta didik SMA Negeri 1 Gianyar kembali menorehkan prestasi membanggakan pada ajang <em>[Nama Lomba / Kejuaraan]</em> yang diselenggarakan oleh <em>[Nama Penyelenggara]</em>.</p>
+<h3>Detail Capaian</h3>
+<ul>
+  <li><strong>Nama / Tim:</strong> [Nama Peserta / Tim]</li>
+  <li><strong>Cabang Lomba:</strong> [Bidang / Kategori]</li>
+  <li><strong>Tingkat:</strong> [Kabupaten / Provinsi / Nasional / Internasional]</li>
+  <li><strong>Hasil:</strong> [Juara 1 / Medali Emas / Finalis]</li>
+</ul>
+<p>Capaian ini menjadi buah dari latihan rutin bersama pembina serta dukungan penuh keluarga besar SMA Negeri 1 Gianyar.</p>`,
+  },
+  {
+    id: 'kegiatan',
+    label: 'Liputan Kegiatan Ekstra / OSIS',
+    suggestedCategory: 'Kegiatan Siswa',
+    html: `<p><strong>Gianyar</strong> — <em>[Nama Ekstrakurikuler / OSIS]</em> SMA Negeri 1 Gianyar melaksanakan kegiatan <em>[Nama Kegiatan]</em> yang bertempat di <em>[Lokasi Kegiatan]</em>.</p>
+<h3>Ringkasan Pelaksanaan</h3>
+<p>Kegiatan ini diikuti oleh <em>[jumlah/peserta]</em> dengan tujuan <em>[tujuan utama kegiatan]</em>. Rangkaian acara berlangsung lancar, mulai dari pembukaan, sesi utama, hingga dokumentasi bersama.</p>
+<p>Melalui kegiatan ini diharapkan siswa dapat mengembangkan kreativitas, kerja sama, dan semangat Widya Wahana Bhakti.</p>`,
+  },
+  {
+    id: 'pengumuman',
+    label: 'Pengumuman / Open Recruitment',
+    suggestedCategory: 'Pengumuman',
+    html: `<p>Diinformasikan kepada seluruh peserta didik SMA Negeri 1 Gianyar bahwa <em>[Nama Organisasi / Ekstrakurikuler]</em> membuka <em>[pendaftaran / kegiatan]</em> dengan ketentuan berikut:</p>
+<ul>
+  <li><strong>Jadwal:</strong> [Hari, Tanggal &amp; Pukul]</li>
+  <li><strong>Tempat / Tautan:</strong> [Lokasi atau link resmi]</li>
+  <li><strong>Persyaratan:</strong> [Syarat singkat peserta]</li>
+</ul>
+<p>Informasi lebih lanjut dapat menghubungi Pembina atau Pengurus melalui kanal resmi sekolah/Instagram organisasi.</p>`,
+  },
+];
 
 function getPlainText(html: string): string {
   return html
@@ -150,9 +205,13 @@ export default function ContentEditorClient({
   const [hydrated, setHydrated] = useState(false);
   const [recoveryDraft, setRecoveryDraft] = useState<ContentDraft | null>(null);
   const [autosaveLabel, setAutosaveLabel] = useState('Perubahan tersimpan otomatis di perangkat ini');
+  const [igLinkInput, setIgLinkInput] = useState('');
+  const [igCaptionInput, setIgCaptionInput] = useState('');
+  const [igToolTab, setIgToolTab] = useState<'none' | 'link' | 'caption'>('none');
 
   const effectiveCategory = category === 'Lainnya' ? customCategory.trim() : category;
   const plainContent = useMemo(() => getPlainText(content), [content]);
+  const previewInstagramEmbeds = useMemo(() => extractInstagramEmbedsFromHtml(content), [content]);
   const previewExcerpt = excerpt.trim() || plainContent.slice(0, 175);
   const canSave = title.trim().length > 0 && plainContent.length > 0;
 
@@ -226,8 +285,9 @@ export default function ContentEditorClient({
     setUploading(true);
     setError('');
     try {
+      const prepared = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', prepared);
       const response = await fetch('/api/upload', { method: 'POST', body: formData });
       const data = await response.json();
       if (!response.ok) {
@@ -240,6 +300,58 @@ export default function ContentEditorClient({
     } finally {
       setUploading(false);
     }
+  };
+
+  const applyTemplate = (tpl: (typeof CONTENT_TEMPLATES)[number]) => {
+    setError('');
+    if (plainContent.length > 0) {
+      const ok = window.confirm(
+        'Isi berita sudah ada. Klik OK untuk menambahkan template di bawah tulisan Anda, atau Batal.'
+      );
+      if (!ok) return;
+      setContent((prev) => `${prev}\n${tpl.html}`);
+    } else {
+      setContent(tpl.html);
+    }
+    if (categories.includes(tpl.suggestedCategory) && !isEditing) {
+      setCategory(tpl.suggestedCategory);
+    }
+    setEditorKey((k) => k + 1);
+    setNotice(`Template "${tpl.label}" berhasil ditambahkan ke editor.`);
+  };
+
+  const handleInsertInstagramLink = () => {
+    setError('');
+    const parsed = parseInstagramPostUrl(igLinkInput);
+    if (!parsed) {
+      setError(
+        'Link Instagram tidak valid. Tempel link postingan atau Reels seperti https://www.instagram.com/p/.../ atau https://www.instagram.com/reel/.../'
+      );
+      return;
+    }
+    const blockHtml = buildInstagramLinkBlockHtml(parsed);
+    setContent((prev) => (prev.trim() ? `${prev}\n${blockHtml}` : blockHtml));
+    setEditorKey((k) => k + 1);
+    setIgLinkInput('');
+    setIgToolTab('none');
+    setNotice('Link Instagram disematkan! Tampilan embed resmi akan otomatis muncul di halaman berita.');
+  };
+
+  const handleApplyInstagramCaption = () => {
+    setError('');
+    const formatted = formatInstagramCaptionToHtml(igCaptionInput);
+    if (!formatted.html) {
+      setError('Tempel caption Instagram terlebih dahulu sebelum dirapikan.');
+      return;
+    }
+    if (!title.trim() && formatted.suggestedTitle) {
+      setTitle(formatted.suggestedTitle);
+    }
+    setContent((prev) => (prev.trim() ? `${prev}\n${formatted.html}` : formatted.html));
+    setEditorKey((k) => k + 1);
+    setIgCaptionInput('');
+    setIgToolTab('none');
+    setNotice('Caption Instagram berhasil dirapikan menjadi paragraf artikel.');
   };
 
   const saveContent = async (nextStatus: ContentStatus) => {
@@ -367,6 +479,9 @@ export default function ContentEditorClient({
           <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
             Isi berita akan muncul di sini saat Anda mengetik.
           </p>
+        )}
+        {previewInstagramEmbeds.length > 0 && (
+          <InstagramEmbedList embeds={previewInstagramEmbeds} compact />
         )}
         <div className="border-t border-slate-100 pt-4 text-xs text-slate-500">
           Ditulis oleh {adminName}{adminUnit ? ` • ${adminUnit}` : ''}
@@ -677,19 +792,121 @@ export default function ContentEditorClient({
               <p className="mt-2 text-[11px] text-slate-500">Format gambar umum, maksimal 12 MB. Cover dapat diganti kapan saja.</p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-              <div className="mb-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 space-y-4">
+              <div>
                 <h2 className="font-bold text-[#061A2E]">Isi konten <span className="text-red-500">*</span></h2>
-                <p className="mt-1 text-xs text-slate-500">Gunakan toolbar untuk format judul, daftar, tautan, tabel, dan foto.</p>
+                <p className="mt-1 text-xs text-slate-500">Gunakan toolbar, template cepat, atau sematkan langsung konten dari Instagram ekstra/OSIS.</p>
               </div>
+
+              {/* Asisten Cepat Kontributor: Template & Instagram */}
+              <div className="rounded-xl border border-sky-100 bg-[#F7FBFF] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#015F91] mr-1">
+                    <Sparkles className="h-3.5 w-3.5 text-[#058fd3]" />
+                    <span>Template Cepat:</span>
+                  </span>
+                  {CONTENT_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyTemplate(tpl)}
+                      className="rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#058fd3] hover:text-[#015F91] transition"
+                    >
+                      + {tpl.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-sky-100">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-pink-700">
+                    <Camera className="h-3.5 w-3.5 text-pink-600" />
+                    <span>Dari Instagram:</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIgToolTab((cur) => (cur === 'link' ? 'none' : 'link'))}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      igToolTab === 'link'
+                        ? 'border-pink-400 bg-pink-600 text-white'
+                        : 'border-pink-200 bg-white text-pink-800 hover:bg-pink-50'
+                    }`}
+                  >
+                    Sematkan Link Post/Reels IG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIgToolTab((cur) => (cur === 'caption' ? 'none' : 'caption'))}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      igToolTab === 'caption'
+                        ? 'border-pink-400 bg-pink-600 text-white'
+                        : 'border-pink-200 bg-white text-pink-800 hover:bg-pink-50'
+                    }`}
+                  >
+                    Rapikan Caption IG
+                  </button>
+                </div>
+
+                {igToolTab === 'link' && (
+                  <div className="rounded-xl border border-pink-200 bg-white p-3 space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Tempel tautan postingan atau Reels Instagram ekstra/OSIS
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="url"
+                        value={igLinkInput}
+                        onChange={(e) => setIgLinkInput(e.target.value)}
+                        placeholder="https://www.instagram.com/p/xxxxx/ atau /reel/xxxxx/"
+                        className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-pink-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleInsertInstagramLink}
+                        className="rounded-lg bg-pink-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-pink-700 transition shrink-0"
+                      >
+                        Sematkan ke Berita
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Postingan IG otomatis tampil sebagai embed resmi di halaman berita tanpa perlu mengunggah ulang video.
+                    </p>
+                  </div>
+                )}
+
+                {igToolTab === 'caption' && (
+                  <div className="rounded-xl border border-pink-200 bg-white p-3 space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Salin &amp; tempel caption dari Instagram, lalu klik Rapikan
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={igCaptionInput}
+                      onChange={(e) => setIgCaptionInput(e.target.value)}
+                      placeholder="Tempel caption Instagram Anda di sini..."
+                      className="w-full rounded-lg border border-slate-300 p-2.5 text-xs outline-none focus:border-pink-500"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleApplyInstagramCaption}
+                        className="rounded-lg bg-pink-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-pink-700 transition"
+                      >
+                        Rapikan ke Artikel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <RichTextEditor
                 value={content}
                 onChange={setContent}
                 resetKey={`${postId ?? 'new'}-${editorKey}`}
                 onUploadImage={async (file) => {
                   try {
+                    const prepared = await compressImageForUpload(file);
                     const formData = new FormData();
-                    formData.append('file', file);
+                    formData.append('file', prepared);
                     const response = await fetch('/api/upload', { method: 'POST', body: formData });
                     const data = await response.json();
                     if (!response.ok) {
@@ -704,6 +921,30 @@ export default function ContentEditorClient({
                 }}
                 placeholder="Mulai tulis berita. Susun informasi penting di awal dan gunakan paragraf yang mudah dibaca..."
               />
+            </div>
+
+            {/* Checklist Kelengkapan & Etika Privasi */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                <span className={`inline-flex items-center gap-1 font-semibold ${title.trim() ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Judul jelas
+                </span>
+                <span className={`inline-flex items-center gap-1 font-semibold ${eventStartDate ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Tanggal kegiatan
+                </span>
+                <span className={`inline-flex items-center gap-1 font-semibold ${coverImage ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Foto sampul
+                </span>
+                <span className={`inline-flex items-center gap-1 font-semibold ${plainContent ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Isi berita
+                </span>
+              </div>
+              <div className="flex items-start gap-2 rounded-lg bg-amber-50/80 border border-amber-200/70 px-3 py-2 text-[11.5px] text-amber-900">
+                <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Pastikan teks dan foto tidak memuat data pribadi sensitif (seperti NIK, NISN, atau nomor HP pribadi siswa).
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">

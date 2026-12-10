@@ -5,8 +5,10 @@ import { ArrowLeft, Calendar, Tag } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
+import InstagramEmbedList from '@/components/InstagramEmbedList';
 import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
+import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,7 @@ export default async function BeritaDetailPage({
   }
 
   const linkedGalleries = await getGalleries({ postId: post.id });
+  const instagramEmbeds = extractInstagramEmbedsFromHtml(post.content);
   const related = recentPosts.filter((p) => p.slug !== post.slug).slice(0, 4);
 
   return (
@@ -84,6 +87,10 @@ export default async function BeritaDetailPage({
               className="wp-content"
               dangerouslySetInnerHTML={{ __html: post.content }}
             />
+
+            {instagramEmbeds.length > 0 && (
+              <InstagramEmbedList embeds={instagramEmbeds} />
+            )}
 
             {linkedGalleries.length > 0 && (
               <PostGalleryGrid items={linkedGalleries} postTitle={post.title} />

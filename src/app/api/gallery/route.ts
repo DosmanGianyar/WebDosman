@@ -58,9 +58,9 @@ export async function POST(req: Request) {
     }
 
     const isApprover = canApproveContent(admin.role);
-    if (!isApprover && urls.length > 6) {
+    if (!isApprover && urls.length > 25) {
       return NextResponse.json(
-        { error: 'Maksimal 6 foto per pengiriman dokumentasi' },
+        { error: 'Maksimal 25 foto per pengiriman dokumentasi' },
         { status: 400 }
       );
     }
