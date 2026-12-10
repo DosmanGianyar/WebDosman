@@ -9,6 +9,7 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
 import type {
@@ -33,10 +34,40 @@ export default function StudentOrgAdminTab({
 }: StudentOrgAdminTabProps) {
   const [data, setData] = useState<StudentOrgData>(initialData);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
   const isMpk = data.orgType === 'mpk';
+
+  async function handleSyncSimak() {
+    setSyncing(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/sync/simak-student-org', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orgType: data.orgType }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `Gagal menarik data ${isMpk ? 'MPK' : 'OSIS'} dari SIMAK`);
+      if (json.data) {
+        setData(json.data as StudentOrgData);
+      }
+      if (json.serialized) {
+        onSaved(json.serialized);
+      }
+      const st = json.stats || {};
+      setNotice(
+        `Berhasil sinkron ${isMpk ? 'MPK' : 'OSIS'} dari SIMAK (${st.advisors || 0} pembina, ${st.executives || 0} pengurus inti, ${st.divisions || 0} bidang/komisi, total ${st.totalMembers || 0} siswa). Foto yang sudah diunggah manual tetap dipertahankan.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menarik data dari SIMAK');
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   async function uploadPhoto(file: File): Promise<string> {
     const compressed = await compressImageForUpload(file, {
@@ -179,8 +210,17 @@ export default function StudentOrgAdminTab({
           </a>
           <button
             type="button"
+            onClick={handleSyncSimak}
+            disabled={syncing || saving}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? 'Menarik dari SIMAK...' : `Tarik Data ${isMpk ? 'MPK' : 'OSIS'} dari SIMAK`}
+          </button>
+          <button
+            type="button"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || syncing}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark px-5 py-2 text-xs font-bold text-white hover:bg-brand-night disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
