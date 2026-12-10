@@ -136,3 +136,22 @@ model SyncLog {
 
   @@index([source, createdAt])
 }
+
+model StaffProfile {
+  id            Int       @id @default(autoincrement())
+  name          String
+  category      String    @default("guru")
+  subject       String    @default("")
+  photoUrl      String    @default("")
+  status        String    @default("aktif")
+  source        String    @default("manual")
+  simakUserId   String?   @unique
+  simakPhotoKey String    @default("")
+  sortOrder     Int       @default(0)
+  retiredAt     DateTime?
+  lastSyncedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([category, status, sortOrder])
+}

@@ -40,6 +40,7 @@ import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import NavPagesAdminTab from '@/components/NavPagesAdminTab';
+import StaffAdminTab from '@/components/StaffAdminTab';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import {
   DEFAULT_POST_CATEGORIES,
@@ -177,7 +178,7 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'gallery' | 'pages' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
@@ -869,6 +870,7 @@ export default function AdminDashboardClient({
     ...(isGlobalAdmin
       ? [
         { id: 'pages' as const, label: 'Halaman Navigasi', icon: FileText },
+        { id: 'staff' as const, label: 'Guru & Pegawai', icon: Users },
         { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
         { id: 'users_guru' as const, label: `Akun Pengelola Guru (${guruUsers.length})`, icon: Users },
         { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
@@ -1980,6 +1982,11 @@ export default function AdminDashboardClient({
             onNotify={notify}
             onOpenStrukturTab={() => setTab('struktur')}
           />
+        )}
+
+        {/* TAB PROFIL GURU & PEGAWAI (KHUSUS ADMIN) */}
+        {tab === 'staff' && isGlobalAdmin && (
+          <StaffAdminTab />
         )}
 
         {/* TAB STRUKTUR ORGANISASI */}

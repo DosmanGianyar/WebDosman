@@ -84,6 +84,23 @@ export interface LocalPageOverride {
   updatedAt: string;
 }
 
+export interface LocalStaffRecord {
+  id: number;
+  name: string;
+  category: 'guru' | 'pegawai';
+  subject: string;
+  photoUrl: string;
+  status: 'aktif' | 'pensiun';
+  source: 'simak' | 'manual';
+  simakUserId: string | null;
+  simakPhotoKey: string;
+  sortOrder: number;
+  retiredAt: string | null;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LocalCmsStoreData {
   users: LocalUserRecord[];
   sessions: LocalSessionRecord[];
@@ -92,11 +109,13 @@ export interface LocalCmsStoreData {
   posts: LocalPostRecord[];
   galleries: LocalGalleryRecord[];
   subscribers: LocalSubscriberRecord[];
+  staffProfiles?: LocalStaffRecord[];
   nextIds: {
     user: number;
     post: number;
     gallery: number;
     subscriber: number;
+    staff?: number;
   };
 }
 
@@ -246,6 +265,7 @@ export function readLocalStore(): LocalCmsStoreData {
     const posts = Array.isArray(parsed.posts) ? parsed.posts : [];
     const galleries = Array.isArray(parsed.galleries) ? parsed.galleries : [];
     const subscribers = Array.isArray(parsed.subscribers) ? parsed.subscribers : [];
+    const staffProfiles = Array.isArray(parsed.staffProfiles) ? parsed.staffProfiles : [];
 
     return {
       users,
@@ -255,12 +275,15 @@ export function readLocalStore(): LocalCmsStoreData {
       posts,
       galleries,
       subscribers,
+      staffProfiles,
       nextIds: {
         user: parsed.nextIds?.user ?? Math.max(2, ...users.map((u) => u.id + 1)),
         post: parsed.nextIds?.post ?? Math.max(1, ...posts.map((p) => p.id + 1)),
         gallery: parsed.nextIds?.gallery ?? Math.max(1, ...galleries.map((g) => g.id + 1)),
         subscriber:
           parsed.nextIds?.subscriber ?? Math.max(1, ...subscribers.map((s) => s.id + 1)),
+        staff:
+          parsed.nextIds?.staff ?? Math.max(1, ...staffProfiles.map((s) => s.id + 1)),
       },
     };
   } catch {

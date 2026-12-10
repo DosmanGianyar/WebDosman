@@ -1,0 +1,97 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
+import { canManageGlobalAdmin } from '@/lib/roles';
+import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
+import { getStaffProfiles, type StaffCategory, type StaffStatus } from '@/lib/staff';
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const categoryParam = searchParams.get('category');
+  const statusParam = searchParams.get('status');
+
+  const category: StaffCategory | undefined =
+    categoryParam === 'guru' || categoryParam === 'pegawai' ? categoryParam : undefined;
+  const status: StaffStatus | undefined =
+    statusParam === 'aktif' || statusParam === 'pensiun' ? statusParam : undefined;
+
+  const staff = await getStaffProfiles({ category, status });
+  return NextResponse.json({ staff });
+}
+
+export async function POST(req: Request) {
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!canManageGlobalAdmin(admin.role)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const name = String(body.name || '').trim();
+    const category: StaffCategory = body.category === 'pegawai' ? 'pegawai' : 'guru';
+    const subject = String(body.subject || '').trim();
+    const photoUrl = String(body.photoUrl || '').trim();
+    const status: StaffStatus = body.status === 'pensiun' ? 'pensiun' : 'aktif';
+    const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Math.round(Number(body.sortOrder)) : 0;
+
+    if (!name) {
+      return NextResponse.json({ error: 'Nama wajib diisi' }, { status: 400 });
+    }
+
+    if (isLocalFallbackMode()) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      const id = store.nextIds.staff ?? Math.max(1, ...(store.staffProfiles || []).map((s) => s.id + 1));
+      const record = {
+        id,
+        name,
+        category,
+        subject,
+        photoUrl,
+        status,
+        source: 'manual' as const,
+        simakUserId: null,
+        simakPhotoKey: '',
+        sortOrder,
+        retiredAt: status === 'pensiun' ? now : null,
+        lastSyncedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.staffProfiles = [...(store.staffProfiles || []), record];
+      store.nextIds.staff = id + 1;
+      writeLocalStore(store);
+      return NextResponse.json({ staff: record }, { status: 201 });
+    }
+
+    const created = await prisma.staffProfile.create({
+      data: {
+        name,
+        category,
+        subject,
+        photoUrl,
+        status,
+        source: 'manual',
+        sortOrder,
+        retiredAt: status === 'pensiun' ? new Date() : null,
+      },
+    });
+
+    return NextResponse.json(
+      {
+        staff: {
+          ...created,
+          retiredAt: created.retiredAt ? created.retiredAt.toISOString() : null,
+          lastSyncedAt: created.lastSyncedAt ? created.lastSyncedAt.toISOString() : null,
+          createdAt: created.createdAt.toISOString(),
+          updatedAt: created.updatedAt.toISOString(),
+        },
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error('POST /api/staff error:', err);
+    return NextResponse.json({ error: 'Gagal menyimpan data guru/pegawai' }, { status: 500 });
+  }
+}
