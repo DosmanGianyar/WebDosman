@@ -70,11 +70,21 @@ export default async function BeritaDetailPage({
             </div>
 
             {post.coverImage && (
-              <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] p-3 sm:p-5 flex items-center justify-center max-h-[540px]">
+                <img
+                  src={post.coverImage}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
+                />
                 <img
                   src={post.coverImage}
                   alt={post.title}
-                  className="w-full max-h-[460px] object-cover"
+                  className="relative z-10 max-h-[500px] max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06]"
                 />
               </div>
             )}
@@ -100,7 +110,7 @@ export default async function BeritaDetailPage({
                     <img
                       src={item.coverImage}
                       alt={item.title}
-                      className="w-20 h-16 rounded-lg object-cover shrink-0 bg-slate-100"
+                      className="w-20 h-16 rounded-lg object-contain bg-slate-50 border border-slate-200/80 p-0.5 shrink-0"
                     />
                     <div className="space-y-1">
                       <h3 className="text-sm font-semibold text-[#16163f] line-clamp-2 group-hover:text-[#058fd3]">

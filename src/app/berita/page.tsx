@@ -105,16 +105,32 @@ export default async function BeritaListPage({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredPosts.map((post) => (
+              {filteredPosts.map((post) => {
+                const coverSrc =
+                  post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+                return (
                 <article
                   key={post.id}
-                  className="bg-white rounded-xl border border-slate-200 hover:border-[#058fd3] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
+                  className="group bg-white rounded-xl border border-slate-200 hover:border-[#058fd3] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
                 >
-                  <Link href={`/berita/${post.slug}`} className="block aspect-[16/10] bg-slate-100 overflow-hidden">
+                  <Link
+                    href={`/berita/${post.slug}`}
+                    className="relative h-64 sm:h-72 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3 flex items-center justify-center"
+                  >
                     <img
-                      src={post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'}
+                      src={coverSrc}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
+                    />
+                    <img
+                      src={coverSrc}
                       alt={post.title}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                      className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   </Link>
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3">
@@ -151,7 +167,8 @@ export default async function BeritaListPage({
                     </Link>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
