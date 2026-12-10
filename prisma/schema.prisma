@@ -157,3 +157,21 @@ model StaffProfile {
 
   @@index([category, status, sortOrder])
 }
+
+model ExtracurricularItem {
+  id           Int       @id @default(autoincrement())
+  name         String
+  description  String    @default("") @db.Text
+  pembinaNames String    @default("")
+  ketuaName    String    @default("")
+  logoUrl      String    @default("")
+  simakId      String?   @unique
+  simakLogoKey String    @default("")
+  isActive     Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([isActive, sortOrder])
+}

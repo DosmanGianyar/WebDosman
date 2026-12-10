@@ -6,9 +6,13 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import OrgStructureChart from '@/components/OrgStructureChart';
 import StaffDirectoryClient from '@/components/StaffDirectoryClient';
+import ExtracurricularDirectoryClient from '@/components/ExtracurricularDirectoryClient';
+import StudentOrgChart from '@/components/StudentOrgChart';
 import { getMenuTree, getPageBySlug, getSiteSettings } from '@/lib/data';
 import { parseOrgStructure } from '@/lib/orgStructure';
 import { getStaffProfiles } from '@/lib/staff';
+import { getExtracurriculars } from '@/lib/extracurriculars';
+import { parseStudentOrg } from '@/lib/studentOrg';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,8 +36,79 @@ export default async function StaticPageView({
 
   const [settings, page] = await Promise.all([getSiteSettings(), getPageBySlug(slug)]);
 
-  if (!page && slug !== 'struktur-organisasi' && slug !== 'profil-guru' && slug !== 'profil-pegawai') {
+  const SPECIAL_SLUGS = new Set([
+    'struktur-organisasi',
+    'profil-guru',
+    'profil-pegawai',
+    'ekstrakulikuler',
+    'ekstrakurikuler',
+    'pengurus-osis',
+    'pengurus-mpk',
+  ]);
+
+  if (!page && !SPECIAL_SLUGS.has(slug)) {
     notFound();
+  }
+
+  if (slug === 'ekstrakulikuler' || slug === 'ekstrakurikuler') {
+    const items = await getExtracurriculars({ activeOnly: true });
+    const menus = getMenuTree();
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
+        <SiteHeader settings={settings} menus={menus} />
+        <main className="flex-1 py-8 sm:py-12">
+          <div className="max-w-6xl mx-auto px-4">
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-10 shadow-sm space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-blue-dark hover:text-brand-blue transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Kembali ke Beranda</span>
+                </Link>
+                <span className="inline-flex items-center rounded-full bg-brand-blue/10 border border-brand-blue/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-blue-dark">
+                  Kurikulum &amp; Kesiswaan
+                </span>
+              </div>
+              <ExtracurricularDirectoryClient items={items} />
+            </div>
+          </div>
+        </main>
+        <SiteFooter settings={settings} />
+      </div>
+    );
+  }
+
+  if (slug === 'pengurus-osis' || slug === 'pengurus-mpk') {
+    const orgType = slug === 'pengurus-mpk' ? 'mpk' : 'osis';
+    const rawJson = orgType === 'mpk' ? settings.mpkStructureJson : settings.osisStructureJson;
+    const orgData = parseStudentOrg(rawJson, orgType);
+    const menus = getMenuTree();
+
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
+        <SiteHeader settings={settings} menus={menus} />
+        <main className="flex-1 py-8 sm:py-10">
+          <div className="max-w-6xl mx-auto px-4 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-blue-dark hover:text-brand-blue transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali ke Beranda</span>
+              </Link>
+              <span className="inline-flex items-center rounded-full bg-brand-blue/10 border border-brand-blue/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-blue-dark">
+                Kesiswaan
+              </span>
+            </div>
+            <StudentOrgChart data={orgData} />
+          </div>
+        </main>
+        <SiteFooter settings={settings} />
+      </div>
+    );
   }
 
   if (slug === 'profil-guru' || slug === 'profil-pegawai') {

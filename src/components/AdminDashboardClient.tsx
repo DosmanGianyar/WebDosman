@@ -41,7 +41,10 @@ import GalleryEditModal from '@/components/GalleryEditModal';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import NavPagesAdminTab from '@/components/NavPagesAdminTab';
 import StaffAdminTab from '@/components/StaffAdminTab';
+import ExtracurricularAdminTab from '@/components/ExtracurricularAdminTab';
+import StudentOrgAdminTab from '@/components/StudentOrgAdminTab';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
+import { parseStudentOrg } from '@/lib/studentOrg';
 import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
@@ -178,8 +181,9 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
+  const [strukturSubTab, setStrukturSubTab] = useState<'sekolah' | 'osis' | 'mpk'>('sekolah');
   const [tabHydrated, setTabHydrated] = useState(false);
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
@@ -872,7 +876,8 @@ export default function AdminDashboardClient({
       ? [
         { id: 'pages' as const, label: 'Halaman Navigasi', icon: FileText },
         { id: 'staff' as const, label: 'Guru & Pegawai', icon: Users },
-        { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
+        { id: 'ekstra' as const, label: 'Ekstrakurikuler', icon: Tag },
+        { id: 'struktur' as const, label: 'Struktur (Sekolah / OSIS / MPK)', icon: Network },
         { id: 'users_guru' as const, label: `Akun Pengelola Guru (${guruUsers.length})`, icon: Users },
         { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
         { id: 'settings' as const, label: 'Pengaturan Beranda & Popup', icon: Settings },
@@ -889,7 +894,7 @@ export default function AdminDashboardClient({
     const ids: Array<typeof tab> = ['posts', 'gallery'];
     if (canApprove) ids.push('moderation');
     if (isGlobalAdmin) {
-      ids.push('pages', 'staff', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
+      ids.push('pages', 'staff', 'ekstra', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
     } else if (isPembina) {
       ids.push('users_siswa');
     }
@@ -2042,13 +2047,71 @@ export default function AdminDashboardClient({
           <StaffAdminTab />
         )}
 
-        {/* TAB STRUKTUR ORGANISASI */}
+        {/* TAB EKSTRAKURIKULER (KHUSUS ADMIN) */}
+        {tab === 'ekstra' && isGlobalAdmin && (
+          <ExtracurricularAdminTab />
+        )}
+
+        {/* TAB STRUKTUR ORGANISASI (SEKOLAH / OSIS / MPK) */}
         {tab === 'struktur' && isGlobalAdmin && (
-          <OrgStructureAdminTab
-            initialData={parseOrgStructure(settings.orgStructureJson)}
-            uploadFile={uploadSingleFile}
-            onSave={saveOrgStructure}
-          />
+          <div className="space-y-5">
+            <div className="bg-white rounded-2xl border border-slate-200 p-2 inline-flex flex-wrap gap-1.5 shadow-xs">
+              {(
+                [
+                  { id: 'sekolah', label: 'Struktur Sekolah' },
+                  { id: 'osis', label: 'Bagan & Pengurus OSIS' },
+                  { id: 'mpk', label: 'Bagan & Pengurus MPK' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setStrukturSubTab(sub.id)}
+                  className={`rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+                    strukturSubTab === sub.id
+                      ? 'bg-[#16163f] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+
+            {strukturSubTab === 'sekolah' && (
+              <OrgStructureAdminTab
+                initialData={parseOrgStructure(settings.orgStructureJson)}
+                uploadFile={uploadSingleFile}
+                onSave={saveOrgStructure}
+              />
+            )}
+
+            {strukturSubTab === 'osis' && (
+              <StudentOrgAdminTab
+                key="osis"
+                initialData={parseStudentOrg(settings.osisStructureJson, 'osis')}
+                settingKey="osisStructureJson"
+                publicPath="/halaman/pengurus-osis"
+                onSaved={(serialized) => {
+                  setSettings((prev) => ({ ...prev, osisStructureJson: serialized }));
+                  notify('Struktur OSIS berhasil disimpan');
+                }}
+              />
+            )}
+
+            {strukturSubTab === 'mpk' && (
+              <StudentOrgAdminTab
+                key="mpk"
+                initialData={parseStudentOrg(settings.mpkStructureJson, 'mpk')}
+                settingKey="mpkStructureJson"
+                publicPath="/halaman/pengurus-mpk"
+                onSaved={(serialized) => {
+                  setSettings((prev) => ({ ...prev, mpkStructureJson: serialized }));
+                  notify('Struktur MPK berhasil disimpan');
+                }}
+              />
+            )}
+          </div>
         )}
 
         {/* TAB 3: AKUN PENGELOLA GURU & AKUN SISWA (TERPISAH) */}

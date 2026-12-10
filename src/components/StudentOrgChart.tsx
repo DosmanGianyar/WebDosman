@@ -1,0 +1,352 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Award, ShieldCheck, Users, Layers, X } from 'lucide-react';
+import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
+
+interface StudentOrgChartProps {
+  data: StudentOrgData;
+}
+
+function getInitials(name: string): string {
+  const words = name
+    .replace(/[^a-zA-Z\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'D';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
+function MemberCard({
+  member,
+  highlight = false,
+  onSelect,
+}: {
+  member: StudentOrgMember;
+  highlight?: boolean;
+  onSelect: (m: StudentOrgMember) => void;
+}) {
+  return (
+    <div
+      onClick={() => onSelect(member)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(member);
+        }
+      }}
+      className={`group relative rounded-2xl bg-white border transition-all cursor-pointer flex flex-col items-center text-center overflow-hidden p-5 ${
+        highlight
+          ? 'border-brand-blue/45 ring-2 ring-brand-gold/40 shadow-[0_18px_40px_-14px_rgba(1,95,145,0.22)] hover:-translate-y-1 max-w-xs w-full mx-auto'
+          : 'border-slate-200/90 shadow-xs hover:shadow-md hover:border-brand-blue/40 hover:-translate-y-0.5 h-full'
+      }`}
+    >
+      <div
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-1 ${
+          highlight
+            ? 'bg-gradient-to-r from-brand-blue-dark via-brand-gold to-brand-blue'
+            : 'bg-gradient-to-r from-brand-blue to-brand-gold/80'
+        }`}
+      />
+
+      <span
+        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider mb-3.5 ${
+          highlight
+            ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-xs'
+            : 'bg-brand-blue/10 text-brand-blue-dark border border-brand-blue/20'
+        }`}
+      >
+        {highlight && <Award className="w-3 h-3" />}
+        <span>{member.roleTitle || 'Pengurus'}</span>
+      </span>
+
+      <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-200 bg-gradient-to-br from-slate-100 to-sky-50 mb-3 flex items-center justify-center shrink-0">
+        {member.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={member.photoUrl}
+            alt={member.name}
+            className="w-full h-full object-cover object-top"
+          />
+        ) : (
+          <span className="font-display text-lg font-bold text-brand-blue-dark">
+            {getInitials(member.name)}
+          </span>
+        )}
+      </div>
+
+      <h3 className="text-sm sm:text-[15px] font-bold text-brand-night leading-snug">
+        {member.name || 'Belum Diisi'}
+      </h3>
+      {member.className && (
+        <p className="text-xs text-slate-500 mt-0.5 font-medium">{member.className}</p>
+      )}
+    </div>
+  );
+}
+
+export default function StudentOrgChart({ data }: StudentOrgChartProps) {
+  const [selected, setSelected] = useState<StudentOrgMember | null>(null);
+
+  const ketuaList = data.executives.filter((e) => e.tier === 'ketua');
+  const wakilList = data.executives.filter((e) => e.tier === 'wakil');
+  const bphList = data.executives.filter((e) => e.tier !== 'ketua' && e.tier !== 'wakil');
+
+  const isMpk = data.orgType === 'mpk';
+
+  return (
+    <div className="space-y-10">
+      {/* Header Banner */}
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm text-center space-y-3">
+        <div className="flex justify-center">
+          <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={data.logoUrl || '/images/logo-dosman.webp?v=2'}
+              alt={data.title}
+              className="w-full h-full object-contain"
+            />
+          </div>
+        </div>
+        <span className="inline-flex items-center rounded-full bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-blue-dark">
+          {data.period}
+        </span>
+        <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-brand-night tracking-tight">
+          {data.title}
+        </h1>
+        <p className="text-xs sm:text-sm font-semibold text-brand-blue-dark">{data.subtitle}</p>
+        {data.description && (
+          <p className="text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">
+            {data.description}
+          </p>
+        )}
+      </div>
+
+      {/* BAGAN ORGANISASI */}
+      <section className="space-y-0">
+        {/* Level 1: Pembina & Penanggung Jawab */}
+        {data.advisors.length > 0 && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+              <ShieldCheck className="w-4 h-4 text-brand-blue" />
+              <span>Penanggung Jawab &amp; Pembina</span>
+            </div>
+            <div
+              className={`grid gap-4 max-w-3xl mx-auto ${
+                data.advisors.length === 1 ? 'grid-cols-1 max-w-xs' : 'grid-cols-1 sm:grid-cols-2'
+              }`}
+            >
+              {data.advisors.map((adv) => (
+                <MemberCard key={adv.id} member={adv} onSelect={setSelected} />
+              ))}
+            </div>
+            {/* Connector Line */}
+            <div className="flex justify-center">
+              <div className="w-0.5 h-8 bg-gradient-to-b from-brand-blue/50 to-brand-gold" />
+            </div>
+          </div>
+        )}
+
+        {/* Level 2: Ketua Umum */}
+        {ketuaList.length > 0 && (
+          <div className="space-y-0">
+            <div className="flex flex-wrap justify-center gap-4">
+              {ketuaList.map((ketua) => (
+                <MemberCard key={ketua.id} member={ketua} highlight onSelect={setSelected} />
+              ))}
+            </div>
+            {(wakilList.length > 0 || bphList.length > 0 || data.divisions.length > 0) && (
+              <div className="flex justify-center">
+                <div className="w-0.5 h-8 bg-gradient-to-b from-brand-gold to-brand-blue/50" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Level 3: Wakil Ketua */}
+        {wakilList.length > 0 && (
+          <div className="space-y-0">
+            <div className="max-w-3xl mx-auto border-t-2 border-brand-blue/25 pt-5">
+              <div
+                className={`grid gap-4 ${
+                  wakilList.length === 1
+                    ? 'grid-cols-1 max-w-xs mx-auto'
+                    : wakilList.length === 2
+                      ? 'grid-cols-1 sm:grid-cols-2'
+                      : 'grid-cols-1 sm:grid-cols-3'
+                }`}
+              >
+                {wakilList.map((w) => (
+                  <MemberCard key={w.id} member={w} onSelect={setSelected} />
+                ))}
+              </div>
+            </div>
+            {(bphList.length > 0 || data.divisions.length > 0) && (
+              <div className="flex justify-center">
+                <div className="w-0.5 h-8 bg-brand-blue/35" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Level 4: Sekretaris & Bendahara (BPH) */}
+        {bphList.length > 0 && (
+          <div className="space-y-0">
+            <div className="max-w-4xl mx-auto border-t-2 border-brand-blue/25 pt-5 space-y-3">
+              <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+                <Users className="w-4 h-4 text-brand-blue" />
+                <span>Sekretaris &amp; Bendahara</span>
+              </div>
+              <div
+                className={`grid gap-4 ${
+                  bphList.length === 1
+                    ? 'grid-cols-1 max-w-xs mx-auto'
+                    : bphList.length === 2
+                      ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto'
+                      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                }`}
+              >
+                {bphList.map((m) => (
+                  <MemberCard key={m.id} member={m} onSelect={setSelected} />
+                ))}
+              </div>
+            </div>
+            {data.divisions.length > 0 && (
+              <div className="flex justify-center">
+                <div className="w-0.5 h-8 bg-brand-blue/35" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Level 5: Seksi Bidang (OSIS) / Komisi (MPK) */}
+        {data.divisions.length > 0 && (
+          <div className="border-t-2 border-brand-blue/25 pt-6 space-y-5">
+            <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+              <Layers className="w-4 h-4 text-brand-blue" />
+              <span>{isMpk ? 'Komisi-Komisi MPK' : 'Seksi Bidang OSIS'}</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {data.divisions.map((div) => (
+                <div
+                  key={div.id}
+                  className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden flex flex-col"
+                >
+                  <div className="bg-gradient-to-r from-brand-night to-brand-blue-dark px-5 py-3.5 text-white">
+                    <h3 className="font-display text-base font-bold">{div.name}</h3>
+                    {div.focus && (
+                      <p className="text-xs text-sky-100/90 mt-0.5 leading-snug">{div.focus}</p>
+                    )}
+                  </div>
+
+                  <div className="p-4 space-y-3 flex-1">
+                    {/* Koordinator */}
+                    <div className="flex items-center gap-3 rounded-xl bg-sky-50/80 border border-sky-100 p-3">
+                      <div className="w-11 h-11 rounded-full overflow-hidden bg-white border border-sky-200 flex items-center justify-center shrink-0">
+                        {div.coordinatorPhoto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={div.coordinatorPhoto}
+                            alt={div.coordinatorName}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        ) : (
+                          <span className="text-xs font-bold text-brand-blue-dark">
+                            {getInitials(div.coordinatorName || 'K')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-brand-blue-dark">
+                          {div.coordinatorRole || 'Koordinator'}
+                        </div>
+                        <div className="text-sm font-bold text-slate-900 truncate">
+                          {div.coordinatorName || 'Belum Diisi'}
+                        </div>
+                        {div.coordinatorClass && (
+                          <div className="text-[11px] text-slate-500">{div.coordinatorClass}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Anggota */}
+                    {div.members.length > 0 && (
+                      <ul className="divide-y divide-slate-100 text-xs">
+                        {div.members.map((m) => (
+                          <li key={m.id} className="py-2 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-800 truncate">{m.name}</div>
+                              {m.roleTitle && (
+                                <div className="text-[11px] text-slate-500">{m.roleTitle}</div>
+                              )}
+                            </div>
+                            {m.className && (
+                              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                {m.className}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Modal Detail Pengurus */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="relative max-w-sm w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 text-center space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              aria-label="Tutup"
+              className="absolute top-4 right-4 rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="w-28 h-28 rounded-full mx-auto overflow-hidden border-2 border-brand-blue/30 bg-slate-100 flex items-center justify-center">
+              {selected.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selected.photoUrl}
+                  alt={selected.name}
+                  className="w-full h-full object-cover object-top"
+                />
+              ) : (
+                <span className="font-display text-2xl font-bold text-brand-blue-dark">
+                  {getInitials(selected.name)}
+                </span>
+              )}
+            </div>
+            <span className="inline-block rounded-full bg-brand-blue/10 text-brand-blue-dark px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
+              {selected.roleTitle}
+            </span>
+            <h3 className="font-display text-xl font-extrabold text-brand-night">
+              {selected.name}
+            </h3>
+            {selected.className && (
+              <p className="text-sm text-slate-500 font-medium">{selected.className}</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

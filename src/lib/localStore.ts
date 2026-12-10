@@ -103,6 +103,22 @@ export interface LocalStaffRecord {
   updatedAt: string;
 }
 
+export interface LocalExtracurricularRecord {
+  id: number;
+  name: string;
+  description: string;
+  pembinaNames: string;
+  ketuaName: string;
+  logoUrl: string;
+  simakId: string | null;
+  simakLogoKey: string;
+  isActive: boolean;
+  sortOrder: number;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LocalCmsStoreData {
   users: LocalUserRecord[];
   sessions: LocalSessionRecord[];
@@ -112,12 +128,14 @@ export interface LocalCmsStoreData {
   galleries: LocalGalleryRecord[];
   subscribers: LocalSubscriberRecord[];
   staffProfiles?: LocalStaffRecord[];
+  extracurriculars?: LocalExtracurricularRecord[];
   nextIds: {
     user: number;
     post: number;
     gallery: number;
     subscriber: number;
     staff?: number;
+    extracurricular?: number;
   };
 }
 
@@ -268,6 +286,7 @@ export function readLocalStore(): LocalCmsStoreData {
     const galleries = Array.isArray(parsed.galleries) ? parsed.galleries : [];
     const subscribers = Array.isArray(parsed.subscribers) ? parsed.subscribers : [];
     const staffProfiles = Array.isArray(parsed.staffProfiles) ? parsed.staffProfiles : [];
+    const extracurriculars = Array.isArray(parsed.extracurriculars) ? parsed.extracurriculars : [];
 
     return {
       users,
@@ -278,6 +297,7 @@ export function readLocalStore(): LocalCmsStoreData {
       galleries,
       subscribers,
       staffProfiles,
+      extracurriculars,
       nextIds: {
         user: parsed.nextIds?.user ?? Math.max(2, ...users.map((u) => u.id + 1)),
         post: parsed.nextIds?.post ?? Math.max(1, ...posts.map((p) => p.id + 1)),
@@ -286,6 +306,9 @@ export function readLocalStore(): LocalCmsStoreData {
           parsed.nextIds?.subscriber ?? Math.max(1, ...subscribers.map((s) => s.id + 1)),
         staff:
           parsed.nextIds?.staff ?? Math.max(1, ...staffProfiles.map((s) => s.id + 1)),
+        extracurricular:
+          parsed.nextIds?.extracurricular ??
+          Math.max(1, ...extracurriculars.map((e) => e.id + 1)),
       },
     };
   } catch {
