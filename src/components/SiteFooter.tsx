@@ -138,10 +138,11 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
           <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-4" />
           <ul className="space-y-2 text-xs sm:text-sm">
             {[
-              { label: 'Padmasana & Profil', href: '/halaman/profil' },
-              { label: 'Rapor Pendidikan', href: '/halaman/kurikulum' },
-              { label: 'RKAS & Sarpras', href: '/halaman/sarpras' },
-              { label: 'UKS & Kesiswaan', href: '/halaman/kesiswaan' },
+              { label: 'Sejarah Sekolah', href: '/halaman/sejarah' },
+              { label: 'Visi & Misi', href: '/halaman/visi-misi' },
+              { label: 'Kurikulum & Intrakulikuler', href: '/halaman/intrakulikuler' },
+              { label: 'Tata Tertib & Kesiswaan', href: '/halaman/tata-tertib' },
+              { label: 'Sarana Sekolah', href: '/halaman/sarana' },
               { label: 'Laboratorium & Prasarana', href: '/halaman/prasarana' },
               { label: 'SPMB / PPDB Dosman', href: '/halaman/sistem-penerimaan-murid-baru' },
               { label: 'Galeri Dokumentasi', href: '/galeri' },
