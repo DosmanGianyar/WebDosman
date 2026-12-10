@@ -1,7 +1,3 @@
-import fs from 'fs/promises';
-import path from 'path';
-import crypto from 'crypto';
-import sharp from 'sharp';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/auth';
@@ -72,46 +68,6 @@ async function fetchSimakStaff(baseUrl: string, apiKey: string): Promise<Respons
   throw new Error(lastError instanceof Error ? lastError.message : 'SIMAK tidak merespons');
 }
 
-async function downloadAndSaveStaffPhoto(
-  photoUrl: string,
-  externalId: string,
-  photoKey: string
-): Promise<string | null> {
-  try {
-    const res = await fetch(photoUrl, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return null;
-
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.startsWith('image/')) return null;
-
-    const arrayBuf = await res.arrayBuffer();
-    if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > 10 * 1024 * 1024) return null;
-
-    const uploadRoot = process.env.UPLOAD_DIR || path.join(process.cwd(), 'public', 'uploads');
-    const targetDir = path.join(uploadRoot, 'staff');
-    await fs.mkdir(targetDir, { recursive: true });
-
-    const outBuffer = await sharp(Buffer.from(arrayBuf))
-      .rotate()
-      .resize({ width: 720, height: 960, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer();
-
-    const shortHash = crypto.createHash('sha1').update(photoKey).digest('hex').slice(0, 8);
-    const safeId = externalId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const fileName = `simak-${safeId}-${shortHash}.webp`;
-    await fs.writeFile(path.join(targetDir, fileName), outBuffer);
-
-    return `/uploads/staff/${fileName}`;
-  } catch (err) {
-    console.warn(`Gagal mengunduh foto SIMAK untuk ID ${externalId}:`, err);
-    return null;
-  }
-}
-
 export async function POST() {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -174,8 +130,6 @@ export async function POST() {
       for (const item of simakList) {
         const extId = item.external_id.trim();
         seenSimakIds.add(extId);
-        const photoKey = String(item.photo_key || '').trim();
-        const photoUrlFromSimak = String(item.photo_url || '').trim();
         const subjectText = String(item.subject || item.position || '').trim();
 
         let target = list.find((s) => s.simakUserId === extId) || null;
@@ -183,28 +137,12 @@ export async function POST() {
           target = findBestUnlinkedMatch(list, item.name, item.category);
         }
 
-        // Aturan foto: jika SIMAK ada foto -> ganti dengan foto terbaru; jika SIMAK tidak isi foto -> pertahankan foto lama
-        let nextPhotoUrl = target?.photoUrl || '';
-        let nextPhotoKey = target?.simakPhotoKey || '';
-
-        if (photoKey && photoUrlFromSimak) {
-          if (!target || target.simakPhotoKey !== photoKey || !target.photoUrl) {
-            const saved = await downloadAndSaveStaffPhoto(photoUrlFromSimak, extId, photoKey);
-            if (saved) {
-              nextPhotoUrl = saved;
-              nextPhotoKey = photoKey;
-              photosUpdated++;
-            }
-          }
-        }
-
+        // Foto dikelola manual dari web — sinkron SIMAK tidak pernah menimpa foto
         if (target) {
           if (target.status === 'pensiun') reactivated++;
           target.name = item.name.trim();
           target.category = item.category;
           target.subject = subjectText || target.subject;
-          target.photoUrl = nextPhotoUrl;
-          target.simakPhotoKey = nextPhotoKey;
           target.status = 'aktif';
           target.retiredAt = null;
           target.source = 'simak';
@@ -220,11 +158,11 @@ export async function POST() {
             name: item.name.trim(),
             category: item.category,
             subject: subjectText,
-            photoUrl: nextPhotoUrl,
+            photoUrl: '',
             status: 'aktif',
             source: 'simak',
             simakUserId: extId,
-            simakPhotoKey: nextPhotoKey,
+            simakPhotoKey: '',
             sortOrder: list.length + 1,
             retiredAt: null,
             lastSyncedAt: nowIso,
@@ -272,8 +210,6 @@ export async function POST() {
     for (const item of simakList) {
       const extId = item.external_id.trim();
       seenSimakIds.add(extId);
-      const photoKey = String(item.photo_key || '').trim();
-      const photoUrlFromSimak = String(item.photo_url || '').trim();
       const subjectText = String(item.subject || item.position || '').trim();
 
       let existing = bySimakId.get(extId) || null;
@@ -286,20 +222,7 @@ export async function POST() {
         }
       }
 
-      let nextPhotoUrl = existing?.photoUrl || '';
-      let nextPhotoKey = existing?.simakPhotoKey || '';
-
-      if (photoKey && photoUrlFromSimak) {
-        if (!existing || existing.simakPhotoKey !== photoKey || !existing.photoUrl) {
-          const saved = await downloadAndSaveStaffPhoto(photoUrlFromSimak, extId, photoKey);
-          if (saved) {
-            nextPhotoUrl = saved;
-            nextPhotoKey = photoKey;
-            photosUpdated++;
-          }
-        }
-      }
-
+      // Foto dikelola manual dari web — sinkron SIMAK tidak pernah menimpa foto
       if (existing) {
         if (existing.status === 'pensiun') reactivated++;
         await prisma.staffProfile.update({
@@ -308,8 +231,6 @@ export async function POST() {
             name: item.name.trim(),
             category: item.category,
             subject: subjectText || existing.subject,
-            photoUrl: nextPhotoUrl,
-            simakPhotoKey: nextPhotoKey,
             status: 'aktif',
             retiredAt: null,
             source: 'simak',
@@ -324,8 +245,8 @@ export async function POST() {
             name: item.name.trim(),
             category: item.category,
             subject: subjectText,
-            photoUrl: nextPhotoUrl,
-            simakPhotoKey: nextPhotoKey,
+            photoUrl: '',
+            simakPhotoKey: '',
             status: 'aktif',
             source: 'simak',
             simakUserId: extId,

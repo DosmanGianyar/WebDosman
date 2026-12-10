@@ -235,7 +235,7 @@ export default function StaffAdminTab() {
               Kelola Profil Guru &amp; Pegawai
             </h2>
             <p className="text-xs text-slate-600 max-w-2xl">
-              Upload manual atau tarik otomatis dari SIMAK. Foto baru di SIMAK akan menggantikan foto lama; jika di SIMAK belum ada foto, foto lama tetap dipertahankan. Guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK akan otomatis masuk ke tab <strong>Purna Tugas / Pensiun</strong>.
+              Tarik otomatis nama, mata pelajaran/bidang, dan status aktif/pensiun dari SIMAK. Foto profil sepenuhnya diunggah &amp; dikelola manual dari web sehingga tidak pernah tertimpa saat sinkron. Guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK akan otomatis masuk ke tab <strong>Purna Tugas / Pensiun</strong>.
             </p>
           </div>
 
@@ -315,8 +315,7 @@ export default function StaffAdminTab() {
               <p className="pl-6 text-emerald-700">
                 Total dari SIMAK: <strong>{syncSummary.totalSimak}</strong> &middot; Baru:{' '}
                 <strong>{syncSummary.created}</strong> &middot; Diperbarui:{' '}
-                <strong>{syncSummary.updated}</strong> &middot; Foto baru:{' '}
-                <strong>{syncSummary.photosUpdated}</strong> &middot; Masuk Pensiun:{' '}
+                <strong>{syncSummary.updated}</strong> &middot; Masuk Pensiun:{' '}
                 <strong>{syncSummary.retired}</strong>
                 {syncSummary.reactivated > 0 && (
                   <>
