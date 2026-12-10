@@ -284,13 +284,44 @@
 .dosman-page-content div {
   color: #334155 !important;
   background-color: transparent !important;
-  text-align: left !important;
 }
 
 .dosman-page-content p {
-  margin-bottom: 1.05rem;
-  font-size: 0.975rem !important;
-  line-height: 1.85 !important;
+  margin-bottom: 1.15rem;
+  font-size: 1rem !important;
+  line-height: 1.9 !important;
+  text-align: justify !important;
+  text-justify: inter-word;
+  hyphens: auto;
+}
+
+.dosman-page-content li {
+  text-align: justify !important;
+  text-justify: inter-word;
+  line-height: 1.8 !important;
+  margin-bottom: 0.5rem;
+}
+
+.dosman-page-content ul li::marker,
+.dosman-page-content ol li::marker {
+  color: #058fd3;
+  font-weight: 700;
+}
+
+.dosman-page-content blockquote {
+  margin: 1.5rem 0;
+  padding: 1.15rem 1.5rem !important;
+  border-left: 4px solid #058fd3;
+  border-radius: 0 1rem 1rem 0;
+  background: linear-gradient(135deg, #f0f9ff 0%, #fffdf5 100%) !important;
+  font-style: italic;
+}
+
+.dosman-page-content blockquote p {
+  margin-bottom: 0 !important;
+  color: #0f172a !important;
+  font-weight: 500;
+  text-align: left !important;
 }
 
 .dosman-page-content h1,
@@ -301,18 +332,16 @@
   background: transparent !important;
   font-weight: 700 !important;
   letter-spacing: -0.015em;
-  line-height: 1.3 !important;
-  margin-top: 1.75rem;
+  line-height: 1.35 !important;
+  margin-top: 2rem;
   margin-bottom: 0.85rem;
   text-align: left !important;
 }
 
-.dosman-page-content h1 {
-  font-size: clamp(1.5rem, 2.5vw, 2rem) !important;
-}
-
 .dosman-page-content h2 {
-  font-size: clamp(1.3rem, 2vw, 1.6rem) !important;
+  font-size: clamp(1.25rem, 2vw, 1.5rem) !important;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .dosman-page-content h3 {
