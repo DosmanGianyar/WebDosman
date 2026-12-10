@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME } from '@/lib/auth';
+import { destroyCurrentSession } from '@/lib/auth';
 
-export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE_NAME, '', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
-    path: '/',
-    maxAge: 0,
-  });
-  return res;
+export async function POST(req: Request) {
+  let allDevices = false;
+  try {
+    const body = (await req.json()) as { allDevices?: boolean } | null;
+    allDevices = Boolean(body?.allDevices);
+  } catch {
+    // Body opsional — kosong berarti hanya keluar dari sesi saat ini
+  }
+
+  await destroyCurrentSession({ allDevices });
+  return NextResponse.json({ ok: true });
 }

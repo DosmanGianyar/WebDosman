@@ -3,12 +3,18 @@ import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import {
-  createSessionToken,
+  createUserSession,
   hashPassword,
   normalizeRole,
-  SESSION_COOKIE_NAME,
+  revokeAllUserSessions,
   verifyPassword,
 } from '@/lib/auth';
+import {
+  checkLoginRateLimit,
+  clearLoginFailures,
+  getClientIp,
+  recordLoginFailure,
+} from '@/lib/rateLimit';
 import { buildSimakApiUrl, formatUnits } from '@/lib/simak';
 
 interface SimakVerifyResponse {
@@ -50,6 +56,21 @@ export async function POST(req: Request) {
 
     if (!username || !password) {
       return NextResponse.json({ error: 'Username dan password wajib diisi' }, { status: 400 });
+    }
+
+    const ipAddress = getClientIp(req);
+    const userAgent = (req.headers.get('user-agent') || '').slice(0, 255);
+    const rateCheck = checkLoginRateLimit(ipAddress, username);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak percobaan login gagal. Silakan coba lagi dalam ${Math.ceil(rateCheck.retryAfterSeconds / 60)} menit.`,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rateCheck.retryAfterSeconds) },
+        }
+      );
     }
 
     const localUser = isLocalFallbackMode()
@@ -100,9 +121,11 @@ export async function POST(req: Request) {
       const verification = (await response.json().catch(() => null)) as SimakVerifyResponse | null;
       if (!response.ok || !verification?.valid) {
         if (response.status === 401) {
+          recordLoginFailure(ipAddress, username);
           return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
         }
         if (response.status === 403) {
+          recordLoginFailure(ipAddress, username);
           if (localUser && 'externalSource' in localUser && localUser.externalSource === 'simak') {
             if (isLocalFallbackMode()) {
               const store = readLocalStore();
@@ -117,6 +140,7 @@ export async function POST(req: Request) {
                 data: { isActive: false },
               });
             }
+            await revokeAllUserSessions(localUser.id);
           }
           return NextResponse.json(
             { error: verification?.message || 'Akun tidak berhak mengelola konten Web DOSMAN' },
@@ -132,6 +156,7 @@ export async function POST(req: Request) {
       const unit = formatUnits(extras.map((extra) => extra.name));
 
       if (verification.is_active === false || !unit) {
+        recordLoginFailure(ipAddress, username);
         return NextResponse.json(
           { error: 'Akun ini belum aktif sebagai pengurus atau pembina unit di SIMAK.' },
           { status: 403 }
@@ -240,15 +265,18 @@ export async function POST(req: Request) {
       }
     } else {
       if (!localUser) {
+        recordLoginFailure(ipAddress, username);
         return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
       }
       if (localUser.isActive === false) {
+        recordLoginFailure(ipAddress, username);
         return NextResponse.json(
           { error: 'Akun ini sedang dinonaktifkan. Hubungi Admin Guru/IT.' },
           { status: 403 }
         );
       }
       if (!(await verifyPassword(password, localUser.passwordHash))) {
+        recordLoginFailure(ipAddress, username);
         return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
       }
       effectiveUser = {
@@ -263,15 +291,19 @@ export async function POST(req: Request) {
     const normalizedRole = normalizeRole(effectiveUser.role);
     const unit = effectiveUser.unit || '';
 
-    const token = createSessionToken({
-      userId: effectiveUser.id,
-      username: effectiveUser.username,
-      name: effectiveUser.name,
-      role: normalizedRole,
-      unit,
-    });
+    clearLoginFailures(ipAddress, username);
+    await createUserSession(
+      {
+        id: effectiveUser.id,
+        username: effectiveUser.username,
+        name: effectiveUser.name,
+        role: normalizedRole,
+        unit,
+      },
+      { ipAddress, userAgent }
+    );
 
-    const res = NextResponse.json({
+    return NextResponse.json({
       user: {
         id: effectiveUser.id,
         username: effectiveUser.username,
@@ -280,16 +312,6 @@ export async function POST(req: Request) {
         unit,
       },
     });
-
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.COOKIE_SECURE === 'true',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
-
-    return res;
   } catch (err) {
     console.error('Login error:', err);
     return NextResponse.json({ error: 'Gagal memproses login' }, { status: 500 });

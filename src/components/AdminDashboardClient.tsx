@@ -622,6 +622,26 @@ export default function AdminDashboardClient({
     }
   };
 
+  const revokeUserSessions = async (u: AdminUserDTO) => {
+    if (!confirm(`Keluarkan semua sesi login aktif untuk akun ${u.username}?`)) return;
+    const res = await fetch(`/api/users/${u.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revokeSessions: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert(data.error || 'Gagal mencabut sesi akun');
+    } else {
+      const count = Number(data.revokedSessionsCount || 0);
+      notify(
+        count > 0
+          ? `${count} sesi aktif ${u.username} berhasil dikeluarkan`
+          : `Tidak ada sesi aktif untuk ${u.username}`
+      );
+    }
+  };
+
   const deleteUser = async (u: AdminUserDTO) => {
     if (!confirm(`Hapus permanen akun ${u.username}?`)) return;
     const res = await fetch(`/api/users/${u.id}`, { method: 'DELETE' });
@@ -2042,7 +2062,15 @@ export default function AdminDashboardClient({
                         </div>
 
                         {canManageTarget && u.id !== adminUserId && (
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => revokeUserSessions(u)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 bg-white hover:bg-slate-100 transition-colors"
+                              title="Keluarkan paksa dari semua perangkat"
+                            >
+                              Keluarkan Sesi
+                            </button>
                             <button
                               type="button"
                               onClick={() => toggleUserActive(u)}

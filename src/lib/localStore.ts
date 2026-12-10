@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 import wpSeedRaw from '@/data/wp-seed.json';
-import { normalizeRole, type UserRole } from './auth';
+import { normalizeRole, type UserRole } from './roles';
 
 export interface LocalUserRecord {
   id: number;
@@ -65,8 +65,21 @@ export interface LocalSubscriberRecord {
   createdAt: string;
 }
 
+export interface LocalSessionRecord {
+  id: string;
+  userId: number;
+  tokenHash: string;
+  userAgent: string;
+  ipAddress: string;
+  expiresAt: string;
+  lastSeenAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
 export interface LocalCmsStoreData {
   users: LocalUserRecord[];
+  sessions: LocalSessionRecord[];
   settings: Record<string, string>;
   posts: LocalPostRecord[];
   galleries: LocalGalleryRecord[];
@@ -183,6 +196,7 @@ function buildInitialStore(): LocalCmsStoreData {
         lastSyncedAt: '',
       },
     ],
+    sessions: [],
     settings: { ...(seed.settings || {}) },
     posts,
     galleries,
@@ -219,12 +233,14 @@ export function readLocalStore(): LocalCmsStoreData {
         }))
       : buildInitialStore().users;
 
+    const sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
     const posts = Array.isArray(parsed.posts) ? parsed.posts : [];
     const galleries = Array.isArray(parsed.galleries) ? parsed.galleries : [];
     const subscribers = Array.isArray(parsed.subscribers) ? parsed.subscribers : [];
 
     return {
       users,
+      sessions,
       settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {},
       posts,
       galleries,

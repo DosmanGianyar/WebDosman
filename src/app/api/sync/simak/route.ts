@@ -270,11 +270,17 @@ export async function POST(req: Request) {
         }
       }
 
+      const nowIso = new Date().toISOString();
       for (const user of store.users) {
         if (user.externalSource === 'simak' && user.externalId && !syncedExternalKeys.has(`simak:${user.externalId}`)) {
           if (user.isActive) {
             user.isActive = false;
             deactivated++;
+            for (const s of store.sessions) {
+              if (s.userId === user.id && !s.revokedAt) {
+                s.revokedAt = nowIso;
+              }
+            }
           }
         }
       }
@@ -345,6 +351,10 @@ export async function POST(req: Request) {
             await tx.adminUser.update({
               where: { id: user.id },
               data: { isActive: false },
+            });
+            await tx.userSession.updateMany({
+              where: { userId: user.id, revokedAt: null },
+              data: { revokedAt: new Date() },
             });
             deactivated++;
           }

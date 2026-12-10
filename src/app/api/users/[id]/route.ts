@@ -7,6 +7,7 @@ import {
   isSuperAdmin,
   normalizeRole,
   requireAdmin,
+  revokeAllUserSessions,
 } from '@/lib/auth';
 
 export async function PATCH(
@@ -51,6 +52,7 @@ export async function PATCH(
         );
       }
 
+      let shouldRevokeSessions = Boolean(body.revokeSessions);
       if (body.name !== undefined && String(body.name).trim()) {
         target.name = String(body.name).trim();
       }
@@ -58,17 +60,26 @@ export async function PATCH(
         target.unit = String(body.unit).trim();
       }
       if (typeof body.isActive === 'boolean') {
+        if (body.isActive === false) shouldRevokeSessions = true;
         target.isActive = body.isActive;
       }
       if (body.role !== undefined && callerIsSuper) {
-        target.role = normalizeRole(String(body.role));
+        const nextRole = normalizeRole(String(body.role));
+        if (nextRole !== normalizeRole(target.role)) shouldRevokeSessions = true;
+        target.role = nextRole;
       }
       if (body.password && String(body.password).length >= 6) {
         target.passwordHash = await hashPassword(String(body.password));
+        shouldRevokeSessions = true;
       }
 
       store.users[idx] = target;
       writeLocalStore(store);
+
+      let revokedSessionsCount = 0;
+      if (shouldRevokeSessions) {
+        revokedSessionsCount = await revokeAllUserSessions(numId);
+      }
 
       return NextResponse.json({
         user: {
@@ -80,6 +91,7 @@ export async function PATCH(
           isActive: target.isActive,
           createdAt: target.createdAt,
         },
+        ...(shouldRevokeSessions ? { revokedSessionsCount } : {}),
       });
     }
 
@@ -104,6 +116,7 @@ export async function PATCH(
       );
     }
 
+    let shouldRevokeSessions = Boolean(body.revokeSessions);
     const data: Record<string, unknown> = {};
     if (body.name !== undefined && String(body.name).trim()) {
       data.name = String(body.name).trim();
@@ -112,28 +125,48 @@ export async function PATCH(
       data.unit = String(body.unit).trim();
     }
     if (typeof body.isActive === 'boolean') {
+      if (body.isActive === false) shouldRevokeSessions = true;
       data.isActive = body.isActive;
     }
     if (body.role !== undefined && callerIsSuper) {
-      data.role = normalizeRole(String(body.role));
+      const nextRole = normalizeRole(String(body.role));
+      if (nextRole !== targetRole) shouldRevokeSessions = true;
+      data.role = nextRole;
     }
     if (body.password && String(body.password).length >= 6) {
       data.passwordHash = await hashPassword(String(body.password));
+      shouldRevokeSessions = true;
     }
 
-    const updated = await prisma.adminUser.update({
-      where: { id: numId },
-      data,
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        role: true,
-        unit: true,
-        isActive: true,
-        createdAt: true,
-      },
-    });
+    const updated =
+      Object.keys(data).length > 0
+        ? await prisma.adminUser.update({
+            where: { id: numId },
+            data,
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              role: true,
+              unit: true,
+              isActive: true,
+              createdAt: true,
+            },
+          })
+        : {
+            id: target.id,
+            username: target.username,
+            name: target.name,
+            role: target.role,
+            unit: target.unit,
+            isActive: target.isActive,
+            createdAt: target.createdAt,
+          };
+
+    let revokedSessionsCount = 0;
+    if (shouldRevokeSessions) {
+      revokedSessionsCount = await revokeAllUserSessions(numId);
+    }
 
     return NextResponse.json({
       user: {
@@ -141,6 +174,7 @@ export async function PATCH(
         role: normalizeRole(updated.role),
         createdAt: updated.createdAt.toISOString(),
       },
+      ...(shouldRevokeSessions ? { revokedSessionsCount } : {}),
     });
   } catch (err) {
     console.error('Update user error:', err);
@@ -185,6 +219,7 @@ export async function DELETE(
           { status: 403 }
         );
       }
+      await revokeAllUserSessions(numId);
       store.users = store.users.filter((u) => u.id !== numId);
       writeLocalStore(store);
       return NextResponse.json({ ok: true });

@@ -1,12 +1,20 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
+import { getIronSession, type SessionOptions } from 'iron-session';
 import { cookies } from 'next/headers';
+import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
+import { prisma } from '@/lib/prisma';
+import { canApproveContent, isSuperAdmin, normalizeRole, type UserRole } from '@/lib/roles';
 import { matchesAnyUnit } from '@/lib/simak';
 
-export const SESSION_COOKIE_NAME = 'dosman_session';
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export { canApproveContent, isSuperAdmin, normalizeRole, type UserRole };
 
-export type UserRole = 'superadmin' | 'admin_guru' | 'kontributor_siswa';
+export const SESSION_COOKIE_NAME = 'dosman_session';
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 hari
+const LAST_SEEN_TOUCH_MS = 15 * 60 * 1000; // 15 menit
+const DEV_FALLBACK_SECRET = 'dosman-dev-only-session-secret-do-not-use-in-production-32bytes';
+
+let warnedDevSecret = false;
 
 export interface SessionPayload {
   userId: number;
@@ -15,25 +23,63 @@ export interface SessionPayload {
   role: string;
   unit?: string;
   exp: number;
+  sessionId?: string;
 }
 
-export function normalizeRole(role?: string | null): UserRole {
-  if (role === 'superadmin') return 'superadmin';
-  if (role === 'kontributor_siswa') return 'kontributor_siswa';
-  return 'admin_guru';
+interface IronSessionCookieData {
+  sid?: string;
+  st?: string;
+  uid?: number;
 }
 
-export function canApproveContent(role?: string | null): boolean {
-  const r = normalizeRole(role);
-  return r === 'superadmin' || r === 'admin_guru';
+function getSessionSecret(): string {
+  const configured = String(process.env.SESSION_SECRET || '').trim();
+  if (configured.length >= 32) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'SESSION_SECRET wajib diatur minimal 32 karakter di lingkungan produksi.'
+    );
+  }
+  if (!warnedDevSecret) {
+    warnedDevSecret = true;
+    console.warn(
+      '[auth] SESSION_SECRET belum diatur/kurang dari 32 karakter; memakai secret khusus development lokal.'
+    );
+  }
+  return DEV_FALLBACK_SECRET;
 }
 
-export function isSuperAdmin(role?: string | null): boolean {
-  return normalizeRole(role) === 'superadmin';
+function isCookieSecure(): boolean {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  return process.env.NODE_ENV === 'production';
 }
 
-function getSecret(): string {
-  return process.env.SESSION_SECRET || 'dosman-dev-fallback-secret-change-in-prod';
+function getIronSessionOptions(): SessionOptions {
+  return {
+    cookieName: SESSION_COOKIE_NAME,
+    password: getSessionSecret(),
+    ttl: SESSION_MAX_AGE_SECONDS,
+    cookieOptions: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isCookieSecure(),
+      path: '/',
+      maxAge: SESSION_MAX_AGE_SECONDS,
+    },
+  };
+}
+
+function hashSessionToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function safeHashEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -44,43 +90,169 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
-export function createSessionToken(payload: Omit<SessionPayload, 'exp'>): string {
-  const fullPayload: SessionPayload = {
-    ...payload,
-    exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS,
-  };
-  const encoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', getSecret()).update(encoded).digest('base64url');
-  return `${encoded}.${sig}`;
-}
+export async function createUserSession(
+  user: {
+    id: number;
+    username: string;
+    name: string;
+    role: string;
+    unit?: string;
+  },
+  meta?: { ipAddress?: string; userAgent?: string }
+): Promise<{ sessionId: string; expiresAt: Date }> {
+  const sessionId = crypto.randomBytes(16).toString('hex');
+  const sessionToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashSessionToken(sessionToken);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_MAX_AGE_SECONDS * 1000);
+  const ipAddress = String(meta?.ipAddress || '').slice(0, 64);
+  const userAgent = String(meta?.userAgent || '').slice(0, 255);
 
-export function verifySessionToken(token: string | undefined | null): SessionPayload | null {
-  if (!token || !token.includes('.')) return null;
-  const [encoded, sig] = token.split('.');
-  if (!encoded || !sig) return null;
-
-  const expectedSig = crypto.createHmac('sha256', getSecret()).update(encoded).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return null;
+  if (isLocalFallbackMode()) {
+    const store = readLocalStore();
+    const nowMs = now.getTime();
+    store.sessions = store.sessions.filter(
+      (s) => Date.parse(s.expiresAt) > nowMs && !s.revokedAt
+    );
+    store.sessions.unshift({
+      id: sessionId,
+      userId: user.id,
+      tokenHash,
+      userAgent,
+      ipAddress,
+      expiresAt: expiresAt.toISOString(),
+      lastSeenAt: now.toISOString(),
+      revokedAt: null,
+      createdAt: now.toISOString(),
+    });
+    writeLocalStore(store);
+  } else {
+    await prisma.userSession.create({
+      data: {
+        id: sessionId,
+        userId: user.id,
+        tokenHash,
+        userAgent,
+        ipAddress,
+        expiresAt,
+        lastSeenAt: now,
+      },
+    });
+    // Bersihkan sesi kadaluarsa secara non-blocking
+    prisma.userSession
+      .deleteMany({
+        where: {
+          expiresAt: { lt: now },
+        },
+      })
+      .catch(() => {});
   }
 
-  try {
-    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionPayload;
-    if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
+  const cookieStore = await cookies();
+  const iron = await getIronSession<IronSessionCookieData>(cookieStore, getIronSessionOptions());
+  iron.sid = sessionId;
+  iron.st = sessionToken;
+  iron.uid = user.id;
+  await iron.save();
+
+  return { sessionId, expiresAt };
 }
 
 export async function getAdminSession(): Promise<SessionPayload | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  try {
+    const cookieStore = await cookies();
+    const rawCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (!rawCookie) return null;
+
+    const iron = await getIronSession<IronSessionCookieData>(cookieStore, getIronSessionOptions());
+    if (!iron.sid || !iron.st || !iron.uid) {
+      return null;
+    }
+
+    const expectedHash = hashSessionToken(iron.st);
+    const now = new Date();
+
+    if (isLocalFallbackMode()) {
+      const store = readLocalStore();
+      const record = store.sessions.find((s) => s.id === iron.sid);
+      if (!record || record.userId !== iron.uid || record.revokedAt) {
+        return null;
+      }
+      const expMs = Date.parse(record.expiresAt);
+      if (Number.isNaN(expMs) || expMs <= now.getTime()) {
+        return null;
+      }
+      if (!safeHashEqual(expectedHash, record.tokenHash)) {
+        return null;
+      }
+      const user = store.users.find((u) => u.id === record.userId);
+      if (!user || user.isActive === false) {
+        return null;
+      }
+
+      return {
+        userId: user.id,
+        username: user.username,
+        name: user.name,
+        role: normalizeRole(user.role),
+        unit: user.unit || '',
+        exp: Math.floor(expMs / 1000),
+        sessionId: record.id,
+      };
+    }
+
+    const record = await prisma.userSession.findUnique({
+      where: { id: iron.sid },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            name: true,
+            role: true,
+            unit: true,
+            isActive: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !record ||
+      record.userId !== iron.uid ||
+      record.revokedAt !== null ||
+      record.expiresAt.getTime() <= now.getTime() ||
+      !record.user ||
+      record.user.isActive === false
+    ) {
+      return null;
+    }
+
+    if (!safeHashEqual(expectedHash, record.tokenHash)) {
+      return null;
+    }
+
+    if (now.getTime() - record.lastSeenAt.getTime() > LAST_SEEN_TOUCH_MS) {
+      prisma.userSession
+        .update({
+          where: { id: record.id },
+          data: { lastSeenAt: now },
+        })
+        .catch(() => {});
+    }
+
+    return {
+      userId: record.user.id,
+      username: record.user.username,
+      name: record.user.name,
+      role: normalizeRole(record.user.role),
+      unit: record.user.unit || '',
+      exp: Math.floor(record.expiresAt.getTime() / 1000),
+      sessionId: record.id,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function requireAdmin(): Promise<SessionPayload | null> {
@@ -89,7 +261,84 @@ export async function requireAdmin(): Promise<SessionPayload | null> {
   return session;
 }
 
-export function canManageUnit(role?: string | null, adminUnit?: string | null, contentUnit?: string | null): boolean {
+export async function revokeAllUserSessions(
+  userId: number,
+  exceptSessionId?: string
+): Promise<number> {
+  const now = new Date();
+  if (isLocalFallbackMode()) {
+    const store = readLocalStore();
+    let count = 0;
+    const nowIso = now.toISOString();
+    for (const session of store.sessions) {
+      if (
+        session.userId === userId &&
+        !session.revokedAt &&
+        (!exceptSessionId || session.id !== exceptSessionId)
+      ) {
+        session.revokedAt = nowIso;
+        count++;
+      }
+    }
+    if (count > 0) {
+      writeLocalStore(store);
+    }
+    return count;
+  }
+
+  const res = await prisma.userSession.updateMany({
+    where: {
+      userId,
+      revokedAt: null,
+      ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
+    },
+    data: { revokedAt: now },
+  });
+  return res.count;
+}
+
+export async function destroyCurrentSession(options?: {
+  allDevices?: boolean;
+}): Promise<void> {
+  try {
+    const cookieStore = await cookies();
+    const iron = await getIronSession<IronSessionCookieData>(cookieStore, getIronSessionOptions());
+    const sid = iron.sid;
+    const uid = iron.uid;
+
+    if (options?.allDevices && uid) {
+      await revokeAllUserSessions(uid);
+    } else if (sid) {
+      if (isLocalFallbackMode()) {
+        const store = readLocalStore();
+        const target = store.sessions.find((s) => s.id === sid);
+        if (target && !target.revokedAt) {
+          target.revokedAt = new Date().toISOString();
+          writeLocalStore(store);
+        }
+      } else {
+        await prisma.userSession
+          .updateMany({
+            where: { id: sid, revokedAt: null },
+            data: { revokedAt: new Date() },
+          })
+          .catch(() => {});
+      }
+    }
+
+    iron.destroy();
+  } catch {
+    // Jika cookie lama tidak valid, tetap hapus cookie secara manual
+    const cookieStore = await cookies();
+    cookieStore.delete(SESSION_COOKIE_NAME);
+  }
+}
+
+export function canManageUnit(
+  role?: string | null,
+  adminUnit?: string | null,
+  contentUnit?: string | null
+): boolean {
   if (canApproveContent(role)) return true;
   return matchesAnyUnit(adminUnit, contentUnit);
 }
