@@ -1,14 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Smartphone,
   ZoomIn,
-  X,
   CheckCircle2,
 } from 'lucide-react';
+import MobileScreenLightbox from '@/components/MobileScreenLightbox';
 
 export interface MobileScreenItem {
   id: string;
@@ -123,18 +123,20 @@ const MOBILE_SCREENS: MobileScreenItem[] = [
 
 export default function SimakShowcaseClient() {
   const [activeIdx, setActiveIdx] = useState(0);
-  const [lightboxScreen, setLightboxScreen] = useState<MobileScreenItem | null>(null);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   const active = MOBILE_SCREENS[activeIdx];
-
-  useEffect(() => {
-    if (!lightboxScreen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxScreen(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxScreen]);
+  const lightboxSlides = useMemo(
+    () =>
+      MOBILE_SCREENS.map((s) => ({
+        id: s.id,
+        title: s.title,
+        badge: s.role,
+        badgeClass: s.roleBadgeClass,
+        image: s.image,
+      })),
+    []
+  );
 
   const prev = () =>
     setActiveIdx((cur) => (cur === 0 ? MOBILE_SCREENS.length - 1 : cur - 1));
@@ -218,7 +220,7 @@ export default function SimakShowcaseClient() {
               <div className="md:col-span-6 flex flex-col items-center">
                 <button
                   type="button"
-                  onClick={() => setLightboxScreen(active)}
+                  onClick={() => setLightboxIdx(activeIdx)}
                   className="group relative w-[230px] sm:w-[250px] rounded-[36px] border-[9px] border-brand-night bg-brand-night shadow-[0_24px_60px_rgba(6,26,46,0.22)] overflow-hidden focus:outline-none focus:ring-4 focus:ring-brand-blue/30"
                   aria-label={`Perbesar tampilan ${active.title}`}
                 >
@@ -305,12 +307,15 @@ export default function SimakShowcaseClient() {
                   <button
                     key={screen.id}
                     type="button"
-                    onClick={() => setActiveIdx(idx)}
-                    title={screen.title}
-                    className={`rounded-xl overflow-hidden border-2 transition-all bg-white ${
+                    onClick={() => {
+                      setActiveIdx(idx);
+                      setLightboxIdx(idx);
+                    }}
+                    title={`Perbesar ${screen.title}`}
+                    className={`group relative rounded-xl overflow-hidden border-2 transition-all bg-white ${
                       isActive
                         ? 'border-brand-blue ring-2 ring-brand-blue/25 scale-[1.03]'
-                        : 'border-slate-200 opacity-70 hover:opacity-100'
+                        : 'border-slate-200 opacity-75 hover:opacity-100'
                     }`}
                   >
                     <img
@@ -319,6 +324,9 @@ export default function SimakShowcaseClient() {
                       loading="lazy"
                       className="w-full h-auto block"
                     />
+                    <span className="absolute inset-0 bg-brand-night/0 group-hover:bg-brand-night/25 transition-colors flex items-center justify-center">
+                      <ZoomIn className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
+                    </span>
                   </button>
                 );
               })}
@@ -327,44 +335,15 @@ export default function SimakShowcaseClient() {
         </div>
       </div>
 
-      {/* Lightbox Modal Perbesar Screenshot */}
-      {lightboxScreen && (
-        <div
-          className="fixed inset-0 z-50 bg-brand-ink/85 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setLightboxScreen(null)}
-        >
-          <div
-            className="relative max-w-md w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxScreen(null)}
-              aria-label="Tutup pratinjau"
-              className="absolute top-3 right-3 z-10 p-2 rounded-full bg-brand-night/80 text-white hover:bg-brand-red transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="bg-slate-100 p-4 flex justify-center">
-              <img
-                src={lightboxScreen.image}
-                alt={lightboxScreen.title}
-                className="max-h-[72vh] w-auto rounded-2xl shadow-lg"
-              />
-            </div>
-            <div className="p-4 bg-white border-t border-slate-100">
-              <span
-                className={`inline-block text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border mb-1 ${lightboxScreen.roleBadgeClass}`}
-              >
-                {lightboxScreen.role}
-              </span>
-              <h4 className="font-bold text-brand-night text-sm sm:text-base">
-                {lightboxScreen.title}
-              </h4>
-            </div>
-          </div>
-        </div>
-      )}
+      <MobileScreenLightbox
+        slides={lightboxSlides}
+        activeIndex={lightboxIdx}
+        onClose={() => setLightboxIdx(null)}
+        onChangeIndex={(nextIndex) => {
+          setLightboxIdx(nextIndex);
+          setActiveIdx(nextIndex);
+        }}
+      />
     </section>
   );
 }
