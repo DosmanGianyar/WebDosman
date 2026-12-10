@@ -255,13 +255,6 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
                 </div>
               );
             })}
-
-            <Link
-              href="/berita"
-              className="ml-2 shrink-0 whitespace-nowrap px-5 py-2 rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white text-[13px] xl:text-sm font-semibold shadow-[0_6px_18px_rgba(1,146,220,0.25)] hover:shadow-[0_8px_22px_rgba(1,146,220,0.38)] hover:-translate-y-0.5 transition-all"
-            >
-              Warta Dosman
-            </Link>
           </div>
 
           {/* Mobile Menu Toggle */}
@@ -380,16 +373,9 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
 
             <div className="pt-3 flex gap-2">
               <Link
-                href="/berita"
-                onClick={() => setMobileOpen(false)}
-                className="flex-1 text-center py-2.5 rounded-xl bg-gradient-to-r from-brand-blue-dark to-brand-blue text-white text-sm font-semibold shadow-sm"
-              >
-                Warta Dosman
-              </Link>
-              <Link
                 href="/admin"
                 onClick={() => setMobileOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-brand-night text-white text-sm font-semibold"
+                className="flex-1 text-center px-4 py-2.5 rounded-xl bg-brand-night text-white text-sm font-semibold"
               >
                 Admin CMS
               </Link>
