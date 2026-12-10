@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { canApproveContent, canManageUnit, normalizeRole, requireAdmin } from '@/lib/auth';
+import {
+  getTodayDateInput,
+  isValidEventDateInput,
+  parseEventDateInput,
+  toDateInputValue,
+} from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
 import { getPosts } from '@/lib/data';
 
@@ -87,6 +93,36 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!isValidEventDateInput(body.eventStartDate)) {
+      return NextResponse.json(
+        { error: 'Format tanggal mulai kegiatan tidak valid' },
+        { status: 400 }
+      );
+    }
+    if (!isValidEventDateInput(body.eventEndDate)) {
+      return NextResponse.json(
+        { error: 'Format tanggal selesai kegiatan tidak valid' },
+        { status: 400 }
+      );
+    }
+
+    const parsedStartDate =
+      parseEventDateInput(body.eventStartDate) || parseEventDateInput(getTodayDateInput());
+    let parsedEndDate = parseEventDateInput(body.eventEndDate);
+    if (parsedStartDate && parsedEndDate && parsedEndDate.getTime() < parsedStartDate.getTime()) {
+      return NextResponse.json(
+        { error: 'Tanggal selesai kegiatan tidak boleh sebelum tanggal mulai.' },
+        { status: 400 }
+      );
+    }
+    if (
+      parsedStartDate &&
+      parsedEndDate &&
+      toDateInputValue(parsedStartDate) === toDateInputValue(parsedEndDate)
+    ) {
+      parsedEndDate = null;
+    }
+
     const authorLabel =
       role === 'kontributor_siswa' && unit
         ? `${admin.name} (${unit})`
@@ -95,6 +131,8 @@ export async function POST(req: Request) {
     const publishedAtIso = body.publishedAt
       ? new Date(body.publishedAt).toISOString()
       : new Date().toISOString();
+    const eventStartIso = parsedStartDate ? parsedStartDate.toISOString() : null;
+    const eventEndIso = parsedEndDate ? parsedEndDate.toISOString() : null;
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -110,6 +148,8 @@ export async function POST(req: Request) {
         category,
         coverImage,
         status,
+        eventStartDate: eventStartIso,
+        eventEndDate: eventEndIso,
         publishedAt: publishedAtIso,
         authorId: admin.userId,
         authorName: authorLabel,
@@ -141,6 +181,8 @@ export async function POST(req: Request) {
         reviewedBy,
         reviewNote: '',
         unit,
+        eventStartDate: parsedStartDate,
+        eventEndDate: parsedEndDate,
         publishedAt: new Date(publishedAtIso),
       },
     });
@@ -149,6 +191,8 @@ export async function POST(req: Request) {
       {
         post: {
           ...post,
+          eventStartDate: post.eventStartDate ? post.eventStartDate.toISOString() : null,
+          eventEndDate: post.eventEndDate ? post.eventEndDate.toISOString() : null,
           publishedAt: post.publishedAt.toISOString(),
         },
       },

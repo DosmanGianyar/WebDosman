@@ -5,20 +5,9 @@ import { ArrowLeft, Calendar, Tag } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { getMenuTree, getPostBySlug, getPosts, getSiteSettings } from '@/lib/data';
+import { formatEventDateRange } from '@/lib/eventDate';
 
 export const dynamic = 'force-dynamic';
-
-function formatDateID(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export default async function BeritaDetailPage({
   params,
@@ -61,7 +50,7 @@ export default async function BeritaDetailPage({
                 </span>
                 <span className="inline-flex items-center gap-1 text-slate-500">
                   <Calendar className="w-3.5 h-3.5" />
-                  {formatDateID(post.publishedAt)}
+                  {formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}
                 </span>
               </div>
               <h1 className="text-2xl sm:text-4xl font-bold text-[#16163f] leading-tight">
@@ -116,7 +105,9 @@ export default async function BeritaDetailPage({
                       <h3 className="text-sm font-semibold text-[#16163f] line-clamp-2 group-hover:text-[#058fd3]">
                         {item.title}
                       </h3>
-                      <p className="text-xs text-slate-500">{formatDateID(item.publishedAt)}</p>
+                      <p className="text-xs text-slate-500">
+                        {formatEventDateRange(item.eventStartDate, item.eventEndDate, item.publishedAt)}
+                      </p>
                     </div>
                   </Link>
                 ))}

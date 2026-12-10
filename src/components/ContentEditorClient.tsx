@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
+  Calendar,
   Check,
   Clock3,
   Eye,
@@ -23,6 +24,11 @@ import {
   POST_CATEGORIES_SETTING_KEY,
   sanitizeCategoryList,
 } from '@/lib/categories';
+import {
+  formatEventDateRange,
+  getTodayDateInput,
+  toDateInputValue,
+} from '@/lib/eventDate';
 
 type ContentStatus = 'draft' | 'pending' | 'published';
 type PreviewMode = 'edit' | 'preview';
@@ -32,6 +38,8 @@ interface ContentDraft {
   title: string;
   category: string;
   customCategory: string;
+  eventStartDate?: string;
+  eventEndDate?: string;
   excerpt: string;
   coverImage: string;
   content: string;
@@ -80,6 +88,7 @@ export default function ContentEditorClient({
 }: ContentEditorClientProps) {
   const router = useRouter();
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
+  const basePath = canApprove ? '/admin' : '/kontributor';
   const isEditing = Boolean(initialPost);
   const storageKey = `dosman-content-editor:${initialPost?.id ?? 'new'}:${adminUserId}`;
   const [categories, setCategories] = useState<string[]>(() =>
@@ -112,6 +121,14 @@ export default function ContentEditorClient({
     return initialPost && !baseList.includes(initialPost.category) ? initialPost.category : '';
   });
   const [excerpt, setExcerpt] = useState(initialPost?.excerpt ?? '');
+  const [eventStartDate, setEventStartDate] = useState(
+    () =>
+      toDateInputValue(initialPost?.eventStartDate || initialPost?.publishedAt) ||
+      getTodayDateInput()
+  );
+  const [eventEndDate, setEventEndDate] = useState(() =>
+    toDateInputValue(initialPost?.eventEndDate)
+  );
   const [coverImage, setCoverImage] = useState(initialPost?.coverImage || DEFAULT_COVER);
   const [content, setContent] = useState(initialPost?.content ?? '');
   const [status, setStatus] = useState<ContentStatus>(initialStatus);
@@ -155,6 +172,8 @@ export default function ContentEditorClient({
           title,
           category,
           customCategory,
+          eventStartDate,
+          eventEndDate,
           excerpt,
           coverImage,
           content,
@@ -168,7 +187,7 @@ export default function ContentEditorClient({
       }
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [category, content, coverImage, customCategory, excerpt, hydrated, recoveryDraft, status, storageKey, title]);
+  }, [category, content, coverImage, customCategory, eventEndDate, eventStartDate, excerpt, hydrated, recoveryDraft, status, storageKey, title]);
 
   const dismissRecovery = () => {
     setRecoveryDraft(null);
@@ -184,6 +203,8 @@ export default function ContentEditorClient({
     setTitle(recoveryDraft.title);
     setCategory(recoveryDraft.category);
     setCustomCategory(recoveryDraft.customCategory || '');
+    if (recoveryDraft.eventStartDate) setEventStartDate(recoveryDraft.eventStartDate);
+    if (recoveryDraft.eventEndDate !== undefined) setEventEndDate(recoveryDraft.eventEndDate || '');
     setExcerpt(recoveryDraft.excerpt);
     setCoverImage(recoveryDraft.coverImage);
     setContent(recoveryDraft.content);
@@ -224,6 +245,14 @@ export default function ContentEditorClient({
       setError('Pilih kategori atau isi kategori lainnya.');
       return;
     }
+    if (!eventStartDate) {
+      setError('Tanggal mulai kegiatan wajib diisi.');
+      return;
+    }
+    if (eventEndDate && eventStartDate && eventEndDate < eventStartDate) {
+      setError('Tanggal selesai kegiatan tidak boleh sebelum tanggal mulai.');
+      return;
+    }
     if (!plainContent) {
       setError('Isi konten wajib diisi.');
       return;
@@ -238,6 +267,8 @@ export default function ContentEditorClient({
         body: JSON.stringify({
           title: title.trim(),
           category: effectiveCategory,
+          eventStartDate,
+          eventEndDate: eventEndDate || null,
           excerpt: excerpt.trim(),
           coverImage,
           status: nextStatus,
@@ -284,7 +315,7 @@ export default function ContentEditorClient({
         console.warn('Tidak dapat membersihkan draf lokal setelah menyimpan:', storageError);
       }
       if (!postId) {
-        router.replace(`/admin/konten/baru?edit=${savedPost.id}`);
+        router.replace(`${basePath}/konten/baru?edit=${savedPost.id}`);
       }
     } catch {
       setError('Koneksi gagal saat menyimpan konten. Perubahan lokal tetap tersedia.');
@@ -303,12 +334,13 @@ export default function ContentEditorClient({
           <span className="rounded-full bg-sky-50 px-3 py-1 font-semibold text-sky-800">
             {effectiveCategory || 'Kategori'}
           </span>
-          <span className="text-slate-500">
-            {new Date().toLocaleDateString('id-ID', {
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
+          <span className="inline-flex items-center gap-1 text-slate-500">
+            <Calendar className="h-3.5 w-3.5" />
+            {formatEventDateRange(
+              eventStartDate ? `${eventStartDate}T12:00:00+08:00` : null,
+              eventEndDate ? `${eventEndDate}T12:00:00+08:00` : null,
+              new Date().toISOString()
+            )}
           </span>
         </div>
         <h1 className="text-2xl font-bold leading-tight text-[#061A2E] sm:text-4xl">
@@ -338,9 +370,9 @@ export default function ContentEditorClient({
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,#EBF7FF_0%,#F8FBFF_35%,#F4F6F9_100%)] text-slate-800">
       <header className="sticky top-0 z-30 bg-[#061A2E] text-white shadow-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
-          <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-semibold hover:text-[#FFE066]">
+          <Link href={basePath} className="inline-flex items-center gap-2 text-sm font-semibold hover:text-[#FFE066]">
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Kembali ke CMS</span>
+            <span className="hidden sm:inline">{canApprove ? 'Kembali ke CMS' : 'Kembali ke Portal'}</span>
             <span className="sm:hidden">Kembali</span>
           </Link>
           <div className="min-w-0 text-center">
@@ -509,6 +541,44 @@ export default function ContentEditorClient({
                   </div>
                 </div>
 
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="content-event-start" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                      Tanggal kegiatan (Dari) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="content-event-start"
+                      type="date"
+                      required
+                      value={eventStartDate}
+                      onChange={(event) => {
+                        const val = event.target.value;
+                        setEventStartDate(val);
+                        if (eventEndDate && val && eventEndDate < val) {
+                          setEventEndDate('');
+                        }
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="content-event-end" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                      Tanggal selesai (Sampai — opsional)
+                    </label>
+                    <input
+                      id="content-event-end"
+                      type="date"
+                      min={eventStartDate || undefined}
+                      value={eventEndDate}
+                      onChange={(event) => setEventEndDate(event.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Kosongkan jika kegiatan berlangsung 1 hari. Urutan konten mengikuti tanggal kegiatan.
+                    </p>
+                  </div>
+                </div>
+
                 <div>
                   <label htmlFor="content-excerpt" className="mb-1.5 flex items-center justify-between text-sm font-semibold text-slate-700">
                     <span>Ringkasan berita</span>
@@ -602,8 +672,8 @@ export default function ContentEditorClient({
             </div>
 
             <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
-              <Link href="/admin" className="text-center text-sm font-semibold text-slate-500 hover:text-[#058fd3]">
-                Batal dan kembali ke CMS
+              <Link href={basePath} className="text-center text-sm font-semibold text-slate-500 hover:text-[#058fd3]">
+                {canApprove ? 'Batal dan kembali ke CMS' : 'Batal dan kembali ke Portal'}
               </Link>
               <div className="flex flex-wrap justify-end gap-2">
                 {canApprove && (

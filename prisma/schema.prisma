@@ -41,14 +41,17 @@ model Post {
   status      String   @default("published")
   authorId    Int?
   authorName  String   @default("Admin DOSMAN")
-  reviewedBy  String   @default("")
-  reviewNote  String   @default("") @db.Text
-  publishedAt DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  unit        String   @default("")
+  reviewedBy     String    @default("")
+  reviewNote     String    @default("") @db.Text
+  eventStartDate DateTime?
+  eventEndDate   DateTime?
+  publishedAt    DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  unit           String    @default("")
 
   @@index([status, publishedAt])
+  @@index([status, eventStartDate, publishedAt])
   @@index([category])
 }
 

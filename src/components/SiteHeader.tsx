@@ -148,12 +148,12 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               <Globe className="w-3.5 h-3.5" />
             </Link>
             <Link
-              href="/admin"
-              title="Portal Admin CMS"
+              href="/login"
+              title="Portal Pengelola & Kontributor"
               className="inline-flex items-center gap-1.5 rounded-full bg-brand-gold/15 text-brand-gold-light border border-brand-gold/30 hover:bg-brand-gold hover:text-brand-ink px-3 py-1 text-[11px] font-semibold transition-all"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Admin</span>
+              <span className="hidden sm:inline">Portal</span>
             </Link>
           </div>
         </div>
@@ -373,11 +373,11 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
 
             <div className="pt-3 flex gap-2">
               <Link
-                href="/admin"
+                href="/login"
                 onClick={() => setMobileOpen(false)}
                 className="flex-1 text-center px-4 py-2.5 rounded-xl bg-brand-night text-white text-sm font-semibold"
               >
-                Admin CMS
+                Portal Login CMS
               </Link>
             </div>
           </div>

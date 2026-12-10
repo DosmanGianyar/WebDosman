@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { canApproveContent, canManageUnit, requireAdmin } from '@/lib/auth';
+import {
+  isValidEventDateInput,
+  parseEventDateInput,
+  toDateInputValue,
+} from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
 
 function resolvePostUnit(post: { unit?: string | null; authorName?: string | null }): string {
@@ -36,7 +41,14 @@ export async function GET(
   if (!post) {
     return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
   }
-  return NextResponse.json({ post });
+  return NextResponse.json({
+    post: {
+      ...post,
+      eventStartDate: post.eventStartDate ? post.eventStartDate.toISOString() : null,
+      eventEndDate: post.eventEndDate ? post.eventEndDate.toISOString() : null,
+      publishedAt: post.publishedAt.toISOString(),
+    },
+  });
 }
 
 export async function PUT(
@@ -57,6 +69,19 @@ export async function PUT(
   try {
     const body = await req.json();
     const isApprover = canApproveContent(admin.role);
+
+    if (body.eventStartDate !== undefined && !isValidEventDateInput(body.eventStartDate)) {
+      return NextResponse.json(
+        { error: 'Format tanggal mulai kegiatan tidak valid' },
+        { status: 400 }
+      );
+    }
+    if (body.eventEndDate !== undefined && !isValidEventDateInput(body.eventEndDate)) {
+      return NextResponse.json(
+        { error: 'Format tanggal selesai kegiatan tidak valid' },
+        { status: 400 }
+      );
+    }
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -128,6 +153,32 @@ export async function PUT(
           : existing.reviewedBy
         : existing.reviewedBy;
 
+      const nextStartDate =
+        body.eventStartDate !== undefined
+          ? parseEventDateInput(body.eventStartDate)
+          : existing.eventStartDate
+            ? parseEventDateInput(existing.eventStartDate)
+            : null;
+      let nextEndDate =
+        body.eventEndDate !== undefined
+          ? parseEventDateInput(body.eventEndDate)
+          : existing.eventEndDate
+            ? parseEventDateInput(existing.eventEndDate)
+            : null;
+      if (nextStartDate && nextEndDate && nextEndDate.getTime() < nextStartDate.getTime()) {
+        return NextResponse.json(
+          { error: 'Tanggal selesai kegiatan tidak boleh sebelum tanggal mulai.' },
+          { status: 400 }
+        );
+      }
+      if (
+        nextStartDate &&
+        nextEndDate &&
+        toDateInputValue(nextStartDate) === toDateInputValue(nextEndDate)
+      ) {
+        nextEndDate = null;
+      }
+
       const updated = {
         ...existing,
         ...(title ? { title } : {}),
@@ -139,6 +190,8 @@ export async function PUT(
         unit: requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '',
         reviewNote,
         reviewedBy,
+        eventStartDate: nextStartDate ? nextStartDate.toISOString() : null,
+        eventEndDate: nextEndDate ? nextEndDate.toISOString() : null,
         publishedAt:
           isApprover && status === 'published' && existing.status !== 'published'
             ? new Date().toISOString()
@@ -220,6 +273,28 @@ export async function PUT(
         : existing.reviewedBy
       : existing.reviewedBy;
 
+    const nextStartDate =
+      body.eventStartDate !== undefined
+        ? parseEventDateInput(body.eventStartDate)
+        : existing.eventStartDate;
+    let nextEndDate =
+      body.eventEndDate !== undefined
+        ? parseEventDateInput(body.eventEndDate)
+        : existing.eventEndDate;
+    if (nextStartDate && nextEndDate && nextEndDate.getTime() < nextStartDate.getTime()) {
+      return NextResponse.json(
+        { error: 'Tanggal selesai kegiatan tidak boleh sebelum tanggal mulai.' },
+        { status: 400 }
+      );
+    }
+    if (
+      nextStartDate &&
+      nextEndDate &&
+      toDateInputValue(nextStartDate) === toDateInputValue(nextEndDate)
+    ) {
+      nextEndDate = null;
+    }
+
     const post = await prisma.post.update({
       where: { id: numId },
       data: {
@@ -232,6 +307,11 @@ export async function PUT(
         unit: finalUnit,
         reviewNote,
         reviewedBy,
+        ...(body.eventStartDate !== undefined ? { eventStartDate: nextStartDate } : {}),
+        ...(body.eventEndDate !== undefined ||
+        (nextEndDate === null && existing.eventEndDate !== null)
+          ? { eventEndDate: nextEndDate }
+          : {}),
         ...(isApprover && status === 'published' && existing.status !== 'published'
           ? { publishedAt: new Date() }
           : {}),
@@ -241,6 +321,8 @@ export async function PUT(
     return NextResponse.json({
       post: {
         ...post,
+        eventStartDate: post.eventStartDate ? post.eventStartDate.toISOString() : null,
+        eventEndDate: post.eventEndDate ? post.eventEndDate.toISOString() : null,
         publishedAt: post.publishedAt.toISOString(),
       },
     });

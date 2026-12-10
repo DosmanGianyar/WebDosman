@@ -4,20 +4,9 @@ import { Calendar, Search, ArrowRight, Newspaper } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { getMenuTree, getPosts, getSiteSettings } from '@/lib/data';
+import { formatEventDateRange } from '@/lib/eventDate';
 
 export const dynamic = 'force-dynamic';
-
-function formatDateID(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export default async function BeritaListPage({
   searchParams,
@@ -148,7 +137,7 @@ export default async function BeritaListPage({
                         </div>
                         <span className="text-slate-500 inline-flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          {formatDateID(post.publishedAt)}
+                          {formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}
                         </span>
                       </div>
                       <Link href={`/berita/${post.slug}`}>

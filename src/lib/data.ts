@@ -1,4 +1,5 @@
 import wpSeedRaw from '@/data/wp-seed.json';
+import { comparePostsByEventDate } from './eventDate';
 import { isLocalFallbackMode, readLocalStore } from './localStore';
 import { prisma } from './prisma';
 
@@ -18,6 +19,8 @@ export interface PostDTO {
   category: string;
   coverImage: string;
   status: string;
+  eventStartDate?: string | null;
+  eventEndDate?: string | null;
   publishedAt: string;
   authorId?: number | null;
   authorName?: string;
@@ -191,11 +194,11 @@ export async function getPosts(options?: {
               }
             : {}),
         },
-        orderBy: { publishedAt: 'desc' },
-        take: limit,
+        orderBy: [{ eventStartDate: 'desc' }, { publishedAt: 'desc' }],
+        take: Math.max(limit * 3, 500),
       });
       if (rows.length > 0 || options?.includeDrafts || cat || q) {
-        return rows.map((r) => ({
+        const mapped: PostDTO[] = rows.map((r) => ({
           id: r.id,
           slug: r.slug,
           title: r.title,
@@ -206,6 +209,8 @@ export async function getPosts(options?: {
           category: r.category,
           coverImage: r.coverImage,
           status: r.status,
+          eventStartDate: r.eventStartDate ? r.eventStartDate.toISOString() : null,
+          eventEndDate: r.eventEndDate ? r.eventEndDate.toISOString() : null,
           publishedAt: r.publishedAt.toISOString(),
           authorId: r.authorId,
           authorName: r.authorName,
@@ -213,6 +218,8 @@ export async function getPosts(options?: {
           reviewNote: r.reviewNote,
           unit: (r as typeof r & { unit?: string }).unit || '',
         }));
+        mapped.sort(comparePostsByEventDate);
+        return mapped.slice(0, limit);
       }
     } catch {
       // Fallback ke store lokal jika MariaDB gagal
@@ -230,6 +237,8 @@ export async function getPosts(options?: {
     category: p.category,
     coverImage: p.coverImage,
     status: p.status,
+    eventStartDate: p.eventStartDate ?? null,
+    eventEndDate: p.eventEndDate ?? null,
     publishedAt: p.publishedAt,
     authorId: p.authorId,
     authorName: p.authorName,
@@ -240,7 +249,7 @@ export async function getPosts(options?: {
   if (!options?.includeDrafts) {
     items = items.filter((i) => i.status === 'published');
   }
-  items.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  items.sort(comparePostsByEventDate);
   if (cat && cat !== 'Semua') {
     items = items.filter((i) => i.category.toLowerCase() === cat.toLowerCase());
   }
@@ -267,6 +276,8 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           category: r.category,
           coverImage: r.coverImage,
           status: r.status,
+          eventStartDate: r.eventStartDate ? r.eventStartDate.toISOString() : null,
+          eventEndDate: r.eventEndDate ? r.eventEndDate.toISOString() : null,
           publishedAt: r.publishedAt.toISOString(),
           authorId: r.authorId,
           authorName: r.authorName,

@@ -12,10 +12,17 @@ export default async function NewContentPage({
   searchParams: Promise<{ edit?: string }>;
 }) {
   const session = await getAdminSession();
-  if (!session) redirect('/admin/login');
+  if (!session) redirect('/login');
 
   const role = normalizeRole(session.role);
   const { edit } = await searchParams;
+  if (!canApproveContent(role)) {
+    redirect(
+      edit
+        ? `/kontributor/konten/baru?edit=${encodeURIComponent(edit)}`
+        : '/kontributor/konten/baru'
+    );
+  }
   let initialPost: PostDTO | null = null;
 
   const [settings, postsRaw] = await Promise.all([

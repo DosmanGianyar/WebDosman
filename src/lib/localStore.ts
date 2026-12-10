@@ -28,6 +28,8 @@ export interface LocalPostRecord {
   category: string;
   coverImage: string;
   status: string;
+  eventStartDate?: string | null;
+  eventEndDate?: string | null;
   publishedAt: string;
   authorId: number | null;
   authorName: string;
@@ -130,6 +132,8 @@ function buildInitialStore(): LocalCmsStoreData {
     category: p.category || 'Berita',
     coverImage: p.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png',
     status: p.status || 'published',
+    eventStartDate: null,
+    eventEndDate: null,
     publishedAt: p.publishedAt || now,
     authorId: null,
     authorName: 'Admin DOSMAN',

@@ -187,11 +187,11 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             ))}
             <li className="pt-2">
               <Link
-                href="/admin"
+                href="/login"
                 className="inline-flex items-center gap-1.5 font-semibold text-brand-night hover:text-brand-blue transition-colors"
               >
                 <Lock className="w-3.5 h-3.5 text-brand-gold-dark shrink-0" />
-                <span>Login Admin Website (CMS)</span>
+                <span>Login Portal Website (Admin &amp; Siswa)</span>
               </Link>
             </li>
           </ul>

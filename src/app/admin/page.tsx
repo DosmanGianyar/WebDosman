@@ -11,11 +11,14 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPage() {
   const session = await getAdminSession();
   if (!session) {
-    redirect('/admin/login');
+    redirect('/login');
   }
 
   const role = normalizeRole(session.role);
   const canApprove = canApproveContent(role);
+  if (!canApprove) {
+    redirect('/kontributor');
+  }
   const localMode = isLocalFallbackMode();
 
   const [posts, galleries, settings, subscribersRaw, usersRaw] = await Promise.all([

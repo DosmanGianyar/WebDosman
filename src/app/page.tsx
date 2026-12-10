@@ -11,20 +11,9 @@ import {
   MarsAudioPlayer,
 } from '@/components/HomeClientSections';
 import { getHomeData } from '@/lib/data';
+import { formatEventDateRange } from '@/lib/eventDate';
 
 export const dynamic = 'force-dynamic';
-
-function formatDateID(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export default async function HomePage() {
   const { settings, posts, galleries, apps, menus } = await getHomeData();
@@ -297,7 +286,7 @@ export default async function HomePage() {
                           </span>
                           <span className="text-slate-500 font-medium inline-flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
-                            {formatDateID(post.publishedAt)}
+                            {formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}
                           </span>
                         </div>
 
