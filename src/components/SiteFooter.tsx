@@ -140,12 +140,14 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             {[
               { label: 'Sejarah Sekolah', href: '/halaman/sejarah' },
               { label: 'Visi & Misi', href: '/halaman/visi-misi' },
-              { label: 'Kurikulum & Intrakulikuler', href: '/halaman/intrakulikuler' },
-              { label: 'Tata Tertib & Kesiswaan', href: '/halaman/tata-tertib' },
               { label: 'Sarana Sekolah', href: '/halaman/sarana' },
               { label: 'Laboratorium & Prasarana', href: '/halaman/prasarana' },
-              { label: 'SPMB / PPDB Dosman', href: '/halaman/sistem-penerimaan-murid-baru' },
+              { label: 'Prestasi Siswa', href: '/berita?kategori=Prestasi' },
               { label: 'Galeri Dokumentasi', href: '/galeri' },
+              // Dinonaktifkan sementara sampai diperlukan kembali:
+              // { label: 'Kurikulum & Intrakulikuler', href: '/halaman/intrakulikuler' },
+              // { label: 'Tata Tertib & Kesiswaan', href: '/halaman/tata-tertib' },
+              // { label: 'SPMB / PPDB Dosman', href: '/halaman/sistem-penerimaan-murid-baru' },
             ].map((item) => (
               <li key={item.label}>
                 <Link
@@ -168,11 +170,11 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
           <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-4" />
           <ul className="space-y-2 text-xs sm:text-sm">
             {[
-              { label: 'Login Guru (e-Learning)', href: 'https://lms.sman1-gianyar.sch.id/' },
-              { label: 'Login Perpustakaan (e-Pustaka)', href: 'https://pustaka.sman1-gianyar.sch.id/' },
-              { label: 'Login Bimbingan Konseling (SIMAK)', href: 'https://sims.sman1-gianyar.sch.id/' },
-              { label: 'Login Bendahara / e-Rapor', href: 'http://36.93.15.146:8240/' },
-              { label: 'Login Siswa (SIMAK DOSMAN)', href: 'https://sims.sman1-gianyar.sch.id/' },
+              { label: 'Login SIMAK DOSMAN (Guru, Siswa & BK)', href: 'https://sims.sman1-gianyar.sch.id/' },
+              // Dinonaktifkan sementara sampai diperlukan kembali:
+              // { label: 'Login Guru (e-Learning)', href: 'https://lms.sman1-gianyar.sch.id/' },
+              // { label: 'Login Perpustakaan (e-Pustaka)', href: 'https://pustaka.sman1-gianyar.sch.id/' },
+              // { label: 'Login Bendahara / e-Rapor', href: 'http://36.93.15.146:8240/' },
             ].map((item) => (
               <li key={item.label}>
                 <a
