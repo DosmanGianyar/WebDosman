@@ -193,7 +193,7 @@ export default async function StaticPageView({
         <SiteHeader settings={settings} menus={getMenuTree()} />
 
         <main className="flex-1 bg-[#f8fafc] py-8 sm:py-10">
-          <div className="max-w-6xl mx-auto px-4 space-y-5">
+          <div className="max-w-7xl mx-auto px-4 space-y-5">
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-blue-dark hover:text-brand-blue transition-colors"

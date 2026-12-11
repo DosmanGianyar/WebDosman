@@ -44,8 +44,8 @@ function OrgCard({
       }}
       className={`group relative rounded-2xl bg-white border transition-all duration-300 cursor-pointer flex flex-col items-center text-center overflow-hidden ${
         variant === 'principal'
-          ? 'border-brand-blue/40 ring-2 ring-brand-gold/30 shadow-[0_20px_48px_-14px_rgba(1,95,145,0.22)] hover:-translate-y-1 p-6 sm:p-7 max-w-sm w-full mx-auto'
-          : 'border-slate-200/90 shadow-[0_12px_30px_-12px_rgba(6,26,46,0.10)] hover:border-brand-blue/45 hover:-translate-y-1 hover:shadow-[0_18px_40px_-12px_rgba(1,146,220,0.20)] p-5 h-full'
+          ? 'border-brand-blue/40 ring-2 ring-brand-gold/30 shadow-[0_20px_48px_-14px_rgba(1,95,145,0.22)] hover:-translate-y-1 p-6 sm:p-7 max-w-md w-full mx-auto'
+          : 'border-slate-200/90 shadow-[0_12px_30px_-12px_rgba(6,26,46,0.10)] hover:border-brand-blue/45 hover:-translate-y-1 hover:shadow-[0_18px_40px_-12px_rgba(1,146,220,0.20)] px-3.5 py-5 sm:px-4 h-full'
       }`}
     >
       {/* Top gradient trim */}
@@ -101,8 +101,13 @@ function OrgCard({
       <div className="space-y-1 flex-1 flex flex-col justify-between w-full">
         <div className="space-y-1">
           <h3
-            className={`font-bold text-brand-night leading-snug group-hover:text-brand-blue transition-colors ${
-              variant === 'principal' ? 'text-base sm:text-lg' : 'text-sm sm:text-[15px]'
+            title={member.name || undefined}
+            className={`font-bold text-brand-night leading-snug group-hover:text-brand-blue transition-colors whitespace-nowrap truncate ${
+              variant === 'principal'
+                ? 'text-base sm:text-lg'
+                : (member.name || '').length > 24
+                  ? 'text-[13px] xl:text-[13.5px] tracking-tight'
+                  : 'text-[13.5px] xl:text-sm'
             }`}
           >
             {member.name || '-'}
@@ -149,7 +154,7 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
   }, [selected]);
 
   return (
-    <div className="relative rounded-3xl bg-gradient-to-b from-[#F4F9FF] via-white to-[#F7FBFF] border border-slate-200/90 shadow-[0_24px_60px_-18px_rgba(6,26,46,0.10)] overflow-hidden p-5 sm:p-8 lg:p-10">
+    <div className="relative rounded-3xl bg-gradient-to-b from-[#F4F9FF] via-white to-[#F7FBFF] border border-slate-200/90 shadow-[0_24px_60px_-18px_rgba(6,26,46,0.10)] overflow-hidden p-4 sm:p-6 lg:p-8">
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none bg-patra-light opacity-50"
@@ -220,7 +225,7 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
                   : data.vicePrincipals.length === 2
                   ? 'lg:grid-cols-2 max-w-3xl mx-auto'
                   : 'lg:grid-cols-4'
-              } gap-5 lg:pt-6`}
+              } gap-4 lg:pt-6`}
             >
               {data.vicePrincipals.map((vp) => (
                 <div key={vp.id} className="relative">
