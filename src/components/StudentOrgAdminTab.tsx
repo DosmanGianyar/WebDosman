@@ -50,6 +50,7 @@ export default function StudentOrgAdminTab({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [rosterSearch, setRosterSearch] = useState('');
 
   const isMpk = data.orgType === 'mpk';
   const isEkstra = data.orgType === 'ekstra';
@@ -70,8 +71,21 @@ export default function StudentOrgAdminTab({
         advisors: editingArchive.advisors,
         executives: editingArchive.executives,
         divisions: editingArchive.divisions,
+        rosterMembers: editingArchive.rosterMembers || [],
       }
     : data;
+
+  const rosterList = Array.isArray(workingData.rosterMembers) ? workingData.rosterMembers : [];
+  const filteredRosterEntries = rosterList
+    .map((member, idx) => ({ member, idx }))
+    .filter(({ member }) => {
+      const q = rosterSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        member.name.toLowerCase().includes(q) ||
+        (member.className || '').toLowerCase().includes(q)
+      );
+    });
 
   function updateWorkingData(updater: (cur: StudentOrgData) => StudentOrgData) {
     setData((prev) => {
@@ -91,6 +105,7 @@ export default function StudentOrgAdminTab({
         advisors: target.advisors,
         executives: target.executives,
         divisions: target.divisions,
+        rosterMembers: target.rosterMembers || [],
       };
       const updated = updater(asOrg);
       return {
@@ -107,6 +122,7 @@ export default function StudentOrgAdminTab({
                 advisors: updated.advisors,
                 executives: updated.executives,
                 divisions: updated.divisions,
+                rosterMembers: updated.rosterMembers || [],
               }
             : a
         ),
@@ -798,6 +814,43 @@ export default function StudentOrgAdminTab({
 
                 {div.members.map((m, mIdx) => (
                   <div key={m.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+                        {m.photoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover object-top" />
+                        ) : (
+                          <span className="text-[10px] font-bold text-slate-400">
+                            {(m.name || 'A').slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <label
+                        title="Upload Foto Anggota"
+                        className="cursor-pointer rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-sky-50 hover:text-brand-blue-dark transition-colors"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const url = await uploadPhoto(f);
+                              updateDivision(dIdx, {
+                                members: div.members.map((x, j) =>
+                                  j === mIdx ? { ...x, photoUrl: url } : x
+                                ),
+                              });
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Gagal unggah foto');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                     <input
                       type="text"
                       value={m.name}
@@ -855,6 +908,153 @@ export default function StudentOrgAdminTab({
           ))}
         </div>
       </div>
+
+      {/* Daftar Anggota Ekstrakurikuler (Upload Foto per Anggota) */}
+      {isEkstra && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Daftar Anggota Ekstrakurikuler ({rosterList.length} Siswa)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Operator Web dapat mengunggah foto profil setiap anggota agar tampil di halaman ekstrakurikuler. Jangan lupa klik <strong>Simpan Bagan</strong> setelah mengunggah foto.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {rosterList.length > 5 && (
+                <input
+                  type="text"
+                  value={rosterSearch}
+                  onChange={(e) => setRosterSearch(e.target.value)}
+                  placeholder="Cari nama/kelas..."
+                  className="w-44 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs focus:bg-white focus:border-brand-blue focus:outline-none"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  updateWorkingData((prev) => ({
+                    ...prev,
+                    rosterMembers: [
+                      ...(Array.isArray(prev.rosterMembers) ? prev.rosterMembers : []),
+                      {
+                        id: `roster-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        roleTitle: 'Anggota',
+                        name: '',
+                        className: '',
+                        photoUrl: '',
+                      },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-semibold text-brand-blue-dark hover:bg-sky-100"
+              >
+                <Plus className="w-3.5 h-3.5" /> Tambah Anggota
+              </button>
+            </div>
+          </div>
+
+          {rosterList.length === 0 ? (
+            <p className="text-xs text-slate-500 italic">
+              Belum ada daftar anggota. Klik &ldquo;Tambah Anggota&rdquo; atau sinkronkan anggota dari SIMAK DOSMAN.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[480px] overflow-y-auto pr-1">
+              {filteredRosterEntries.map(({ member, idx }) => (
+                <div
+                  key={member.id}
+                  className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
+                >
+                  <div className="w-11 h-11 rounded-full overflow-hidden bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                    {member.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={member.photoUrl}
+                        alt={member.name}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-xs font-bold text-slate-400">
+                        {(member.name || 'A').slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <input
+                      type="text"
+                      value={member.name}
+                      onChange={(e) =>
+                        updateWorkingData((prev) => ({
+                          ...prev,
+                          rosterMembers: (prev.rosterMembers || []).map((x, j) =>
+                            j === idx ? { ...x, name: e.target.value } : x
+                          ),
+                        }))
+                      }
+                      placeholder="Nama Anggota"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={member.className}
+                        onChange={(e) =>
+                          updateWorkingData((prev) => ({
+                            ...prev,
+                            rosterMembers: (prev.rosterMembers || []).map((x, j) =>
+                              j === idx ? { ...x, className: e.target.value } : x
+                            ),
+                          }))
+                        }
+                        placeholder="Kelas"
+                        className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                      />
+                      <label className="inline-flex items-center gap-1 cursor-pointer rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-brand-blue-dark hover:bg-sky-100">
+                        <Upload className="w-3 h-3" />
+                        <span>{member.photoUrl ? 'Ganti Foto' : 'Upload Foto'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const url = await uploadPhoto(f);
+                              updateWorkingData((prev) => ({
+                                ...prev,
+                                rosterMembers: (prev.rosterMembers || []).map((x, j) =>
+                                  j === idx ? { ...x, photoUrl: url } : x
+                                ),
+                              }));
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'Gagal unggah foto');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateWorkingData((prev) => ({
+                        ...prev,
+                        rosterMembers: (prev.rosterMembers || []).filter((_, j) => j !== idx),
+                      }))
+                    }
+                    className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 shrink-0"
+                    title="Hapus anggota"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

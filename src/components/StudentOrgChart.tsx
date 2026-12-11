@@ -103,6 +103,7 @@ export default function StudentOrgChart({
 }: StudentOrgChartProps) {
   const [selected, setSelected] = useState<StudentOrgMember | null>(null);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('current');
+  const [rosterSearch, setRosterSearch] = useState<string>('');
 
   const archives = data.archives || [];
   const selectedArchive =
@@ -121,8 +122,18 @@ export default function StudentOrgChart({
         advisors: selectedArchive.advisors,
         executives: selectedArchive.executives,
         divisions: selectedArchive.divisions,
+        rosterMembers: selectedArchive.rosterMembers || [],
       }
     : data;
+
+  const rosterMembers = Array.isArray(activeData.rosterMembers) ? activeData.rosterMembers : [];
+  const filteredRoster = rosterSearch.trim()
+    ? rosterMembers.filter(
+        (m) =>
+          m.name.toLowerCase().includes(rosterSearch.trim().toLowerCase()) ||
+          (m.className || '').toLowerCase().includes(rosterSearch.trim().toLowerCase())
+      )
+    : rosterMembers;
 
   const enrichedAdvisors = activeData.advisors.map((a) => ({
     ...a,
@@ -356,7 +367,19 @@ export default function StudentOrgChart({
 
                   <div className="p-4 space-y-3 flex-1">
                     {/* Koordinator */}
-                    <div className="flex items-center gap-3 rounded-xl bg-sky-50/80 border border-sky-100 p-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelected({
+                          id: `${div.id}-coord`,
+                          roleTitle: `${div.coordinatorRole || 'Koordinator'} • ${div.name}`,
+                          name: div.coordinatorName || 'Belum Diisi',
+                          className: div.coordinatorClass || '',
+                          photoUrl: div.coordinatorPhoto || '',
+                        })
+                      }
+                      className="w-full text-left flex items-center gap-3 rounded-xl bg-sky-50/80 border border-sky-100 p-3 hover:border-brand-blue/40 hover:bg-sky-50 transition-colors cursor-pointer"
+                    >
                       <div className="w-11 h-11 rounded-full overflow-hidden bg-white border border-sky-200 flex items-center justify-center shrink-0">
                         {div.coordinatorPhoto ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -382,24 +405,54 @@ export default function StudentOrgChart({
                           <div className="text-[11px] text-slate-500">{div.coordinatorClass}</div>
                         )}
                       </div>
-                    </div>
+                    </button>
 
                     {/* Anggota */}
                     {div.members.length > 0 && (
                       <ul className="divide-y divide-slate-100 text-xs">
                         {div.members.map((m) => (
-                          <li key={m.id} className="py-2 flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="font-semibold text-slate-800 truncate">{m.name}</div>
-                              {m.roleTitle && (
-                                <div className="text-[11px] text-slate-500">{m.roleTitle}</div>
+                          <li key={m.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelected({
+                                  id: m.id,
+                                  roleTitle: `${m.roleTitle || 'Anggota'} • ${div.name}`,
+                                  name: m.name,
+                                  className: m.className || '',
+                                  photoUrl: m.photoUrl || '',
+                                })
+                              }
+                              className="w-full text-left py-2 flex items-center justify-between gap-2.5 hover:bg-slate-50 rounded-lg px-1.5 -mx-1.5 transition-colors cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                                  {m.photoUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={m.photoUrl}
+                                      alt={m.name}
+                                      className="w-full h-full object-cover object-top"
+                                    />
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-slate-500">
+                                      {getInitials(m.name || 'A')}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-800 truncate">{m.name}</div>
+                                  {m.roleTitle && (
+                                    <div className="text-[11px] text-slate-500">{m.roleTitle}</div>
+                                  )}
+                                </div>
+                              </div>
+                              {m.className && (
+                                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  {m.className}
+                                </span>
                               )}
-                            </div>
-                            {m.className && (
-                              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                {m.className}
-                              </span>
-                            )}
+                            </button>
                           </li>
                         ))}
                       </ul>
@@ -408,6 +461,60 @@ export default function StudentOrgChart({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Level 6: Daftar Anggota Ekstrakurikuler (dengan Foto Profil) */}
+        {rosterMembers.length > 0 && (
+          <div className="border-t-2 border-brand-blue/25 pt-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+                <Users className="w-4 h-4 text-brand-blue" />
+                <span>Anggota Ekstrakurikuler ({rosterMembers.length} Siswa)</span>
+              </div>
+              {rosterMembers.length > 10 && (
+                <input
+                  type="text"
+                  value={rosterSearch}
+                  onChange={(e) => setRosterSearch(e.target.value)}
+                  placeholder="Cari nama atau kelas anggota..."
+                  className="w-full sm:w-64 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-brand-blue focus:outline-none"
+                />
+              )}
+            </div>
+
+            {filteredRoster.length === 0 ? (
+              <p className="text-center text-xs text-slate-500 py-4">
+                Tidak ada anggota yang cocok dengan pencarian &ldquo;{rosterSearch}&rdquo;.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+                {filteredRoster.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => setSelected(member)}
+                    className="group rounded-2xl bg-white border border-slate-200/90 p-3.5 text-center shadow-xs hover:shadow-md hover:border-brand-blue/40 hover:-translate-y-0.5 transition-all flex flex-col items-center cursor-pointer"
+                  >
+                    <div className="mb-2.5">
+                      <StaffPortraitAvatar
+                        name={member.name || 'A'}
+                        photoUrl={member.photoUrl}
+                        sizeClass="w-16 h-16"
+                      />
+                    </div>
+                    <div className="text-xs font-bold text-brand-night leading-snug line-clamp-2">
+                      {member.name}
+                    </div>
+                    {member.className && (
+                      <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {member.className}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </section>

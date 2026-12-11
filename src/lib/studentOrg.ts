@@ -15,6 +15,7 @@ export interface StudentOrgDivisionMember {
   roleTitle: string;
   name: string;
   className: string;
+  photoUrl?: string;
 }
 
 export interface StudentOrgDivision {
@@ -40,6 +41,7 @@ export interface StudentOrgPeriodArchive {
   advisors: StudentOrgMember[];
   executives: StudentOrgMember[];
   divisions: StudentOrgDivision[];
+  rosterMembers?: StudentOrgMember[];
 }
 
 export interface StudentOrgData {
@@ -52,6 +54,7 @@ export interface StudentOrgData {
   advisors: StudentOrgMember[];
   executives: StudentOrgMember[];
   divisions: StudentOrgDivision[];
+  rosterMembers?: StudentOrgMember[];
   archives?: StudentOrgPeriodArchive[];
 }
 
@@ -125,6 +128,9 @@ export function createStudentOrgArchiveEntry(current: StudentOrgData): StudentOr
     advisors: structuredClone(current.advisors),
     executives: structuredClone(current.executives),
     divisions: structuredClone(current.divisions),
+    rosterMembers: Array.isArray(current.rosterMembers)
+      ? structuredClone(current.rosterMembers)
+      : [],
   };
 }
 
@@ -219,6 +225,9 @@ export function activateArchivedStudentOrgPeriod(
     advisors: structuredClone(target.advisors),
     executives: structuredClone(target.executives),
     divisions: structuredClone(target.divisions),
+    rosterMembers: Array.isArray(target.rosterMembers)
+      ? structuredClone(target.rosterMembers)
+      : [],
     archives: nextArchives,
   };
 }
@@ -602,6 +611,7 @@ export function parseExtraOrg(extra: {
       advisors: Array.isArray(parsed.advisors) && parsed.advisors.length > 0 ? parsed.advisors : fallback.advisors,
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
+      rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
       archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {
@@ -632,6 +642,7 @@ export function parseStudentOrg(
       advisors: Array.isArray(parsed.advisors) ? parsed.advisors : fallback.advisors,
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
+      rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
       archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {
