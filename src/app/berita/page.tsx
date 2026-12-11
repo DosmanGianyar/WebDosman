@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Calendar, Search, ArrowRight, Newspaper, Trophy } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
@@ -7,6 +8,13 @@ import { getMenuTree, getPosts, getSiteSettings, isAchievementCategory } from '@
 import { formatEventDateRange } from '@/lib/eventDate';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Berita & Prestasi Siswa — SMA Negeri 1 Gianyar (DOSMAN)',
+  description:
+    'Arsip berita terkini, pengumuman resmi, dan capaian prestasi siswa SMA Negeri 1 Gianyar (DOSMAN).',
+  alternates: { canonical: '/berita' },
+};
 
 export default async function BeritaListPage({
   searchParams,

@@ -36,6 +36,9 @@ export async function generateMetadata({
   return {
     title: `${post.title} — SMA Negeri 1 Gianyar`,
     description,
+    alternates: {
+      canonical: `/berita/${post.slug}`,
+    },
     openGraph: {
       type: 'article',
       locale: 'id_ID',
@@ -93,8 +96,57 @@ export default async function BeritaDetailPage({
         ]
   ).slice(0, 4);
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id';
+  const postUrl = `${siteUrl}/berita/${post.slug}`;
+  const imageUrl = post.coverImage
+    ? post.coverImage.startsWith('http')
+      ? post.coverImage
+      : `${siteUrl}${post.coverImage.startsWith('/') ? '' : '/'}${post.coverImage}`
+    : `${siteUrl}/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png`;
+
+  const articleJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: post.title,
+    description: (post.excerpt || '').trim() || `Informasi resmi ${post.category} SMA Negeri 1 Gianyar.`,
+    image: [imageUrl],
+    datePublished: post.publishedAt,
+    dateModified: post.publishedAt,
+    articleSection: post.category,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+    author: { '@type': 'Organization', name: 'SMA Negeri 1 Gianyar (DOSMAN)' },
+    publisher: {
+      '@type': 'Organization',
+      name: 'SMA Negeri 1 Gianyar (DOSMAN)',
+      logo: { '@type': 'ImageObject', url: `${siteUrl}/images/logo-dosman.webp?v=3` },
+    },
+  };
+
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${siteUrl}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: isAchievement ? 'Prestasi Siswa' : 'Berita',
+        item: isAchievement ? `${siteUrl}/berita?kategori=Prestasi` : `${siteUrl}/berita`,
+      },
+      { '@type': 'ListItem', position: 3, name: post.title, item: postUrl },
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <SiteHeader settings={settings} menus={getMenuTree(settings.navMenuJson)} />
 
       <main className="flex-1 bg-[#f8fafc] py-10">

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
@@ -11,6 +12,38 @@ import { getStaffProfiles, normalizeStaffName } from '@/lib/staff';
 import { parseExtraOrg } from '@/lib/studentOrg';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id: rawId } = await params;
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) {
+    return { title: 'Ekstrakurikuler — SMA Negeri 1 Gianyar' };
+  }
+  const extra = await getExtracurricularById(id);
+  if (!extra) {
+    return { title: 'Ekstrakurikuler Tidak Ditemukan — SMA Negeri 1 Gianyar' };
+  }
+  const description =
+    (extra.description || '').trim() ||
+    `Profil, pembina, struktur kepengurusan, dan anggota ekstrakurikuler ${extra.name} SMA Negeri 1 Gianyar (DOSMAN).`;
+  return {
+    title: `${extra.name} — Ekstrakurikuler SMA Negeri 1 Gianyar`,
+    description,
+    alternates: { canonical: `/ekstrakurikuler/${extra.id}` },
+    openGraph: {
+      type: 'website',
+      locale: 'id_ID',
+      siteName: 'SMA Negeri 1 Gianyar (DOSMAN)',
+      title: `Ekstrakurikuler ${extra.name} — SMA Negeri 1 Gianyar`,
+      description,
+      images: extra.logoUrl ? [{ url: extra.logoUrl, alt: extra.name }] : undefined,
+    },
+  };
+}
 
 export default async function ExtracurricularOrgPage({
   params,

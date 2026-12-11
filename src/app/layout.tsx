@@ -12,6 +12,9 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: '/',
+  },
   title: 'SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti',
   description:
     'Website Resmi SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti. Learn, Innovate and Build The Future.',
@@ -55,9 +58,36 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const schoolJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'HighSchool',
+    name: 'SMA Negeri 1 Gianyar (DOSMAN)',
+    alternateName: 'DOSMAN',
+    url: SITE_URL,
+    logo: `${SITE_URL}/images/logo-dosman.webp?v=3`,
+    image: `${SITE_URL}/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png`,
+    description:
+      'Website Resmi SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti. Sekolah menengah atas negeri unggulan di Kabupaten Gianyar, Bali.',
+    telephone: '(0361) 943034',
+    email: 'sman1.gianyar1963@gmail.com',
+    foundingDate: '1963',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Jl. Ratna, Tegal Tugu',
+      addressLocality: 'Gianyar',
+      addressRegion: 'Bali',
+      postalCode: '80515',
+      addressCountry: 'ID',
+    },
+  };
+
   return (
     <html lang="id" className="scroll-smooth">
       <body className="min-h-screen bg-white font-sans antialiased text-slate-800 selection:bg-[#058fd3]/20 selection:text-[#16163f]">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schoolJsonLd) }}
+        />
         {children}
       </body>
     </html>

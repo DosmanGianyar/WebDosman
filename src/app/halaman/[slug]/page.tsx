@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
@@ -24,6 +25,45 @@ const NON_NAVIGABLE_PARENT_SLUGS = new Set([
   'sarpras',
   'humas',
 ]);
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  if (NON_NAVIGABLE_PARENT_SLUGS.has(slug)) {
+    return { title: 'Halaman Tidak Ditemukan — SMA Negeri 1 Gianyar' };
+  }
+  const page = await getPageBySlug(slug);
+  const titleText =
+    page?.title ||
+    slug
+      .split('-')
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+      .join(' ');
+  const plainText = (page?.content || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const description =
+    plainText.length > 20
+      ? plainText.slice(0, 155) + (plainText.length > 155 ? '…' : '')
+      : `Informasi resmi ${titleText} SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti.`;
+
+  return {
+    title: `${titleText} — SMA Negeri 1 Gianyar (DOSMAN)`,
+    description,
+    alternates: { canonical: `/halaman/${slug}` },
+    openGraph: {
+      type: 'website',
+      locale: 'id_ID',
+      siteName: 'SMA Negeri 1 Gianyar (DOSMAN)',
+      title: `${titleText} — SMA Negeri 1 Gianyar`,
+      description,
+    },
+  };
+}
 
 export default async function StaticPageView({
   params,
