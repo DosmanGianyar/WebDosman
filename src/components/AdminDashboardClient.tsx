@@ -203,9 +203,61 @@ export default function AdminDashboardClient({
   const [syncVersion, setSyncVersion] = useState(0);
   const [tabHydrated, setTabHydrated] = useState(false);
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
-  const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<{
+    url: string;
+    title: string;
+    postId?: number;
+    currentCover?: string;
+    photos?: string[];
+  } | null>(null);
+  const [updatingCover, setUpdatingCover] = useState(false);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
   const [galleries, setGalleries] = useState<GalleryDTO[]>(initialGalleries);
+
+  const postPhotosMap = useMemo(() => {
+    const map = new Map<number, string[]>();
+    for (const p of posts) {
+      const urls: string[] = [];
+      if (p.coverImage) urls.push(p.coverImage);
+      map.set(p.id, urls);
+    }
+    for (const g of galleries) {
+      if (!g.postId || !g.imageUrl) continue;
+      const list = map.get(g.postId);
+      if (list && !list.includes(g.imageUrl)) {
+        list.push(g.imageUrl);
+      }
+    }
+    return map;
+  }, [posts, galleries]);
+
+  const handleSetPostCover = async (postId: number, postTitle: string, newCoverUrl: string) => {
+    setUpdatingCover(true);
+    try {
+      const res = await fetch(`/api/posts/${postId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: postTitle, coverImage: newCoverUrl }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal mengganti cover prestasi');
+        return;
+      }
+      setPosts((prev) =>
+        prev.map((item) => (item.id === postId ? { ...item, coverImage: newCoverUrl } : item))
+      );
+      if (editingPostId === postId) {
+        setPostCover(newCoverUrl);
+      }
+      setPreviewImage((prev) =>
+        prev && prev.postId === postId ? { ...prev, currentCover: newCoverUrl } : prev
+      );
+      notify('Cover artikel berhasil diperbarui');
+    } finally {
+      setUpdatingCover(false);
+    }
+  };
   const [settings, setSettings] = useState<SiteSettingsMap>(initialSettings);
   const [subscribers] = useState<SubscriberDTO[]>(initialSubscribers);
   const [users, setUsers] = useState<AdminUserDTO[]>(initialUsers);
@@ -2052,22 +2104,39 @@ export default function AdminDashboardClient({
                     const isReturning = returnPostId === p.id;
                     const pUnit = resolvePostUnit(p);
                     const fromSimak = p.authorName === 'SIMAK DOSMAN';
+                    const candidatePhotos = postPhotosMap.get(p.id) || (p.coverImage ? [p.coverImage] : []);
                     return (
                       <div key={p.id} className="py-3 space-y-2">
                         <div className="flex items-start gap-2.5">
                           <button
                             type="button"
                             onClick={() =>
-                              p.coverImage && setPreviewImage({ url: p.coverImage, title: p.title })
+                              p.coverImage &&
+                              setPreviewImage({
+                                url: p.coverImage,
+                                title: p.title,
+                                postId: p.id,
+                                currentCover: p.coverImage,
+                                photos: candidatePhotos,
+                              })
                             }
-                            title="Klik untuk memperbesar gambar"
-                            className="shrink-0 rounded-lg overflow-hidden bg-slate-50 border border-slate-200/80 hover:border-[#058fd3] hover:ring-2 hover:ring-[#058fd3]/20 transition-all cursor-zoom-in"
+                            title={
+                              candidatePhotos.length > 1
+                                ? `Klik untuk melihat ${candidatePhotos.length} foto & ganti cover`
+                                : 'Klik untuk memperbesar gambar'
+                            }
+                            className="relative shrink-0 rounded-lg overflow-hidden bg-slate-50 border border-slate-200/80 hover:border-[#058fd3] hover:ring-2 hover:ring-[#058fd3]/20 transition-all cursor-zoom-in"
                           >
                             <img
                               src={p.coverImage}
                               alt={p.title}
                               className="w-14 h-11 object-contain p-0.5 block"
                             />
+                            {candidatePhotos.length > 1 && (
+                              <span className="absolute right-0.5 bottom-0.5 rounded bg-slate-900/80 text-white text-[9px] font-bold px-1 py-0.2 leading-tight">
+                                +{candidatePhotos.length - 1}
+                              </span>
+                            )}
                           </button>
                           <div className="min-w-0 flex-1">
                             <div className="font-semibold text-xs sm:text-[13px] text-[#16163f] line-clamp-2 leading-snug">
@@ -3229,13 +3298,78 @@ export default function AdminDashboardClient({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="bg-slate-950/5 p-3 sm:p-5 flex items-center justify-center max-h-[82vh]">
+            <div className="bg-slate-950/5 p-3 sm:p-5 flex flex-col items-center justify-center gap-4 max-h-[85vh] overflow-y-auto">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewImage.url}
                 alt={previewImage.title}
-                className="max-h-[75vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-md"
+                className="max-h-[62vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-md"
               />
+
+              {previewImage.postId && previewImage.photos && previewImage.photos.length > 1 && (
+                <div className="w-full space-y-3 pt-2 border-t border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#16163f]">
+                      Pilihan Foto Kegiatan ({previewImage.photos.length} foto)
+                    </span>
+                    {canApprove &&
+                      (previewImage.currentCover === previewImage.url ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Cover Aktif</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={updatingCover}
+                          onClick={() =>
+                            handleSetPostCover(
+                              previewImage.postId!,
+                              previewImage.title,
+                              previewImage.url
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white text-xs font-bold px-3.5 py-1.5 transition-colors disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{updatingCover ? 'Menyimpan...' : 'Jadikan Cover Prestasi'}</span>
+                        </button>
+                      ))}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    {previewImage.photos.map((photoUrl, idx) => {
+                      const isViewing = previewImage.url === photoUrl;
+                      const isCover = previewImage.currentCover === photoUrl;
+                      return (
+                        <button
+                          key={photoUrl}
+                          type="button"
+                          onClick={() =>
+                            setPreviewImage((prev) => (prev ? { ...prev, url: photoUrl } : prev))
+                          }
+                          className={`relative rounded-xl overflow-hidden border-2 transition-all ${
+                            isViewing
+                              ? 'border-[#058fd3] ring-2 ring-[#058fd3]/30 scale-105'
+                              : 'border-slate-200 hover:border-slate-400 opacity-85 hover:opacity-100'
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photoUrl}
+                            alt={`Foto ${idx + 1}`}
+                            className="w-20 h-16 object-cover block bg-white"
+                          />
+                          {isCover && (
+                            <span className="absolute left-1 bottom-1 rounded bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5">
+                              Cover
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

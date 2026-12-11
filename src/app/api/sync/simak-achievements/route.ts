@@ -34,6 +34,8 @@ interface SimakAchievementItem {
   students?: SimakAchievementStudent[];
   photo_key?: string | null;
   photo_url?: string | null;
+  photos?: Array<{ key?: string | null; url?: string | null }>;
+  photo_urls?: string[];
 }
 
 interface SimakAchievementsPayload {
@@ -108,12 +110,70 @@ function slugify(input: string): string {
   return base.slice(0, 140).replace(/-+$/, '');
 }
 
+function extractSimakPhotoEntries(
+  item: SimakAchievementItem
+): Array<{ key: string; url: string }> {
+  const entries: Array<{ key: string; url: string }> = [];
+  const seen = new Set<string>();
+
+  if (Array.isArray(item.photos)) {
+    for (const p of item.photos) {
+      const key = String(p?.key || '').trim();
+      const url = String(p?.url || '').trim();
+      if (!url) continue;
+      const effKey = key || url;
+      if (seen.has(effKey)) continue;
+      seen.add(effKey);
+      entries.push({ key: effKey, url });
+      if (entries.length >= 5) return entries;
+    }
+  }
+
+  if (entries.length === 0 && Array.isArray(item.photo_urls)) {
+    for (const rawUrl of item.photo_urls) {
+      const url = String(rawUrl || '').trim();
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      entries.push({ key: url, url });
+      if (entries.length >= 5) return entries;
+    }
+  }
+
+  if (entries.length === 0) {
+    const key = String(item.photo_key || '').trim();
+    const url = String(item.photo_url || '').trim();
+    if (url) {
+      entries.push({ key: key || url, url });
+    }
+  }
+
+  return entries;
+}
+
 async function downloadAndSaveAchievementPhoto(
   photoUrl: string,
   externalId: string,
   photoKey: string
-): Promise<string | null> {
+): Promise<{ path: string; downloaded: boolean } | null> {
   try {
+    const uploadRoot = process.env.UPLOAD_DIR || path.join(process.cwd(), 'public', 'uploads');
+    const targetDir = path.join(uploadRoot, 'prestasi');
+    await fs.mkdir(targetDir, { recursive: true });
+
+    const shortHash = crypto.createHash('sha1').update(photoKey).digest('hex').slice(0, 8);
+    const safeId = externalId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const fileName = `simak-prestasi-${safeId}-${shortHash}.webp`;
+    const fullPath = path.join(targetDir, fileName);
+
+    try {
+      const stat = await fs.stat(fullPath);
+      if (stat.size > 0) {
+        return { path: `/uploads/prestasi/${fileName}`, downloaded: false };
+      }
+    } catch {
+      // belum ada di disk, lanjut unduh
+    }
+
     const res = await fetch(photoUrl, {
       cache: 'no-store',
       signal: AbortSignal.timeout(15_000),
@@ -126,22 +186,15 @@ async function downloadAndSaveAchievementPhoto(
     const arrayBuf = await res.arrayBuffer();
     if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > 12 * 1024 * 1024) return null;
 
-    const uploadRoot = process.env.UPLOAD_DIR || path.join(process.cwd(), 'public', 'uploads');
-    const targetDir = path.join(uploadRoot, 'prestasi');
-    await fs.mkdir(targetDir, { recursive: true });
-
     const outBuffer = await sharp(Buffer.from(arrayBuf))
       .rotate()
       .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 84 })
       .toBuffer();
 
-    const shortHash = crypto.createHash('sha1').update(photoKey).digest('hex').slice(0, 8);
-    const safeId = externalId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const fileName = `simak-prestasi-${safeId}-${shortHash}.webp`;
-    await fs.writeFile(path.join(targetDir, fileName), outBuffer);
+    await fs.writeFile(fullPath, outBuffer);
 
-    return `/uploads/prestasi/${fileName}`;
+    return { path: `/uploads/prestasi/${fileName}`, downloaded: true };
   } catch (err) {
     console.warn(`Gagal mengunduh foto dokumentasi prestasi SIMAK ${externalId}:`, err);
     return null;
@@ -368,9 +421,9 @@ export async function POST(req: Request) {
           if (needsDownload) {
             const saved = await downloadAndSaveAchievementPhoto(photoUrlFromSimak, extId, photoKey);
             if (saved) {
-              nextCover = saved;
+              nextCover = saved.path;
               nextPhotoKey = photoKey;
-              photosUpdated++;
+              if (saved.downloaded) photosUpdated++;
             }
           }
         }
@@ -462,26 +515,30 @@ export async function POST(req: Request) {
 
     for (const item of list) {
       const extId = item.external_id.trim();
-      const photoKey = String(item.photo_key || '').trim();
-      const photoUrlFromSimak = String(item.photo_url || '').trim();
+      const photoEntries = extractSimakPhotoEntries(item);
+      const combinedPhotoKey = photoEntries.map((p) => p.key).join('|');
       const existing = byExternalId.get(extId) || null;
 
-      let nextCover = existing?.coverImage || DEFAULT_COVER;
-      let nextPhotoKey = existing?.simakPhotoKey || '';
+      const savedLocalPhotos: string[] = [];
+      for (const entry of photoEntries) {
+        const saved = await downloadAndSaveAchievementPhoto(entry.url, extId, entry.key);
+        if (saved) {
+          savedLocalPhotos.push(saved.path);
+          if (saved.downloaded) photosUpdated++;
+        }
+      }
 
-      if (photoKey && photoUrlFromSimak) {
-        const needsDownload =
-          !existing ||
-          existing.simakPhotoKey !== photoKey ||
-          !existing.coverImage ||
-          !existing.coverImage.startsWith('/uploads/prestasi/');
-        if (needsDownload) {
-          const saved = await downloadAndSaveAchievementPhoto(photoUrlFromSimak, extId, photoKey);
-          if (saved) {
-            nextCover = saved;
-            nextPhotoKey = photoKey;
-            photosUpdated++;
-          }
+      let nextCover = existing?.coverImage || DEFAULT_COVER;
+      const nextPhotoKey = combinedPhotoKey || existing?.simakPhotoKey || '';
+
+      if (savedLocalPhotos.length > 0) {
+        const adminChoseCustomOrListedCover =
+          Boolean(existing?.coverImage) &&
+          (savedLocalPhotos.includes(existing!.coverImage) ||
+            (existing!.coverImage !== DEFAULT_COVER &&
+              !existing!.coverImage.startsWith('/uploads/prestasi/simak-prestasi-')));
+        if (!adminChoseCustomOrListedCover) {
+          nextCover = savedLocalPhotos[0];
         }
       }
 
@@ -489,7 +546,10 @@ export async function POST(req: Request) {
       const parsedDate = parseEventDateInput(item.achievement_date);
       const publishedAt = parsedDate || existing?.publishedAt || syncedAt;
 
+      let targetPostId: number;
+
       if (existing) {
+        targetPostId = existing.id;
         // Pertahankan status yang dipilih admin (mis. jika admin sengaja memindahkan ke draft/rejected)
         const preservedStatus = existing.status || 'published';
         const unchanged =
@@ -528,7 +588,7 @@ export async function POST(req: Request) {
         }
       } else {
         const slug = resolveUniqueSlug(article.title, extId, usedSlugs);
-        await prisma.post.create({
+        const createdPost = await prisma.post.create({
           data: {
             slug,
             title: article.title,
@@ -548,8 +608,46 @@ export async function POST(req: Request) {
             externalId: extId,
             simakPhotoKey: nextPhotoKey,
           },
+          select: { id: true },
         });
+        targetPostId = createdPost.id;
         created++;
+      }
+
+      // Simpan semua foto kegiatan (hingga 5) sebagai GalleryItem terhubung ke post ini
+      // agar Admin Web dapat memilih foto mana yang dijadikan cover dan tampil di galeri prestasi.
+      if (savedLocalPhotos.length > 0) {
+        const existingGalleries = await prisma.galleryItem.findMany({
+          where: { postId: targetPostId },
+          select: { imageUrl: true },
+        });
+        const existingUrls = new Set(existingGalleries.map((g) => g.imageUrl));
+        const eventDateVal = parsedDate || publishedAt;
+        const yearVal = eventDateVal.getFullYear();
+
+        for (let idx = 0; idx < savedLocalPhotos.length; idx++) {
+          const imgPath = savedLocalPhotos[idx];
+          if (existingUrls.has(imgPath)) continue;
+          await prisma.galleryItem.create({
+            data: {
+              album: 'Prestasi Siswa',
+              title:
+                savedLocalPhotos.length > 1
+                  ? `${article.title} (Foto ${idx + 1})`
+                  : article.title,
+              imageUrl: imgPath,
+              year: yearVal,
+              eventDate: eventDateVal,
+              status: 'published',
+              authorName: 'SIMAK DOSMAN',
+              reviewedBy: 'SIMAK DOSMAN',
+              reviewNote: '',
+              unit: article.unit,
+              sortOrder: idx,
+              postId: targetPostId,
+            },
+          });
+        }
       }
     }
 
