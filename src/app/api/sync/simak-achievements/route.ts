@@ -268,11 +268,29 @@ function resolveUniqueSlug(
   return candidate;
 }
 
-export async function POST() {
-  const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+function hasValidSyncSecret(req: Request): boolean {
+  const configured = String(process.env.WEB_DOSMAN_SYNC_SECRET || process.env.SIMAK_API_KEY || '').trim();
+  const provided = String(req.headers.get('x-sync-secret') || '').trim();
+  if (!configured || !provided) return false;
+  const a = Buffer.from(configured);
+  const b = Buffer.from(provided);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function sameDateValue(a?: Date | string | null, b?: Date | string | null): boolean {
+  const ta = a ? new Date(a).toISOString().slice(0, 10) : '';
+  const tb = b ? new Date(b).toISOString().slice(0, 10) : '';
+  return ta === tb;
+}
+
+export async function POST(req: Request) {
+  const secretAuthorized = hasValidSyncSecret(req);
+  if (!secretAuthorized) {
+    const admin = await requireAdmin();
+    if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
   }
 
   const baseUrl = String(process.env.SIMAK_API_BASE_URL || '').trim();
@@ -309,15 +327,21 @@ export async function POST() {
 
     const list = body.achievements;
     if (list.length === 0) {
-      return NextResponse.json(
-        { error: 'SIMAK mengembalikan 0 prestasi terverifikasi. Sinkronisasi dibatalkan.' },
-        { status: 422 }
-      );
+      return NextResponse.json({
+        ok: true,
+        totalSimak: 0,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        photosUpdated: 0,
+        syncedAt: body.synced_at || new Date().toISOString(),
+      });
     }
 
     const syncedAt = new Date();
     let created = 0;
     let updated = 0;
+    let skipped = 0;
     let photosUpdated = 0;
 
     if (isLocalFallbackMode()) {
@@ -417,6 +441,13 @@ export async function POST() {
       select: {
         id: true,
         slug: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        category: true,
+        status: true,
+        unit: true,
+        eventStartDate: true,
         coverImage: true,
         externalId: true,
         simakPhotoKey: true,
@@ -459,26 +490,41 @@ export async function POST() {
       const publishedAt = parsedDate || existing?.publishedAt || syncedAt;
 
       if (existing) {
-        await prisma.post.update({
-          where: { id: existing.id },
-          data: {
-            title: article.title,
-            excerpt: article.excerpt,
-            content: article.content,
-            category: 'Prestasi',
-            coverImage: nextCover,
-            status: 'published',
-            unit: article.unit,
-            authorName: 'SIMAK DOSMAN',
-            reviewedBy: 'SIMAK DOSMAN',
-            eventStartDate: parsedDate,
-            eventEndDate: null,
-            publishedAt,
-            externalSource: 'simak',
-            simakPhotoKey: nextPhotoKey,
-          },
-        });
-        updated++;
+        const unchanged =
+          existing.title === article.title &&
+          existing.excerpt === article.excerpt &&
+          existing.content === article.content &&
+          existing.category === 'Prestasi' &&
+          existing.coverImage === nextCover &&
+          existing.status === 'published' &&
+          existing.unit === article.unit &&
+          existing.simakPhotoKey === nextPhotoKey &&
+          sameDateValue(existing.eventStartDate, parsedDate);
+
+        if (unchanged) {
+          skipped++;
+        } else {
+          await prisma.post.update({
+            where: { id: existing.id },
+            data: {
+              title: article.title,
+              excerpt: article.excerpt,
+              content: article.content,
+              category: 'Prestasi',
+              coverImage: nextCover,
+              status: 'published',
+              unit: article.unit,
+              authorName: 'SIMAK DOSMAN',
+              reviewedBy: 'SIMAK DOSMAN',
+              eventStartDate: parsedDate,
+              eventEndDate: null,
+              publishedAt,
+              externalSource: 'simak',
+              simakPhotoKey: nextPhotoKey,
+            },
+          });
+          updated++;
+        }
       } else {
         const slug = resolveUniqueSlug(article.title, extId, usedSlugs);
         await prisma.post.create({
@@ -511,6 +557,7 @@ export async function POST() {
       totalSimak: list.length,
       created,
       updated,
+      skipped,
       photosUpdated,
       syncedAt: body.synced_at || syncedAt.toISOString(),
     });

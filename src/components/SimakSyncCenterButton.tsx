@@ -59,10 +59,11 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
   {
     id: 'achievements',
     label: 'Prestasi Siswa (Foto Dokumentasi)',
-    description: 'Menyinkronkan capaian prestasi terverifikasi dan foto dokumentasi kegiatan dari SIMAK',
+    description:
+      'Menyinkronkan capaian prestasi terverifikasi & foto dari SIMAK • Otomatis tiap jam via Cron (jika tidak ada data baru dilewati) + bisa manual di sini',
     endpoint: '/api/sync/simak-achievements',
     summarize: (d) =>
-      `${Number(d.totalSimak || 0)} prestasi • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.photosUpdated || 0)} foto dokumentasi`,
+      `${Number(d.totalSimak || 0)} prestasi • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.skipped || 0)} dilewati • ${Number(d.photosUpdated || 0)} foto`,
   },
   {
     id: 'osis',
