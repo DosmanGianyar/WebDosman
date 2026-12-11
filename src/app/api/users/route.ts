@@ -9,7 +9,9 @@ import {
   normalizeRole,
   requireAdmin,
 } from '@/lib/auth';
-import { matchesAnyUnit } from '@/lib/simak';
+import { matchesAnyUnit, parseUnits } from '@/lib/simak';
+
+const MAX_STUDENT_MANAGERS_PER_UNIT = 3;
 
 export async function GET() {
   const admin = await requireAdmin();
@@ -125,6 +127,25 @@ export async function POST(req: Request) {
       if (store.users.some((u) => u.username === username)) {
         return NextResponse.json({ error: 'Username sudah digunakan' }, { status: 409 });
       }
+      if (requestedRole === 'kontributor_siswa') {
+        const targetUnits = parseUnits(resolvedUnit);
+        for (const uName of targetUnits) {
+          const activeCount = store.users.filter(
+            (u) =>
+              u.isActive &&
+              normalizeRole(u.role) === 'kontributor_siswa' &&
+              matchesAnyUnit(u.unit, uName)
+          ).length;
+          if (activeCount >= MAX_STUDENT_MANAGERS_PER_UNIT) {
+            return NextResponse.json(
+              {
+                error: `Maksimal ${MAX_STUDENT_MANAGERS_PER_UNIT} siswa pengelola konten aktif untuk unit ${uName}.`,
+              },
+              { status: 400 }
+            );
+          }
+        }
+      }
       const id = store.nextIds.user++;
       const createdAt = new Date().toISOString();
       const record = {
@@ -162,6 +183,27 @@ export async function POST(req: Request) {
     const existing = await prisma.adminUser.findUnique({ where: { username } });
     if (existing) {
       return NextResponse.json({ error: 'Username sudah digunakan' }, { status: 409 });
+    }
+
+    if (requestedRole === 'kontributor_siswa') {
+      const targetUnits = parseUnits(resolvedUnit);
+      if (targetUnits.length > 0) {
+        const activeStudents = await prisma.adminUser.findMany({
+          where: { role: 'kontributor_siswa', isActive: true },
+          select: { unit: true },
+        });
+        for (const uName of targetUnits) {
+          const activeCount = activeStudents.filter((u) => matchesAnyUnit(u.unit, uName)).length;
+          if (activeCount >= MAX_STUDENT_MANAGERS_PER_UNIT) {
+            return NextResponse.json(
+              {
+                error: `Maksimal ${MAX_STUDENT_MANAGERS_PER_UNIT} siswa pengelola konten aktif untuk unit ${uName}.`,
+              },
+              { status: 400 }
+            );
+          }
+        }
+      }
     }
 
     const user = await prisma.adminUser.create({
