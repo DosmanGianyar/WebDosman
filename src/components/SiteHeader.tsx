@@ -105,8 +105,8 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
 
   const rawLogo = settings.logoUrl?.trim();
   const logoSrc =
-    !rawLogo || rawLogo.includes('Picture1-2.png')
-      ? '/images/logo-dosman.webp?v=2'
+    !rawLogo || rawLogo.includes('Picture1-2.png') || rawLogo.includes('logo-dosman.webp')
+      ? '/images/logo-dosman.webp?v=3'
       : rawLogo;
 
   const isHrefActive = (href: string) => {
@@ -199,21 +199,21 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
             : 'bg-white/95 backdrop-blur-md border-slate-200/80 shadow-sm'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 h-[74px] flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 h-[78px] flex items-center justify-between gap-4">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-3 shrink-0 group">
             <img
               src={logoSrc}
               alt="Logo SMA Negeri 1 Gianyar"
-              width={44}
-              height={44}
-              className="h-11 w-11 object-contain drop-shadow-[0_2px_6px_rgba(1,95,145,0.16)] group-hover:scale-105 transition-transform duration-200"
+              width={52}
+              height={52}
+              className="h-12 w-12 xl:h-[52px] xl:w-[52px] object-contain drop-shadow-[0_2px_6px_rgba(1,95,145,0.14)] group-hover:scale-105 transition-transform duration-200"
             />
             <div className="hidden sm:block leading-tight">
-              <div className="font-display font-bold text-brand-night text-sm xl:text-[15px] tracking-tight group-hover:text-brand-blue transition-colors">
+              <div className="font-display font-extrabold text-brand-night text-base lg:text-[18px] xl:text-[20px] tracking-tight group-hover:text-brand-blue transition-colors">
                 {settings.siteName || 'SMA Negeri 1 Gianyar'}
               </div>
-              <div className="text-[10.5px] font-semibold text-brand-gold-dark tracking-[0.14em] uppercase">
+              <div className="text-[11px] xl:text-[12px] font-bold text-brand-gold-dark tracking-[0.15em] uppercase mt-0.5">
                 {settings.siteSubtitle || 'Widya Wahana Bhakti'}
               </div>
             </div>
