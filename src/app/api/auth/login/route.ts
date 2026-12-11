@@ -292,6 +292,9 @@ export async function POST(req: Request) {
     const unit = effectiveUser.unit || '';
 
     clearLoginFailures(ipAddress, username);
+    if (normalizedRole === 'kontributor_siswa') {
+      await revokeAllUserSessions(effectiveUser.id);
+    }
     await createUserSession(
       {
         id: effectiveUser.id,
