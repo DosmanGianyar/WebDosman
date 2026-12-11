@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Lock,
+  Clock,
 } from 'lucide-react';
 import type { SiteSettingsMap } from '@/lib/data';
 
@@ -61,7 +62,11 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
         <div className="lg:col-span-4 space-y-4">
           <div className="flex items-center gap-3">
             <img
-              src={settings.logoUrl || '/images/logo-dosman.webp?v=2'}
+              src={
+                !settings.logoUrl || settings.logoUrl.includes('logo-dosman.webp')
+                  ? '/images/logo-dosman.webp?v=3'
+                  : settings.logoUrl
+              }
               alt="Logo DOSMAN"
               className="h-12 w-auto object-contain"
             />
@@ -92,6 +97,13 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-brand-blue shrink-0" />
               <span>{settings.email || 'sman1.gianyar1963@gmail.com'}</span>
+            </div>
+            <div className="flex items-start gap-2 pt-0.5">
+              <Clock className="w-4 h-4 text-brand-gold-dark shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-slate-700">Layanan TU:</strong>{' '}
+                {settings.serviceHours || 'Senin–Kamis 07.30–15.30 WITA · Jumat 07.30–13.00 WITA'}
+              </span>
             </div>
           </div>
 

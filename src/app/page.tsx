@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, ArrowRight, Newspaper, Quote, Trophy } from 'lucide-react';
+import { Calendar, ArrowRight, Newspaper, Quote, Trophy, Award, Users, Sparkles, MapPin } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import HeroBanner from '@/components/HeroBanner';
@@ -12,11 +12,14 @@ import {
 } from '@/components/HomeClientSections';
 import { getHomeData } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
+import { formatAgendaDateBadge, getUpcomingAgendas } from '@/lib/agendas';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const { settings, posts, achievementPosts, galleries, apps, menus } = await getHomeData();
+  const { settings, posts, achievementPosts, galleries, apps, schoolFacts, menus } =
+    await getHomeData();
+  const upcomingAgendas = getUpcomingAgendas(settings.agendasJson, 4);
 
   const cleanVisi = (
     settings.visiText ||
@@ -42,6 +45,142 @@ export default async function HomePage() {
         {/* Section 2: Hero Banner Utama Full-Viewport (CSS Murni) */}
         <HeroBanner settings={settings} />
         <div id="konten" style={{ scrollMarginTop: 'var(--site-header-h)' }} />
+
+        {/* Pita Fakta Singkat Sekolah (Otomatis dari Database) */}
+        <section
+          aria-label="Fakta Singkat Sekolah"
+          className="relative bg-white border-b border-slate-200/80"
+        >
+          <div className="max-w-7xl mx-auto px-4 py-4 sm:py-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="flex items-center gap-3 rounded-2xl bg-slate-50/80 border border-slate-200/70 px-3.5 py-2.5">
+                <div className="w-9 h-9 rounded-xl bg-brand-night text-brand-gold-light flex items-center justify-center shrink-0 font-display font-bold text-xs">
+                  1963
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-base font-extrabold text-brand-night leading-tight">
+                    Berdiri 1963
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">60+ Tahun Mengabdi</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-2xl bg-amber-50/60 border border-amber-200/70 px-3.5 py-2.5">
+                <div className="w-9 h-9 rounded-xl bg-brand-gold/20 text-brand-gold-dark flex items-center justify-center shrink-0">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-base font-extrabold text-brand-night leading-tight">
+                    Akreditasi A
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">Unggul (BAN-S/M)</div>
+                </div>
+              </div>
+
+              <Link
+                href="/halaman/profil-guru"
+                className="group flex items-center gap-3 rounded-2xl bg-slate-50/80 hover:bg-sky-50/70 border border-slate-200/70 hover:border-brand-blue/30 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="w-9 h-9 rounded-xl bg-brand-blue/10 text-brand-blue-dark flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-brand-blue-dark leading-tight">
+                    {schoolFacts.staffCount} Pendidik
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">Guru &amp; Pegawai</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/halaman/ekstrakulikuler"
+                className="group flex items-center gap-3 rounded-2xl bg-slate-50/80 hover:bg-sky-50/70 border border-slate-200/70 hover:border-brand-blue/30 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-700 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-brand-blue-dark leading-tight">
+                    {schoolFacts.extraCount} Ekstra
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">Minat &amp; Bakat Aktif</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/berita?kategori=Prestasi"
+                className="group col-span-2 sm:col-span-1 flex items-center gap-3 rounded-2xl bg-slate-50/80 hover:bg-amber-50/70 border border-slate-200/70 hover:border-amber-300/60 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
+                  <Trophy className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-amber-800 leading-tight">
+                    {schoolFacts.achievementCount}+ Prestasi
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">Terverifikasi SIMAK</div>
+                </div>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Agenda Kegiatan Mendatang (Hanya tampil jika ada agenda mendatang) */}
+        {upcomingAgendas.length > 0 && (
+          <section
+            aria-label="Agenda Kegiatan Sekolah"
+            className="bg-[#F8FBFF] border-b border-slate-200/75 py-8 sm:py-10"
+          >
+            <div className="max-w-7xl mx-auto px-4 space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-blue-dark">
+                    <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
+                    <span>Kalender Kegiatan</span>
+                  </span>
+                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-brand-night mt-0.5">
+                    Agenda Terdekat SMA Negeri 1 Gianyar
+                  </h2>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {upcomingAgendas.map((agenda) => {
+                  const badge = formatAgendaDateBadge(agenda.date);
+                  return (
+                    <div
+                      key={agenda.id}
+                      className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs flex items-start gap-3.5"
+                    >
+                      <div className="w-12 rounded-xl bg-gradient-to-b from-brand-blue-dark to-brand-night text-white text-center py-1.5 shrink-0 shadow-xs">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-brand-gold-light">
+                          {badge.month}
+                        </div>
+                        <div className="text-lg font-extrabold leading-tight">{badge.day}</div>
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        {agenda.category && (
+                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-brand-blue-dark bg-brand-blue/10 px-2 py-0.5 rounded-full">
+                            {agenda.category}
+                          </span>
+                        )}
+                        <h3 className="text-sm font-bold text-brand-night leading-snug line-clamp-2">
+                          {agenda.title}
+                        </h3>
+                        {agenda.location && (
+                          <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                            <MapPin className="w-3 h-3 text-brand-gold-dark shrink-0" />
+                            <span className="truncate">{agenda.location}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Section 3: Aplikasi Pendukung Pembelajaran (12 Slides) */}
         <AppsCarousel apps={apps} />

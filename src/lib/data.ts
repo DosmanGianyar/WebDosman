@@ -605,13 +605,31 @@ export async function getAppShortcuts(): Promise<AppShortcutDTO[]> {
 }
 
 export async function getHomeData() {
-  const [settings, nonAchievementPosts, achievementPosts, galleries, apps] = await Promise.all([
-    getSiteSettings(),
-    getPosts({ excludeCategory: 'Prestasi', limit: 8 }),
-    getPosts({ categoryContains: 'Prestasi', limit: 8 }),
-    getGalleries(),
-    getAppShortcuts(),
-  ]);
+  const [settings, nonAchievementPosts, achievementPosts, galleries, apps, schoolFacts] =
+    await Promise.all([
+      getSiteSettings(),
+      getPosts({ excludeCategory: 'Prestasi', limit: 8 }),
+      getPosts({ categoryContains: 'Prestasi', limit: 8 }),
+      getGalleries(),
+      getAppShortcuts(),
+      (async () => {
+        if (process.env.DATABASE_URL) {
+          try {
+            const [staffCount, extraCount, achievementCount] = await Promise.all([
+              prisma.staffProfile.count({ where: { status: 'aktif' } }),
+              prisma.extracurricularItem.count({ where: { isActive: true } }),
+              prisma.post.count({
+                where: { status: 'published', category: { contains: 'Prestasi' } },
+              }),
+            ]);
+            return { staffCount, extraCount, achievementCount };
+          } catch {
+            // fallback below
+          }
+        }
+        return { staffCount: 100, extraCount: 48, achievementCount: 49 };
+      })(),
+    ]);
   const posts =
     nonAchievementPosts.length > 0 ? nonAchievementPosts : await getPosts({ limit: 8 });
 
@@ -629,6 +647,7 @@ export async function getHomeData() {
     achievementPosts,
     galleries,
     apps,
+    schoolFacts,
     menus: getMenuTree(settings.navMenuJson),
   };
 }

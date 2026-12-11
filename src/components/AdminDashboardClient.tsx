@@ -49,6 +49,7 @@ import ExtraOrgAdminTab from '@/components/ExtraOrgAdminTab';
 import SimakSyncCenterButton, { type SimakSyncCompletePayload } from '@/components/SimakSyncCenterButton';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import { parseStudentOrg } from '@/lib/studentOrg';
+import { parseAgendas, type SchoolAgendaItem } from '@/lib/agendas';
 import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
@@ -211,6 +212,10 @@ export default function AdminDashboardClient({
     photos?: string[];
   } | null>(null);
   const [updatingCover, setUpdatingCover] = useState(false);
+  const [newAgendaTitle, setNewAgendaTitle] = useState('');
+  const [newAgendaDate, setNewAgendaDate] = useState('');
+  const [newAgendaLocation, setNewAgendaLocation] = useState('');
+  const [newAgendaCategory, setNewAgendaCategory] = useState('Akademik');
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
   const [galleries, setGalleries] = useState<GalleryDTO[]>(initialGalleries);
 
@@ -3130,6 +3135,7 @@ export default function AdminDashboardClient({
                 { key: 'phone', label: 'Telepon' },
                 { key: 'email', label: 'Email Resmi' },
                 { key: 'address', label: 'Alamat' },
+                { key: 'serviceHours', label: 'Jam Layanan TU (Footer)' },
                 { key: 'kepsekName', label: 'Nama Kepala Sekolah' },
               ].map((f) => (
                 <div key={f.key}>
@@ -3302,6 +3308,109 @@ export default function AdminDashboardClient({
                   </select>
                 </div>
               </div>
+            </div>
+
+            {/* Agenda Kegiatan Sekolah (Beranda) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#16163f]">
+                  Agenda Kegiatan Sekolah Mendatang (Tampil di Beranda)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Menampilkan maksimal 4 agenda terdekat di Beranda. Agenda yang sudah lewat otomatis disembunyikan. Jangan lupa klik <strong>Simpan Pengaturan</strong> setelah menambah/menghapus agenda.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="date"
+                  value={newAgendaDate}
+                  onChange={(e) => setNewAgendaDate(e.target.value)}
+                  className="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-2.5 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={newAgendaTitle}
+                  onChange={(e) => setNewAgendaTitle(e.target.value)}
+                  placeholder="Nama agenda (mis. PTS Semester Genap)..."
+                  className="sm:col-span-4 border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={newAgendaLocation}
+                  onChange={(e) => setNewAgendaLocation(e.target.value)}
+                  placeholder="Lokasi / keterangan..."
+                  className="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newAgendaDate || !newAgendaTitle.trim()) {
+                      alert('Tanggal dan nama agenda wajib diisi.');
+                      return;
+                    }
+                    const current = parseAgendas(settings.agendasJson);
+                    const nextItem: SchoolAgendaItem = {
+                      id: `ag-${Date.now()}`,
+                      date: newAgendaDate,
+                      title: newAgendaTitle.trim(),
+                      location: newAgendaLocation.trim(),
+                      category: newAgendaCategory.trim(),
+                    };
+                    const next = [...current, nextItem].sort((a, b) => a.date.localeCompare(b.date));
+                    setSettings((s) => ({ ...s, agendasJson: JSON.stringify(next) }));
+                    setNewAgendaTitle('');
+                    setNewAgendaDate('');
+                    setNewAgendaLocation('');
+                  }}
+                  className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white text-xs font-bold px-3 py-2 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah</span>
+                </button>
+              </div>
+
+              {(() => {
+                const agendaList = parseAgendas(settings.agendasJson);
+                if (agendaList.length === 0) {
+                  return (
+                    <p className="text-[11px] text-slate-400 italic">
+                      Belum ada agenda tersimpan (seksi Agenda di Beranda disembunyikan otomatis sampai ada agenda mendatang).
+                    </p>
+                  );
+                }
+                return (
+                  <div className="divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-white">
+                    {agendaList.map((ag) => (
+                      <div
+                        key={ag.id}
+                        className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0 flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] font-bold text-[#015F91] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">
+                            {ag.date}
+                          </span>
+                          <span className="font-semibold text-[#16163f]">{ag.title}</span>
+                          {ag.location && (
+                            <span className="text-slate-500">· {ag.location}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = agendaList.filter((x) => x.id !== ag.id);
+                            setSettings((s) => ({ ...s, agendasJson: JSON.stringify(next) }));
+                          }}
+                          className="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 shrink-0"
+                          title="Hapus agenda"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
