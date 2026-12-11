@@ -21,6 +21,17 @@ interface OrgStructureAdminTabProps {
   onSave: (data: OrgStructureData) => Promise<boolean>;
 }
 
+function isGroupPhotoMember(member: OrgMember): boolean {
+  const lower = `${member.id} ${member.roleTitle}`.toLowerCase();
+  return (
+    lower.includes('guru') ||
+    lower.includes('staf') ||
+    lower.includes('tu') ||
+    lower.includes('peserta') ||
+    lower.includes('siswa')
+  );
+}
+
 function MemberEditorCard({
   member,
   badge,
@@ -63,13 +74,27 @@ function MemberEditorCard({
       <div className="flex flex-col sm:flex-row gap-4">
         {/* Foto + Upload */}
         <div className="sm:w-32 shrink-0 space-y-2 flex flex-col items-center">
-          <div className="w-24 h-24 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-            <img
-              src={member.photoUrl || '/images/logo-dosman.webp?v=2'}
-              alt={member.name || member.roleTitle}
-              className="w-full h-full object-cover object-top"
-            />
-          </div>
+          {isGroupPhotoMember(member) ? (
+            <div className="w-28 h-20 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+              <img
+                src={member.photoUrl || '/images/logo-dosman.webp?v=2'}
+                alt={member.name || member.roleTitle}
+                className={`w-full h-full ${
+                  member.id === 'peserta-didik' ? 'object-contain p-1' : 'object-cover'
+                }`}
+              />
+            </div>
+          ) : (
+            <div className="w-24 h-24 rounded-full p-0.5 bg-gradient-to-br from-[#058fd3] via-[#d3b574] to-[#015F91] shadow-sm">
+              <div className="w-full h-full rounded-full overflow-hidden bg-slate-100 ring-2 ring-white">
+                <img
+                  src={member.photoUrl || '/images/logo-dosman.webp?v=2'}
+                  alt={member.name || member.roleTitle}
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            </div>
+          )}
           <label className="cursor-pointer w-full inline-flex items-center justify-center gap-1 bg-white hover:bg-sky-50 text-[#015F91] px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 transition-colors">
             {isUploading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

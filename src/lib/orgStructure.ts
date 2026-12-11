@@ -27,7 +27,7 @@ export const DEFAULT_ORG_STRUCTURE: OrgStructureData = {
     roleTitle: 'Kepala Sekolah',
     name: 'I Wayan Sudra Astra, S.Pd., M.Pd',
     nip: 'NIP. 19710415 199703 1 007',
-    photoUrl: '/images/struktur/kepsek.webp',
+    photoUrl: '/images/struktur/kepsek.webp?v=2',
     detail: 'Pimpinan tertinggi satuan pendidikan SMA Negeri 1 Gianyar.',
   },
   vicePrincipals: [
@@ -70,7 +70,7 @@ export const DEFAULT_ORG_STRUCTURE: OrgStructureData = {
       roleTitle: 'Koordinator BK',
       name: 'Drs. Stefanus',
       nip: 'NIP. 19651226 199503 1 002',
-      photoUrl: '/images/struktur/koordinator-bk.webp',
+      photoUrl: '/images/struktur/koordinator-bk.webp?v=2',
       detail: 'Layanan bimbingan konseling, pengembangan karier, dan pendampingan siswa.',
     },
     {
