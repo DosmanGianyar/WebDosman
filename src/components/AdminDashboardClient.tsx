@@ -35,6 +35,8 @@ import {
   Calendar,
   Link2,
   FileText,
+  Trophy,
+  Building2,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
@@ -64,6 +66,7 @@ import type { UserRole } from '@/lib/auth';
 import {
   canManageAchievementPosts,
   canManageGlobalAdmin,
+  isOsisUnit,
   isScopedPembina,
   resolvePostUnit as resolveScopedPostUnit,
 } from '@/lib/roles';
@@ -191,8 +194,11 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
+  const [postSearch, setPostSearch] = useState('');
+  const [achievementSearch, setAchievementSearch] = useState('');
+  const [syncingAchievements, setSyncingAchievements] = useState(false);
   const [strukturSubTab, setStrukturSubTab] = useState<'sekolah' | 'osis' | 'mpk'>('sekolah');
   const [syncVersion, setSyncVersion] = useState(0);
   const [tabHydrated, setTabHydrated] = useState(false);
@@ -267,20 +273,14 @@ export default function AdminDashboardClient({
   );
 
   const postCategoryOptions = useMemo(() => {
-    const base = canCreateAchievement
-      ? managedCategories
-      : managedCategories.filter((c) => !isAchievementCategory(c));
+    const base = managedCategories.filter((c) => !isAchievementCategory(c));
     const list = [...base];
     const current = postCategory.trim();
-    if (
-      current &&
-      (canCreateAchievement || editingPostId !== null || !isAchievementCategory(current)) &&
-      !list.some((c) => c.toLowerCase() === current.toLowerCase())
-    ) {
+    if (current && !isAchievementCategory(current) && !list.some((c) => c.toLowerCase() === current.toLowerCase())) {
       list.push(current);
     }
     return list;
-  }, [canCreateAchievement, editingPostId, managedCategories, postCategory]);
+  }, [managedCategories, postCategory]);
   const [postUnit, setPostUnit] = useState(() => parseUnits(adminUnit)[0] || '');
   const [postEventStartDate, setPostEventStartDate] = useState(() => getTodayDateInput());
   const [postEventEndDate, setPostEventEndDate] = useState('');
@@ -392,11 +392,17 @@ export default function AdminDashboardClient({
     router.refresh();
   };
 
-  const resetPostForm = () => {
+  const osisUnits = useMemo(
+    () => studentUnits.filter((u) => isOsisUnit(u)),
+    [studentUnits]
+  );
+
+  const resetPostForm = (targetTab: typeof tab = tab) => {
+    const forAchievement = targetTab === 'achievements' && canCreateAchievement;
     setEditingPostId(null);
     setPostTitle('');
-    setPostCategory('Berita');
-    setPostUnit(studentUnits[0] || '');
+    setPostCategory(forAchievement ? 'Prestasi' : 'Berita');
+    setPostUnit(forAchievement ? osisUnits[0] || studentUnits[0] || '' : studentUnits[0] || '');
     setPostEventStartDate(getTodayDateInput());
     setPostEventEndDate('');
     setPostCover('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
@@ -406,10 +412,12 @@ export default function AdminDashboardClient({
   };
 
   const startEditPost = (p: PostDTO) => {
+    const isAch = isAchievementCategory(p.category) && canCreateAchievement;
+    setTab(isAch ? 'achievements' : 'posts');
     setEditingPostId(p.id);
     setPostTitle(p.title);
-    setPostCategory(p.category);
-    setPostUnit(p.unit || studentUnits[0] || '');
+    setPostCategory(isAch ? 'Prestasi' : p.category);
+    setPostUnit(p.unit || (isAch ? osisUnits[0] : studentUnits[0]) || '');
     setPostEventStartDate(
       toDateInputValue(p.eventStartDate || p.publishedAt) || getTodayDateInput()
     );
@@ -426,8 +434,43 @@ export default function AdminDashboardClient({
     setEditorKey((k) => k + 1);
   };
 
+  const refreshPostsList = async () => {
+    const res = await fetch('/api/posts?all=1&limit=200').catch(() => null);
+    if (res && res.ok) {
+      const data = await res.json();
+      setPosts((data.posts || []).sort(comparePostsByEventDate));
+    }
+  };
+
+  const syncAchievementsFromSimak = async () => {
+    if (syncingAchievements) return;
+    setSyncingAchievements(true);
+    try {
+      const res = await fetch('/api/sync/simak-achievements', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menarik data prestasi dari SIMAK');
+        return;
+      }
+      await refreshPostsList();
+      notify(
+        `Prestasi SIMAK tersinkron: ${Number(data.created || 0)} baru, ${Number(data.updated || 0)} diperbarui, ${Number(data.photosUpdated || 0)} foto dokumentasi`
+      );
+    } finally {
+      setSyncingAchievements(false);
+    }
+  };
+
   const savePost = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isAchievementMode = tab === 'achievements' && canCreateAchievement;
+    const effectiveCategory = isAchievementMode ? 'Prestasi' : postCategory;
+    const resolvedUnit = isAchievementMode
+      ? isOsisUnit(postUnit)
+        ? postUnit
+        : osisUnits[0] || postUnit || studentUnits[0] || ''
+      : postUnit || studentUnits[0] || '';
+
     if (!postEventStartDate) {
       alert('Tanggal mulai kegiatan wajib diisi.');
       return;
@@ -437,7 +480,7 @@ export default function AdminDashboardClient({
       return;
     }
     if (!postContent.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(postContent)) {
-      alert('Isi berita wajib diisi.');
+      alert(isAchievementMode ? 'Deskripsi prestasi wajib diisi.' : 'Isi berita wajib diisi.');
       return;
     }
     setSavingPost(true);
@@ -449,18 +492,18 @@ export default function AdminDashboardClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: postTitle,
-          category: postCategory,
+          category: effectiveCategory,
           eventStartDate: postEventStartDate,
           eventEndDate: postEventEndDate || null,
           coverImage: postCover,
           status: postStatus,
           content: postContent,
-          ...(isStudent || isPembina ? { unit: postUnit || studentUnits[0] || '' } : {}),
+          ...(isStudent || isPembina ? { unit: resolvedUnit } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal menyimpan berita');
+        alert(data.error || 'Gagal menyimpan konten');
       } else {
         if (editingPostId) {
           setPosts((prev) =>
@@ -478,10 +521,12 @@ export default function AdminDashboardClient({
           notify(
             data.post.status === 'pending'
               ? 'Konten diajukan ke antrean persetujuan Admin Guru'
-              : 'Konten baru berhasil diterbitkan'
+              : isAchievementMode
+                ? 'Prestasi siswa berhasil diterbitkan'
+                : 'Konten baru berhasil diterbitkan'
           );
         }
-        resetPostForm();
+        resetPostForm(tab);
       }
     } finally {
       setSavingPost(false);
@@ -844,6 +889,15 @@ export default function AdminDashboardClient({
     ? scopedGalleries.filter((g) => matchesAnyUnit(activeUnitScope, g.unit || g.album))
     : scopedGalleries;
 
+  const regularPosts = useMemo(
+    () => visiblePosts.filter((p) => !isAchievementCategory(p.category)),
+    [visiblePosts]
+  );
+  const achievementPosts = useMemo(
+    () => visiblePosts.filter((p) => isAchievementCategory(p.category)),
+    [visiblePosts]
+  );
+
   const pendingPosts = visiblePosts.filter((p) => p.status === 'pending');
   const pendingGalleries = visibleGalleries.filter((g) => g.status === 'pending');
   const pendingTotal = pendingPosts.length + pendingGalleries.length;
@@ -878,6 +932,87 @@ export default function AdminDashboardClient({
     return false;
   };
 
+  const adminNavGroups = useMemo(
+    () => [
+      {
+        id: 'publikasi' as const,
+        label: 'Publikasi',
+        icon: Newspaper,
+        badgeCount: pendingTotal,
+        tabs: [
+          {
+            id: 'moderation' as const,
+            label: `Antrean Persetujuan (${pendingTotal})`,
+            icon: ShieldCheck,
+          },
+          {
+            id: 'posts' as const,
+            label: `Berita & Konten (${regularPosts.length})`,
+            icon: Newspaper,
+          },
+          {
+            id: 'achievements' as const,
+            label: `Prestasi Siswa (${achievementPosts.length})`,
+            icon: Trophy,
+          },
+          {
+            id: 'gallery' as const,
+            label: `Galeri Dokumentasi (${visibleGalleries.length})`,
+            icon: ImageIcon,
+          },
+        ],
+      },
+      {
+        id: 'profil' as const,
+        label: 'Profil & Organisasi',
+        icon: Building2,
+        badgeCount: 0,
+        tabs: [
+          { id: 'pages' as const, label: 'Halaman Navigasi', icon: FileText },
+          { id: 'staff' as const, label: 'Guru & Pegawai', icon: Users },
+          { id: 'ekstra' as const, label: 'Ekstrakurikuler', icon: Tag },
+          { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
+        ],
+      },
+      {
+        id: 'pengguna' as const,
+        label: 'Pengguna',
+        icon: Users,
+        badgeCount: 0,
+        tabs: [
+          { id: 'users_guru' as const, label: `Akun Guru & Pembina (${guruUsers.length})`, icon: Users },
+          { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
+        ],
+      },
+      {
+        id: 'pengaturan' as const,
+        label: 'Pengaturan',
+        icon: Settings,
+        badgeCount: 0,
+        tabs: [
+          { id: 'settings' as const, label: 'Beranda & Popup', icon: Settings },
+          { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
+        ],
+      },
+    ],
+    [
+      pendingTotal,
+      regularPosts.length,
+      achievementPosts.length,
+      visibleGalleries.length,
+      guruUsers.length,
+      siswaUsers.length,
+      subscribers.length,
+    ]
+  );
+
+  const activeNavGroup = useMemo(
+    () =>
+      adminNavGroups.find((g) => g.tabs.some((item) => item.id === tab)) ||
+      adminNavGroups[0],
+    [adminNavGroups, tab]
+  );
+
   const tabsList = [
     ...(canApprove
       ? [
@@ -888,20 +1023,19 @@ export default function AdminDashboardClient({
         },
       ]
       : []),
-    { id: 'posts' as const, label: `Konten & Berita (${visiblePosts.length})`, icon: Newspaper },
-    { id: 'gallery' as const, label: `Galeri Dokumentasi (${visibleGalleries.length})`, icon: ImageIcon },
-    ...(isGlobalAdmin
+    { id: 'posts' as const, label: `Berita & Konten (${regularPosts.length})`, icon: Newspaper },
+    ...(canCreateAchievement
       ? [
-        { id: 'pages' as const, label: 'Halaman Navigasi', icon: FileText },
-        { id: 'staff' as const, label: 'Guru & Pegawai', icon: Users },
-        { id: 'ekstra' as const, label: 'Ekstrakurikuler', icon: Tag },
-        { id: 'struktur' as const, label: 'Struktur (Sekolah / OSIS / MPK)', icon: Network },
-        { id: 'users_guru' as const, label: `Akun Pengelola Guru (${guruUsers.length})`, icon: Users },
-        { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
-        { id: 'settings' as const, label: 'Pengaturan Beranda & Popup', icon: Settings },
-        { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
+        {
+          id: 'achievements' as const,
+          label: `Prestasi Siswa (${achievementPosts.length})`,
+          icon: Trophy,
+        },
       ]
-      : [
+      : []),
+    { id: 'gallery' as const, label: `Galeri Dokumentasi (${visibleGalleries.length})`, icon: ImageIcon },
+    ...(!isGlobalAdmin
+      ? [
         ...(canEditOsisScoped
           ? [{ id: 'my_osis' as const, label: 'Bagan & Foto OSIS', icon: Network }]
           : []),
@@ -914,11 +1048,13 @@ export default function AdminDashboardClient({
         ...(isPembina
           ? [{ id: 'users_siswa' as const, label: `Siswa Binaan (${siswaUsers.length})`, icon: GraduationCap }]
           : []),
-      ]),
+      ]
+      : []),
   ];
 
   const allowedTabIds = useMemo(() => {
     const ids: Array<typeof tab> = ['posts', 'gallery'];
+    if (canCreateAchievement) ids.push('achievements');
     if (canApprove) ids.push('moderation');
     if (isGlobalAdmin) {
       ids.push('pages', 'staff', 'ekstra', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
@@ -929,7 +1065,40 @@ export default function AdminDashboardClient({
       if (isPembina) ids.push('users_siswa');
     }
     return ids;
-  }, [canApprove, isGlobalAdmin, isPembina, canEditOsisScoped, canEditMpkScoped, canEditEkstraScoped]);
+  }, [canApprove, canCreateAchievement, isGlobalAdmin, isPembina, canEditOsisScoped, canEditMpkScoped, canEditEkstraScoped]);
+
+  const switchTab = (nextTab: typeof tab) => {
+    if (nextTab === 'posts' || nextTab === 'achievements') {
+      const editingDifferentKind =
+        editingPostId !== null &&
+        ((nextTab === 'achievements' && !isAchievementCategory(postCategory)) ||
+          (nextTab === 'posts' && isAchievementCategory(postCategory)));
+      if (editingDifferentKind || editingPostId === null) {
+        resetPostForm(nextTab);
+      }
+    }
+    if (nextTab === 'users_guru' || nextTab === 'users_siswa') {
+      setUserSearch('');
+    }
+    setTab(nextTab);
+  };
+
+  const isAchievementTab = tab === 'achievements' && canCreateAchievement;
+  const tabBasePosts = isAchievementTab ? achievementPosts : regularPosts;
+  const activeTabSearch = isAchievementTab ? achievementSearch : postSearch;
+  const filteredTabPosts = useMemo(() => {
+    const q = activeTabSearch.trim().toLowerCase();
+    if (!q) return tabBasePosts;
+    return tabBasePosts.filter((p) => {
+      const unitStr = resolveScopedPostUnit(p).toLowerCase();
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.authorName || '').toLowerCase().includes(q) ||
+        unitStr.includes(q)
+      );
+    });
+  }, [activeTabSearch, tabBasePosts]);
 
   useEffect(() => {
     const storageKey = `dosman_admin_tab_${basePath}`;
@@ -1020,29 +1189,35 @@ export default function AdminDashboardClient({
                       ...(payload.mpkSerialized ? { mpkStructureJson: payload.mpkSerialized } : {}),
                     }));
                   }
-                  const [usersRes, logsRes] = await Promise.all([
-                    fetch('/api/users').catch(() => null),
-                    isSuperAdmin ? fetch('/api/sync/simak').catch(() => null) : Promise.resolve(null),
+                  await Promise.all([
+                    (async () => {
+                      const usersRes = await fetch('/api/users').catch(() => null);
+                      if (usersRes && usersRes.ok) {
+                        const usersData = await usersRes.json();
+                        setUsers(usersData.users || []);
+                      }
+                    })(),
+                    (async () => {
+                      if (!isSuperAdmin) return;
+                      const logsRes = await fetch('/api/sync/simak').catch(() => null);
+                      if (logsRes && logsRes.ok) {
+                        const logsData = await logsRes.json();
+                        setSyncLogs(logsData.logs || []);
+                      }
+                    })(),
+                    refreshPostsList(),
                   ]);
-                  if (usersRes && usersRes.ok) {
-                    const usersData = await usersRes.json();
-                    setUsers(usersData.users || []);
-                  }
-                  if (logsRes && logsRes.ok) {
-                    const logsData = await logsRes.json();
-                    setSyncLogs(logsData.logs || []);
-                  }
                   setSyncVersion((v) => v + 1);
                   notify('Sinkronisasi terpadu SIMAK selesai');
                 }}
               />
             )}
             <Link
-              href={`${basePath}/konten/baru`}
+              href={tab === 'achievements' ? `${basePath}/konten/baru?kategori=Prestasi` : `${basePath}/konten/baru`}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#058fd3] px-3 py-2 text-xs font-bold transition-colors hover:bg-[#0877ad]"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Konten Baru</span>
+              <span>{tab === 'achievements' ? 'Prestasi Baru' : 'Konten Baru'}</span>
             </Link>
             <Link
               href="/"
@@ -1129,35 +1304,125 @@ export default function AdminDashboardClient({
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="flex flex-wrap gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-          {tabsList.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            const highlightPending = item.id === 'moderation' && pendingTotal > 0;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  if (item.id === 'users_guru' || item.id === 'users_siswa') {
-                    setUserSearch('');
-                  }
-                }}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${active
-                  ? 'bg-[#16163f] text-white'
-                  : highlightPending
-                    ? 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
-                    : 'text-slate-600 hover:bg-slate-100'
+        {/* Tabs Navigation */}
+        {isGlobalAdmin ? (
+          <nav
+            aria-label="Navigasi CMS Admin"
+            className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-sm space-y-2.5"
+          >
+            {/* Baris 1: Grup Utama */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {adminNavGroups.map((group) => {
+                const GroupIcon = group.icon;
+                const isGroupActive = activeNavGroup.id === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => {
+                      if (!isGroupActive) {
+                        const defaultTab =
+                          group.id === 'publikasi' && pendingTotal === 0
+                            ? 'posts'
+                            : group.tabs[0].id;
+                        switchTab(defaultTab);
+                      }
+                    }}
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border ${
+                      isGroupActive
+                        ? 'bg-[#16163f] text-white border-[#16163f] shadow-sm'
+                        : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                      <GroupIcon
+                        className={`w-4 h-4 shrink-0 ${
+                          isGroupActive ? 'text-[#d3b574]' : 'text-[#058fd3]'
+                        }`}
+                      />
+                      <span className="truncate">{group.label}</span>
+                    </span>
+                    {group.badgeCount > 0 && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                          isGroupActive
+                            ? 'bg-amber-400 text-[#16163f]'
+                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                        }`}
+                      >
+                        {group.badgeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Baris 2: Sub-Menu dari Grup Aktif */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+              {activeNavGroup.tabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                const highlightPending = item.id === 'moderation' && pendingTotal > 0;
+                const isAch = item.id === 'achievements';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => switchTab(item.id)}
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
+                      active
+                        ? isAch
+                          ? 'bg-amber-50 text-amber-900 border border-amber-300 shadow-xs'
+                          : 'bg-sky-50 text-[#015F91] border border-sky-200 shadow-xs'
+                        : highlightPending
+                          ? 'bg-amber-50/70 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                          : 'text-slate-600 hover:bg-slate-100 border border-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 ${
+                        active
+                          ? isAch
+                            ? 'text-amber-700'
+                            : 'text-[#058fd3]'
+                          : isAch
+                            ? 'text-amber-600'
+                            : 'text-slate-400'
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        ) : (
+          <div className="flex flex-wrap gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+            {tabsList.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              const highlightPending = item.id === 'moderation' && pendingTotal > 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => switchTab(item.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#16163f] text-white'
+                      : highlightPending
+                        ? 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                        : 'text-slate-600 hover:bg-slate-100'
                   }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* TAB 0: MODERATION QUEUE (GURU / SUPERADMIN) */}
         {tab === 'moderation' && canApprove && (
@@ -1388,93 +1653,145 @@ export default function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 1: POSTS */}
-        {tab === 'posts' && (
+        {/* TAB 1 & ACHIEVEMENTS: BERITA & KONTEN / PRESTASI SISWA */}
+        {(tab === 'posts' || (tab === 'achievements' && canCreateAchievement)) && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <form
               onSubmit={savePost}
               className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold text-lg text-[#16163f]">
-                  {editingPostId ? 'Edit Konten' : isStudent ? 'Ajukan Konten Baru' : 'Tambah Konten Baru'}
-                </h2>
-                {editingPostId && (
-                  <button
-                    type="button"
-                    onClick={resetPostForm}
-                    className="text-xs text-[#058fd3] font-semibold"
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  {isAchievementTab ? (
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                      <Trophy className="w-4 h-4" />
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-[#058fd3] border border-sky-200">
+                      <Newspaper className="w-4 h-4" />
+                    </span>
+                  )}
+                  <div>
+                    <h2 className="font-bold text-lg text-[#16163f]">
+                      {isAchievementTab
+                        ? editingPostId
+                          ? 'Edit Prestasi Siswa'
+                          : isStudent
+                            ? 'Ajukan Prestasi Siswa Baru'
+                            : 'Input Prestasi Siswa Baru'
+                        : editingPostId
+                          ? 'Edit Konten Berita'
+                          : isStudent
+                            ? 'Ajukan Konten Baru'
+                            : 'Tambah Konten Berita Baru'}
+                    </h2>
+                    {isAchievementTab && (
+                      <p className="text-[11px] text-slate-500">
+                        Khusus Admin Sekolah &amp; OSIS • Tampil di section Prestasi Siswa halaman depan.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`${basePath}/konten/baru${isAchievementTab ? '?kategori=Prestasi' : ''}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:border-[#058fd3] hover:text-[#058fd3]"
                   >
-                    + Buat Baru
-                  </button>
-                )}
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Editor Lengkap</span>
+                  </Link>
+                  {editingPostId && (
+                    <button
+                      type="button"
+                      onClick={() => resetPostForm(tab)}
+                      className="text-xs text-[#058fd3] font-semibold px-2 py-1"
+                    >
+                      + Buat Baru
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Judul Konten</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {isAchievementTab ? 'Judul Prestasi / Kejuaraan' : 'Judul Konten'}
+                </label>
                 <input
                   type="text"
                   required
                   value={postTitle}
                   onChange={(e) => setPostTitle(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Judul konten atau laporan kegiatan..."
+                  placeholder={
+                    isAchievementTab
+                      ? 'Contoh: Juara 1 Lomba Karya Tulis Ilmiah Tingkat Nasional 2026...'
+                      : 'Judul konten atau laporan kegiatan...'
+                  }
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
-                  <select
-                    value={postCategory}
-                    onChange={(e) => setPostCategory(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  >
-                    {postCategoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                  {isGlobalAdmin && !showInlineAddCategory && (
-                    <button
-                      type="button"
-                      onClick={() => setShowInlineAddCategory(true)}
-                      className="mt-1.5 text-[11px] font-semibold text-[#058fd3] hover:text-[#16163f]"
-                    >
-                      + Tambah kategori baru
-                    </button>
-                  )}
-                  {isGlobalAdmin && showInlineAddCategory && (
-                    <div className="mt-2 flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={inlineCategoryInput}
-                        onChange={(e) => setInlineCategoryInput(e.target.value)}
-                        maxLength={40}
-                        placeholder="Nama kategori baru..."
-                        className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#058fd3]"
-                      />
-                      <button
-                        type="button"
-                        disabled={savingCategories || !inlineCategoryInput.trim()}
-                        onClick={() => handleAddCategory(inlineCategoryInput, true)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#058fd3] text-white text-xs font-semibold disabled:opacity-50"
-                      >
-                        Simpan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowInlineAddCategory(false);
-                          setInlineCategoryInput('');
-                        }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                        title="Batal"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                  {isAchievementTab ? (
+                    <div className="px-3 py-2 rounded-lg border border-amber-200 bg-amber-50/70 text-xs font-bold text-amber-900 inline-flex items-center gap-2 w-full">
+                      <Trophy className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span>Prestasi (Terkait Section Prestasi Siswa)</span>
                     </div>
+                  ) : (
+                    <>
+                      <select
+                        value={postCategory}
+                        onChange={(e) => setPostCategory(e.target.value)}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      >
+                        {postCategoryOptions.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                      {isGlobalAdmin && !showInlineAddCategory && (
+                        <button
+                          type="button"
+                          onClick={() => setShowInlineAddCategory(true)}
+                          className="mt-1.5 text-[11px] font-semibold text-[#058fd3] hover:text-[#16163f]"
+                        >
+                          + Tambah kategori baru
+                        </button>
+                      )}
+                      {isGlobalAdmin && showInlineAddCategory && (
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={inlineCategoryInput}
+                            onChange={(e) => setInlineCategoryInput(e.target.value)}
+                            maxLength={40}
+                            placeholder="Nama kategori baru..."
+                            className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#058fd3]"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingCategories || !inlineCategoryInput.trim()}
+                            onClick={() => handleAddCategory(inlineCategoryInput, true)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#058fd3] text-white text-xs font-semibold disabled:opacity-50"
+                          >
+                            Simpan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowInlineAddCategory(false);
+                              setInlineCategoryInput('');
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                            title="Batal"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
                 <div>
@@ -1496,7 +1813,8 @@ export default function AdminDashboardClient({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Tanggal Kegiatan (Dari) <span className="text-red-500">*</span>
+                    {isAchievementTab ? 'Tanggal Capaian / Lomba (Dari)' : 'Tanggal Kegiatan (Dari)'}{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="date"
@@ -1524,25 +1842,27 @@ export default function AdminDashboardClient({
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Urutan tampilan konten di website mengikuti tanggal kegiatan berlangsung.
+                    Urutan tampilan di website mengikuti tanggal kegiatan berlangsung.
                   </p>
                 </div>
               </div>
 
-              {(isStudent || isPembina) && studentUnits.length > 0 && (
+              {(isStudent || isPembina) && (isAchievementTab ? osisUnits : studentUnits).length > 0 && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {isPembina
-                      ? 'Unit Ekstrakurikuler / OSIS Binaan'
-                      : 'Unit Organisasi / Ekstrakurikuler Pengirim'}
+                    {isAchievementTab
+                      ? 'Unit Pengirim Prestasi (Khusus OSIS)'
+                      : isPembina
+                        ? 'Unit Ekstrakurikuler / OSIS Binaan'
+                        : 'Unit Organisasi / Ekstrakurikuler Pengirim'}
                   </label>
-                  {studentUnits.length > 1 ? (
+                  {(isAchievementTab ? osisUnits : studentUnits).length > 1 ? (
                     <select
-                      value={postUnit || studentUnits[0]}
+                      value={postUnit || (isAchievementTab ? osisUnits[0] : studentUnits[0])}
                       onChange={(e) => setPostUnit(e.target.value)}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-sky-50/50"
                     >
-                      {studentUnits.map((unitOpt) => (
+                      {(isAchievementTab ? osisUnits : studentUnits).map((unitOpt) => (
                         <option key={unitOpt} value={unitOpt}>
                           {unitOpt}
                         </option>
@@ -1550,7 +1870,7 @@ export default function AdminDashboardClient({
                     </select>
                   ) : (
                     <div className="px-3 py-2 rounded-lg border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-800">
-                      {studentUnits[0]}
+                      {(isAchievementTab ? osisUnits : studentUnits)[0]}
                     </div>
                   )}
                 </div>
@@ -1558,7 +1878,9 @@ export default function AdminDashboardClient({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Gambar Cover (otomatis dikompresi WebP)
+                  {isAchievementTab
+                    ? 'Foto Dokumentasi / Cover Prestasi (otomatis WebP)'
+                    : 'Gambar Cover (otomatis dikompresi WebP)'}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1584,15 +1906,40 @@ export default function AdminDashboardClient({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Isi Konten
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {isAchievementTab ? 'Rincian & Deskripsi Prestasi' : 'Isi Konten'}
+                  </label>
+                  {isAchievementTab && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          postContent.replace(/<[^>]+>/g, '').trim() &&
+                          !confirm('Tambahkan template prestasi ke isi konten saat ini?')
+                        ) {
+                          return;
+                        }
+                        const tpl = `<p><strong>Gianyar</strong> — Peserta didik SMA Negeri 1 Gianyar kembali menorehkan prestasi membanggakan pada ajang <em>[Nama Lomba / Kejuaraan]</em> yang diselenggarakan oleh <em>[Penyelenggara]</em>.</p><h3>Detail Prestasi</h3><ul><li><strong>Peraih Prestasi:</strong> [Nama Siswa &amp; Kelas / Tim]</li><li><strong>Peringkat / Capaian:</strong> [Juara 1 / Medali Emas]</li><li><strong>Tingkat:</strong> [Kabupaten / Provinsi / Nasional / Internasional]</li><li><strong>Pembina:</strong> [Nama Guru Pembina]</li></ul>`;
+                        setPostContent((prev) => (prev.trim() ? `${prev}\n${tpl}` : tpl));
+                        setEditorKey((k) => k + 1);
+                      }}
+                      className="text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-md transition-colors"
+                    >
+                      + Isi Template Prestasi
+                    </button>
+                  )}
+                </div>
                 <RichTextEditor
                   value={postContent}
                   onChange={setPostContent}
-                  resetKey={`${editingPostId ?? 'new'}-${editorKey}`}
+                  resetKey={`${editingPostId ?? 'new'}-${tab}-${editorKey}`}
                   onUploadImage={uploadSingleFile}
-                  placeholder="Tulis isi konten atau laporan kegiatan di sini. Gunakan tombol di atas untuk judul, daftar, tautan, tabel, atau menyisipkan foto..."
+                  placeholder={
+                    isAchievementTab
+                      ? 'Tuliskan peraih prestasi (nama & kelas), tingkat kejuaraan, penyelenggara, pembina, dan catatan kegiatan...'
+                      : 'Tulis isi konten atau laporan kegiatan di sini. Gunakan tombol di atas untuk judul, daftar, tautan, tabel, atau menyisipkan foto...'
+                  }
                 />
               </div>
 
@@ -1608,36 +1955,83 @@ export default function AdminDashboardClient({
                     : editingPostId
                       ? isStudent
                         ? 'Kirim Ulang untuk Persetujuan'
-                        : 'Perbarui Konten'
+                        : isAchievementTab
+                          ? 'Perbarui Prestasi'
+                          : 'Perbarui Konten'
                       : isStudent
-                        ? 'Ajukan Konten ke Admin Guru'
-                        : 'Simpan / Terbitkan'}
+                        ? isAchievementTab
+                          ? 'Ajukan Prestasi ke Pembina OSIS'
+                          : 'Ajukan Konten ke Admin Guru'
+                        : isAchievementTab
+                          ? 'Simpan / Terbitkan Prestasi'
+                          : 'Simpan / Terbitkan'}
                 </span>
               </button>
             </form>
 
             <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-              <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-bold text-base text-[#16163f]">
-                  {isStudent ? `Kiriman Konten Unit (${visiblePosts.length})` : `Daftar Konten (${visiblePosts.length})`}
+                  {isAchievementTab
+                    ? `Daftar Prestasi (${filteredTabPosts.length})`
+                    : isStudent
+                      ? `Kiriman Konten Unit (${filteredTabPosts.length})`
+                      : `Daftar Konten (${filteredTabPosts.length})`}
                 </h2>
-                {isStudent && adminUnit && (
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Menampilkan arsip kiriman milik sendiri &amp; kepengurusan sebelumnya untuk unit <strong>{adminUnit}</strong>. Konten yang sudah terbit terkunci dan hanya bisa direvisi jika dikembalikan Admin Guru.
-                  </p>
+                {isAchievementTab && isGlobalAdmin && (
+                  <button
+                    type="button"
+                    disabled={syncingAchievements}
+                    onClick={syncAchievementsFromSimak}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold disabled:opacity-60 transition-colors"
+                    title="Tarik prestasi terverifikasi terbaru dari SIMAK DOSMAN"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingAchievements ? 'animate-spin' : ''}`} />
+                    <span>{syncingAchievements ? 'Menarik...' : 'Tarik SIMAK'}</span>
+                  </button>
                 )}
               </div>
 
-              {visiblePosts.length === 0 ? (
+              {isStudent && adminUnit && (
+                <p className="text-[11px] text-slate-500">
+                  Menampilkan arsip kiriman milik sendiri &amp; kepengurusan sebelumnya untuk unit <strong>{adminUnit}</strong>. Konten yang sudah terbit terkunci dan hanya bisa direvisi jika dikembalikan Admin Guru.
+                </p>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={activeTabSearch}
+                  onChange={(e) =>
+                    isAchievementTab
+                      ? setAchievementSearch(e.target.value)
+                      : setPostSearch(e.target.value)
+                  }
+                  placeholder={
+                    isAchievementTab
+                      ? 'Cari prestasi, ekstra, atau siswa...'
+                      : 'Cari judul berita atau kategori...'
+                  }
+                  className="w-full border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-[#058fd3]"
+                />
+              </div>
+
+              {filteredTabPosts.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">
-                  Belum ada konten. Gunakan formulir di sebelah kiri untuk mengajukan konten baru.
+                  {activeTabSearch.trim()
+                    ? 'Tidak ada data yang cocok dengan pencarian.'
+                    : isAchievementTab
+                      ? 'Belum ada data prestasi. Gunakan formulir di kiri atau klik Tarik SIMAK.'
+                      : 'Belum ada konten. Gunakan formulir di sebelah kiri untuk mengajukan konten baru.'}
                 </p>
               ) : (
                 <div className="divide-y divide-slate-100 max-h-[82vh] overflow-y-auto pr-1">
-                  {visiblePosts.map((p) => {
+                  {filteredTabPosts.map((p) => {
                     const lockedForStudent = isStudent && p.status === 'published';
                     const isReturning = returnPostId === p.id;
                     const pUnit = resolvePostUnit(p);
+                    const fromSimak = p.authorName === 'SIMAK DOSMAN';
                     return (
                       <div key={p.id} className="py-3 space-y-2">
                         <div className="flex items-start gap-2.5">
@@ -1651,7 +2045,18 @@ export default function AdminDashboardClient({
                               {p.title}
                             </div>
                             <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-1">
-                              <span className="text-[#058fd3] font-medium">{p.category}</span>
+                              <span
+                                className={`font-medium ${
+                                  isAchievementCategory(p.category) ? 'text-amber-700' : 'text-[#058fd3]'
+                                }`}
+                              >
+                                {p.category}
+                              </span>
+                              {fromSimak && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                                  SIMAK
+                                </span>
+                              )}
                               {pUnit && (
                                 <span className="px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 text-[10px] font-semibold">
                                   {pUnit}

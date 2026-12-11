@@ -31,7 +31,7 @@ import {
 } from '@/lib/instagram';
 import type { PostDTO } from '@/lib/data';
 import type { UserRole } from '@/lib/auth';
-import { canManageAchievementPosts, canManageGlobalAdmin, isScopedPembina } from '@/lib/roles';
+import { canManageAchievementPosts, canManageGlobalAdmin, isOsisUnit, isScopedPembina } from '@/lib/roles';
 import { parseUnits } from '@/lib/simak';
 import {
   DEFAULT_POST_CATEGORIES,
@@ -69,6 +69,7 @@ interface ContentEditorClientProps {
   adminUserId: number;
   initialPost: PostDTO | null;
   initialCategories?: string[];
+  defaultCategory?: string;
 }
 
 const DEFAULT_COVER = '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
@@ -145,6 +146,7 @@ export default function ContentEditorClient({
   adminUserId,
   initialPost,
   initialCategories,
+  defaultCategory,
 }: ContentEditorClientProps) {
   const router = useRouter();
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
@@ -152,7 +154,6 @@ export default function ContentEditorClient({
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
   const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
   const unitOptions = useMemo(() => parseUnits(adminUnit), [adminUnit]);
-  const [unit, setUnit] = useState(() => initialPost?.unit || unitOptions[0] || '');
   const basePath = canApprove ? '/admin' : '/kontributor';
   const isEditing = Boolean(initialPost);
   const storageKey = `dosman-content-editor:${initialPost?.id ?? 'new'}:${adminUserId}`;
@@ -163,7 +164,18 @@ export default function ContentEditorClient({
         : [...DEFAULT_POST_CATEGORIES];
     return canCreateAchievement ? base : base.filter((c) => !isAchievementCategory(c));
   });
-  const initialCategory = initialPost?.category ?? 'Berita';
+  const requestedDefault =
+    defaultCategory && (canCreateAchievement || !isAchievementCategory(defaultCategory))
+      ? defaultCategory
+      : undefined;
+  const initialCategory = initialPost?.category ?? requestedDefault ?? 'Berita';
+  const [unit, setUnit] = useState(() => {
+    if (initialPost?.unit) return initialPost.unit;
+    if (isAchievementCategory(initialCategory)) {
+      return unitOptions.find((u) => isOsisUnit(u)) || unitOptions[0] || '';
+    }
+    return unitOptions[0] || '';
+  });
   const initialStatus: ContentStatus =
     initialPost?.status === 'published' || initialPost?.status === 'pending'
       ? initialPost.status

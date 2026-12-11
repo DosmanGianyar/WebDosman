@@ -16,19 +16,19 @@ export const dynamic = 'force-dynamic';
 export default async function NewContentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string }>;
+  searchParams: Promise<{ edit?: string; kategori?: string }>;
 }) {
   const session = await getAdminSession();
   if (!session) redirect('/login');
 
   const role = normalizeRole(session.role);
-  const { edit } = await searchParams;
+  const { edit, kategori } = await searchParams;
   if (!canApproveContent(role)) {
-    redirect(
-      edit
-        ? `/kontributor/konten/baru?edit=${encodeURIComponent(edit)}`
-        : '/kontributor/konten/baru'
-    );
+    const qs = new URLSearchParams();
+    if (edit) qs.set('edit', edit);
+    if (kategori) qs.set('kategori', kategori);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    redirect(`/kontributor/konten/baru${suffix}`);
   }
   let initialPost: PostDTO | null = null;
 
@@ -72,6 +72,7 @@ export default async function NewContentPage({
       adminUserId={session.userId}
       initialPost={initialPost}
       initialCategories={initialCategories}
+      defaultCategory={kategori || undefined}
     />
   );
 }

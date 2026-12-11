@@ -80,4 +80,5 @@ Bagian ini digunakan untuk mencatat seluruh penyesuaian pada Website DOSMAN sebe
 - **Daftar Penyesuaian Website DOSMAN:**
   1. [x] Penambahan section **Prestasi Siswa** (8 card, 4 kolom × 2 baris di desktop) tepat di bawah Sambutan Kepala Sekolah dan di atas Dosman Ter-Update, terintegrasi dengan kategori `Prestasi`.
   2. [x] Pembatasan hak buat/kelola artikel kategori `Prestasi` khusus **Admin Sekolah** & **OSIS**, serta integrasi sinkronisasi prestasi terverifikasi dari **SIMAK DOSMAN** (menggunakan foto dokumentasi kegiatan & bebas data sensitif).
-  3. *(tambahkan penyesuaian berikutnya bila ada)*
+  3. [x] Perapian navigasi Admin CMS menjadi 2-level terkelompok (`Publikasi`, `Profil & Organisasi`, `Pengguna`, `Pengaturan`) serta pemisahan penuh menu & formulir input **Prestasi Siswa** dari **Berita & Konten**.
+  4. *(tambahkan penyesuaian berikutnya bila ada)*
