@@ -1,9 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, Search, ArrowRight, Newspaper } from 'lucide-react';
+import { Calendar, Search, ArrowRight, Newspaper, Trophy } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
-import { getMenuTree, getPosts, getSiteSettings } from '@/lib/data';
+import { getMenuTree, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,12 @@ export default async function BeritaListPage({
     getPosts({ q, category: kategori, limit: 200 }),
   ]);
 
-  const categories = ['Semua', ...Array.from(new Set(allPosts.map((p) => p.category)))];
+  const rawCategories = Array.from(new Set(allPosts.map((p) => p.category)));
+  if (!rawCategories.some((c) => c.toLowerCase() === 'prestasi')) {
+    rawCategories.push('Prestasi');
+  }
+  const categories = ['Semua', ...rawCategories];
+  const isAchievementView = isAchievementCategory(kategori);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -34,12 +39,16 @@ export default async function BeritaListPage({
           <div className="bg-[#16163f] text-white rounded-2xl p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#d3b574]">
-                <Newspaper className="w-4 h-4" />
-                <span>Warta &amp; Pengumuman Resmi</span>
+                {isAchievementView ? <Trophy className="w-4 h-4" /> : <Newspaper className="w-4 h-4" />}
+                <span>{isAchievementView ? 'Jejak Kebanggaan & Juara' : 'Warta & Pengumuman Resmi'}</span>
               </div>
-              <h1 className="text-2xl sm:text-4xl font-bold">Dosman Ter-Update</h1>
+              <h1 className="text-2xl sm:text-4xl font-bold">
+                {isAchievementView ? 'Prestasi Siswa' : 'Dosman Ter-Update'}
+              </h1>
               <p className="text-slate-300 text-sm">
-                Kumpulan berita kegiatan, prestasi, dan pengumuman resmi SMA Negeri 1 Gianyar.
+                {isAchievementView
+                  ? 'Kumpulan artikel capaian prestasi akademik dan non-akademik peserta didik SMA Negeri 1 Gianyar.'
+                  : 'Kumpulan berita kegiatan, prestasi, dan pengumuman resmi SMA Negeri 1 Gianyar.'}
               </p>
             </div>
 
@@ -93,7 +102,13 @@ export default async function BeritaListPage({
               Tidak ada berita yang cocok dengan pencarian Anda.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div
+              className={
+                isAchievementView
+                  ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6'
+                  : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'
+              }
+            >
               {filteredPosts.map((post) => {
                 const coverSrc =
                   post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';

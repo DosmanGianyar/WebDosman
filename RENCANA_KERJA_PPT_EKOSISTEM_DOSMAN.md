@@ -78,6 +78,5 @@ Bagian ini digunakan untuk mencatat seluruh penyesuaian pada Website DOSMAN sebe
 
 - **Audiens Target PPT:** *(belum ditentukan — pimpinan/guru, studi banding, Dinas Pendidikan, atau lomba)*
 - **Daftar Penyesuaian Website DOSMAN:**
-  1. *(isi permintaan penyesuaian web #1)*
-  2. *(isi permintaan penyesuaian web #2)*
-  3. *(dst.)*
+  1. [x] Penambahan section **Prestasi Siswa** (8 card, 4 kolom × 2 baris di desktop) tepat di bawah Sambutan Kepala Sekolah dan di atas Dosman Ter-Update, terintegrasi dengan kategori `Prestasi`.
+  2. *(tambahkan penyesuaian berikutnya bila ada)*

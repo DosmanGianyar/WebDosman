@@ -6,7 +6,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
-import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings } from '@/lib/data';
+import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
 
@@ -28,9 +28,23 @@ export default async function BeritaDetailPage({
     notFound();
   }
 
-  const linkedGalleries = await getGalleries({ postId: post.id });
+  const isAchievement = isAchievementCategory(post.category);
+  const [linkedGalleries, achievementCandidates] = await Promise.all([
+    getGalleries({ postId: post.id }),
+    isAchievement ? getPosts({ categoryContains: 'Prestasi', limit: 6 }) : Promise.resolve(recentPosts),
+  ]);
   const instagramEmbeds = extractInstagramEmbedsFromHtml(post.content);
-  const related = recentPosts.filter((p) => p.slug !== post.slug).slice(0, 4);
+  const primaryRelated = achievementCandidates.filter((p) => p.slug !== post.slug);
+  const related = (
+    primaryRelated.length >= 4 || !isAchievement
+      ? primaryRelated
+      : [
+          ...primaryRelated,
+          ...recentPosts.filter(
+            (p) => p.slug !== post.slug && !primaryRelated.some((pr) => pr.slug === p.slug)
+          ),
+        ]
+  ).slice(0, 4);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -40,11 +54,11 @@ export default async function BeritaDetailPage({
         <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <article className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-6">
             <Link
-              href="/berita"
+              href={isAchievement ? '/berita?kategori=Prestasi' : '/berita'}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#058fd3] hover:text-[#16163f]"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Kembali ke Daftar Berita</span>
+              <span>{isAchievement ? 'Kembali ke Daftar Prestasi' : 'Kembali ke Daftar Berita'}</span>
             </Link>
 
             <div className="space-y-3">
@@ -100,7 +114,7 @@ export default async function BeritaDetailPage({
           <aside className="lg:col-span-4 space-y-6">
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <h2 className="font-bold text-lg text-[#16163f] border-b border-slate-200 pb-2">
-                Berita Terbaru Lainnya
+                {isAchievement ? 'Prestasi Terbaru Lainnya' : 'Berita Terbaru Lainnya'}
               </h2>
               <div className="space-y-4">
                 {related.map((item) => (

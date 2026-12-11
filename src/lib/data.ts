@@ -175,14 +175,22 @@ export function formatCleanPostExcerpt(
     : chosen;
 }
 
+export function isAchievementCategory(category?: string | null): boolean {
+  return String(category || '').toLowerCase().includes('prestasi');
+}
+
 export async function getPosts(options?: {
   category?: string;
+  categoryContains?: string;
+  excludeCategory?: string;
   q?: string;
   limit?: number;
   includeDrafts?: boolean;
 }): Promise<PostDTO[]> {
   const limit = options?.limit ?? 100;
   const cat = options?.category?.trim();
+  const catContains = options?.categoryContains?.trim();
+  const excludeCat = options?.excludeCategory?.trim();
   const q = options?.q?.trim();
 
   if (process.env.DATABASE_URL) {
@@ -191,6 +199,10 @@ export async function getPosts(options?: {
         where: {
           ...(options?.includeDrafts ? {} : { status: 'published' }),
           ...(cat && cat !== 'Semua' ? { category: cat } : {}),
+          ...(catContains && (!cat || cat === 'Semua')
+            ? { category: { contains: catContains } }
+            : {}),
+          ...(excludeCat ? { NOT: { category: { contains: excludeCat } } } : {}),
           ...(q
             ? {
                 OR: [{ title: { contains: q } }, { excerpt: { contains: q } }],
@@ -200,7 +212,7 @@ export async function getPosts(options?: {
         orderBy: [{ eventStartDate: 'desc' }, { publishedAt: 'desc' }],
         take: Math.max(limit * 3, 500),
       });
-      if (rows.length > 0 || options?.includeDrafts || cat || q) {
+      if (rows.length > 0 || options?.includeDrafts || cat || catContains || excludeCat || q) {
         const mapped: PostDTO[] = rows.map((r) => ({
           id: r.id,
           slug: r.slug,
@@ -255,6 +267,14 @@ export async function getPosts(options?: {
   items.sort(comparePostsByEventDate);
   if (cat && cat !== 'Semua') {
     items = items.filter((i) => i.category.toLowerCase() === cat.toLowerCase());
+  }
+  if (catContains && (!cat || cat === 'Semua')) {
+    const lcc = catContains.toLowerCase();
+    items = items.filter((i) => i.category.toLowerCase().includes(lcc));
+  }
+  if (excludeCat) {
+    const lec = excludeCat.toLowerCase();
+    items = items.filter((i) => !i.category.toLowerCase().includes(lec));
   }
   if (q) {
     const lq = q.toLowerCase();
@@ -499,12 +519,15 @@ export async function getAppShortcuts(): Promise<AppShortcutDTO[]> {
 }
 
 export async function getHomeData() {
-  const [settings, posts, galleries, apps] = await Promise.all([
+  const [settings, nonAchievementPosts, achievementPosts, galleries, apps] = await Promise.all([
     getSiteSettings(),
-    getPosts({ limit: 8 }),
+    getPosts({ excludeCategory: 'Prestasi', limit: 6 }),
+    getPosts({ categoryContains: 'Prestasi', limit: 8 }),
     getGalleries(),
     getAppShortcuts(),
   ]);
+  const posts =
+    nonAchievementPosts.length >= 3 ? nonAchievementPosts : await getPosts({ limit: 3 });
 
   let stats: StatSlide[] = [];
   try {
@@ -517,6 +540,7 @@ export async function getHomeData() {
     settings,
     stats,
     posts,
+    achievementPosts,
     galleries,
     apps,
     menus: getMenuTree(),
