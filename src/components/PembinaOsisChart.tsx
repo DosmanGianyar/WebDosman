@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Award, Layers, ShieldCheck, Users, ArrowRight, X } from 'lucide-react';
 import StaffPortraitAvatar from '@/components/StaffPortraitAvatar';
+import OrgPeriodHistoryBar from '@/components/OrgPeriodHistoryBar';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
 
 interface PembinaOsisChartProps {
@@ -105,20 +106,37 @@ function AdvisorCard({
 
 export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisChartProps) {
   const [selected, setSelected] = useState<AdvisorPreview | null>(null);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string>('current');
+
+  const archives = data.archives || [];
+  const selectedArchive =
+    selectedPeriodId !== 'current'
+      ? archives.find((a) => a.id === selectedPeriodId) || null
+      : null;
+
+  const activeData: StudentOrgData = selectedArchive
+    ? {
+        ...data,
+        period: selectedArchive.period,
+        logoUrl: selectedArchive.logoUrl || data.logoUrl,
+        advisors: selectedArchive.advisors,
+        divisions: selectedArchive.divisions,
+      }
+    : data;
 
   const resolvePhoto = (member: StudentOrgMember | { name: string; photoUrl?: string }): string => {
     if (member.photoUrl) return member.photoUrl;
     return staffPhotoMap[normName(member.name)] || '';
   };
 
-  const leadAdvisors = data.advisors.filter((a) =>
+  const leadAdvisors = activeData.advisors.filter((a) =>
     /penanggung\s*jawab|kepala\s*sekolah|^pembina(\s+osis)?$/i.test(a.roleTitle.trim())
   );
-  const viceAdvisors = data.advisors.filter((a) => /wakil\s*pembina/i.test(a.roleTitle.trim()));
-  const otherAdvisors = data.advisors.filter(
+  const viceAdvisors = activeData.advisors.filter((a) => /wakil\s*pembina/i.test(a.roleTitle.trim()));
+  const otherAdvisors = activeData.advisors.filter(
     (a) => !leadAdvisors.includes(a) && !viceAdvisors.includes(a)
   );
-  const sekbidAdvisors = data.divisions.filter((d) => Boolean(d.advisorName && d.advisorName.trim()));
+  const sekbidAdvisors = activeData.divisions.filter((d) => Boolean(d.advisorName && d.advisorName.trim()));
 
   return (
     <div className="space-y-10">
@@ -128,14 +146,14 @@ export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisCha
           <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={data.logoUrl || '/images/logo-dosman.webp?v=2'}
+              src={activeData.logoUrl || '/images/logo-dosman.webp?v=2'}
               alt="Pembina OSIS"
               className="w-full h-full object-contain"
             />
           </div>
         </div>
         <span className="inline-flex items-center rounded-full bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-blue-dark">
-          {data.period}
+          {activeData.period}
         </span>
         <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-brand-night tracking-tight">
           Pembina OSIS SMA Negeri 1 Gianyar
@@ -143,6 +161,15 @@ export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisCha
         <p className="text-xs sm:text-sm font-semibold text-brand-blue-dark">
           Pimpinan, Pengarah &amp; Pembina Seksi Bidang OSIS • Widya Wahana Bhakti
         </p>
+        <OrgPeriodHistoryBar
+          currentLabel={data.period}
+          archives={archives.map((a) => ({ id: a.id, label: a.period }))}
+          selectedId={selectedArchive ? selectedArchive.id : 'current'}
+          onSelect={(id) => {
+            setSelected(null);
+            setSelectedPeriodId(id);
+          }}
+        />
         <div className="pt-1 flex flex-wrap justify-center gap-2">
           <Link
             href="/halaman/pengurus-osis"

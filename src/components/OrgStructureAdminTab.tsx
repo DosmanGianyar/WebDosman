@@ -3,14 +3,20 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
+  Archive,
   ExternalLink,
+  History,
   Loader2,
   Plus,
+  RotateCcw,
   Save,
   Trash2,
   Upload,
 } from 'lucide-react';
 import {
+  activateArchivedSchoolOrgPeriod,
+  startNewSchoolOrgPeriod,
+  suggestNextAcademicYear,
   type OrgMember,
   type OrgStructureData,
 } from '@/lib/orgStructure';
@@ -204,8 +210,69 @@ export default function OrgStructureAdminTab({
   onSave,
 }: OrgStructureAdminTabProps) {
   const [data, setData] = useState<OrgStructureData>(initialData);
+  const [editingArchiveId, setEditingArchiveId] = useState<string | null>(null);
+  const [showNewPeriodPanel, setShowNewPeriodPanel] = useState(false);
+  const [newYearInput, setNewYearInput] = useState(() =>
+    suggestNextAcademicYear(initialData.academicYear)
+  );
+  const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+
+  const archives = data.archives || [];
+  const editingArchive = editingArchiveId
+    ? archives.find((a) => a.id === editingArchiveId) || null
+    : null;
+
+  const workingData: OrgStructureData = editingArchive
+    ? {
+        ...data,
+        title: editingArchive.title,
+        subtitle: editingArchive.subtitle,
+        academicYear: editingArchive.academicYear,
+        principal: editingArchive.principal,
+        vicePrincipals: editingArchive.vicePrincipals,
+        supportUnits: editingArchive.supportUnits,
+        studentsUnit: editingArchive.studentsUnit,
+      }
+    : data;
+
+  const updateWorkingData = (updater: (cur: OrgStructureData) => OrgStructureData) => {
+    setData((prev) => {
+      if (!editingArchiveId) return updater(prev);
+      const prevArchives = prev.archives || [];
+      const target = prevArchives.find((a) => a.id === editingArchiveId);
+      if (!target) return updater(prev);
+      const asOrg: OrgStructureData = {
+        ...prev,
+        title: target.title,
+        subtitle: target.subtitle,
+        academicYear: target.academicYear,
+        principal: target.principal,
+        vicePrincipals: target.vicePrincipals,
+        supportUnits: target.supportUnits,
+        studentsUnit: target.studentsUnit,
+      };
+      const updated = updater(asOrg);
+      return {
+        ...prev,
+        archives: prevArchives.map((a) =>
+          a.id === editingArchiveId
+            ? {
+                ...a,
+                academicYear: updated.academicYear,
+                title: updated.title,
+                subtitle: updated.subtitle,
+                principal: updated.principal,
+                vicePrincipals: updated.vicePrincipals,
+                supportUnits: updated.supportUnits,
+                studentsUnit: updated.studentsUnit,
+              }
+            : a
+        ),
+      };
+    });
+  };
 
   const handleUpload = async (key: string, file: File, cb: (url: string) => void) => {
     setUploadingKey(key);
@@ -219,6 +286,11 @@ export default function OrgStructureAdminTab({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
+    if (!String(workingData.academicYear || '').trim()) {
+      setErrorMsg('Tahun pelajaran / masa bakti wajib diisi.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(data);
@@ -227,8 +299,56 @@ export default function OrgStructureAdminTab({
     }
   };
 
+  const handleStartNewYear = async () => {
+    setErrorMsg('');
+    const rawNew = newYearInput.trim();
+    if (!rawNew) {
+      setErrorMsg('Masukkan tahun pelajaran baru terlebih dahulu.');
+      return;
+    }
+    if (rawNew.toLowerCase() === data.academicYear.trim().toLowerCase()) {
+      setErrorMsg('Tahun pelajaran baru harus berbeda dari tahun pelajaran aktif saat ini.');
+      return;
+    }
+    const nextOrg = startNewSchoolOrgPeriod(data, rawNew);
+    setSaving(true);
+    try {
+      const ok = await onSave(nextOrg);
+      if (ok) {
+        setData(nextOrg);
+        setEditingArchiveId(null);
+        setShowNewPeriodPanel(false);
+        setNewYearInput(suggestNextAcademicYear(nextOrg.academicYear));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleActivateArchive = async (archiveId: string, label: string) => {
+    if (
+      !confirm(
+        `Jadikan "${label}" sebagai struktur organisasi aktif? Periode aktif saat ini ("${data.academicYear}") akan tetap tersimpan di arsip.`
+      )
+    ) {
+      return;
+    }
+    const nextOrg = activateArchivedSchoolOrgPeriod(data, archiveId);
+    setSaving(true);
+    try {
+      const ok = await onSave(nextOrg);
+      if (ok) {
+        setData(nextOrg);
+        setEditingArchiveId(null);
+        setNewYearInput(suggestNextAcademicYear(nextOrg.academicYear));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const addVicePrincipal = () => {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       vicePrincipals: [
         ...prev.vicePrincipals,
@@ -245,7 +365,7 @@ export default function OrgStructureAdminTab({
   };
 
   const addSupportUnit = () => {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       supportUnits: [
         ...prev.supportUnits,
@@ -294,14 +414,155 @@ export default function OrgStructureAdminTab({
         </div>
       </div>
 
+      {/* Panel Masa Bakti / Tahun Pelajaran & Arsip */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-[#058fd3]" />
+              <h3 className="text-sm font-bold text-[#16163f]">
+                Masa Bakti / Tahun Pelajaran &amp; Arsip Struktur Sekolah
+              </h3>
+              <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                {archives.length} arsip tersimpan
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Struktur lama tetap tersimpan saat pergantian tahun pelajaran; halaman publik default menampilkan tahun pelajaran terakhir.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setNewYearInput(suggestNextAcademicYear(data.academicYear));
+              setShowNewPeriodPanel((v) => !v);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-bold text-amber-900 transition-colors"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span>Mulai Masa Bakti Baru (Arsipkan Lama)</span>
+          </button>
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700">
+            {errorMsg}
+          </div>
+        )}
+
+        {showNewPeriodPanel && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-amber-950">
+              Arsipkan &ldquo;{data.academicYear}&rdquo; dan Buka Tahun Pelajaran Baru
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+              <div className="flex-1">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Label Tahun Pelajaran Baru
+                </label>
+                <input
+                  type="text"
+                  value={newYearInput}
+                  onChange={(e) => setNewYearInput(e.target.value)}
+                  placeholder="Contoh: Tahun Pelajaran 2026/2027"
+                  className="w-full border border-amber-300 rounded-lg px-3 py-2 text-xs font-semibold bg-white"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleStartNewYear}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-60"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Menyimpan...' : 'Arsipkan & Mulai Periode Baru'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNewPeriodPanel(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {archives.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setEditingArchiveId(null)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold border transition-colors ${
+                !editingArchiveId
+                  ? 'bg-[#16163f] text-white border-[#16163f]'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-[#058fd3]'
+              }`}
+            >
+              Aktif: {data.academicYear}
+            </button>
+            {archives.map((arch) => {
+              const isSelected = editingArchiveId === arch.id;
+              return (
+                <div
+                  key={arch.id}
+                  className={`inline-flex items-center rounded-lg border overflow-hidden ${
+                    isSelected ? 'border-amber-500 bg-amber-50' : 'border-slate-200 bg-slate-50'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setEditingArchiveId(arch.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold ${
+                      isSelected ? 'text-amber-950 font-bold' : 'text-slate-700 hover:text-[#058fd3]'
+                    }`}
+                  >
+                    Arsip: {arch.academicYear}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleActivateArchive(arch.id, arch.academicYear)}
+                    className="px-2.5 py-1.5 text-[11px] font-bold text-[#015F91] hover:bg-sky-100 border-l border-slate-200 disabled:opacity-50"
+                  >
+                    Jadikan Aktif
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {editingArchive && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2">
+              <Archive className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Sedang mengedit arsip <strong>{editingArchive.academicYear}</strong> — tidak mengubah struktur aktif (<strong>{data.academicYear}</strong>).
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditingArchiveId(null)}
+              className="inline-flex items-center gap-1 rounded-md bg-white border border-amber-300 px-3 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Kembali ke Struktur Aktif</span>
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Judul & Tahun Pelajaran */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1">Judul Bagan</label>
           <input
             type="text"
-            value={data.title}
-            onChange={(e) => setData((p) => ({ ...p, title: e.target.value }))}
+            value={workingData.title}
+            onChange={(e) => updateWorkingData((p) => ({ ...p, title: e.target.value }))}
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
           />
         </div>
@@ -309,8 +570,8 @@ export default function OrgStructureAdminTab({
           <label className="block text-xs font-semibold text-slate-600 mb-1">Subjudul / Instansi</label>
           <input
             type="text"
-            value={data.subtitle}
-            onChange={(e) => setData((p) => ({ ...p, subtitle: e.target.value }))}
+            value={workingData.subtitle}
+            onChange={(e) => updateWorkingData((p) => ({ ...p, subtitle: e.target.value }))}
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
           />
         </div>
@@ -318,8 +579,8 @@ export default function OrgStructureAdminTab({
           <label className="block text-xs font-semibold text-slate-600 mb-1">Tahun Pelajaran</label>
           <input
             type="text"
-            value={data.academicYear}
-            onChange={(e) => setData((p) => ({ ...p, academicYear: e.target.value }))}
+            value={workingData.academicYear}
+            onChange={(e) => updateWorkingData((p) => ({ ...p, academicYear: e.target.value }))}
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
           />
         </div>
@@ -329,9 +590,9 @@ export default function OrgStructureAdminTab({
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
         <h3 className="font-bold text-base text-[#16163f]">1. Pimpinan Utama (Kepala Sekolah)</h3>
         <MemberEditorCard
-          member={data.principal}
+          member={workingData.principal}
           badge="Level 1 • Kepala Sekolah"
-          onChange={(next) => setData((p) => ({ ...p, principal: next }))}
+          onChange={(next) => updateWorkingData((p) => ({ ...p, principal: next }))}
           onUpload={handleUpload}
           uploadingKey={uploadingKey}
         />
@@ -341,7 +602,7 @@ export default function OrgStructureAdminTab({
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-bold text-base text-[#16163f]">
-            2. Wakil Kepala Sekolah ({data.vicePrincipals.length})
+            2. Wakil Kepala Sekolah ({workingData.vicePrincipals.length})
           </h3>
           <button
             type="button"
@@ -353,21 +614,21 @@ export default function OrgStructureAdminTab({
           </button>
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          {data.vicePrincipals.map((vp, idx) => (
+          {workingData.vicePrincipals.map((vp, idx) => (
             <MemberEditorCard
               key={vp.id}
               member={vp}
               badge={`Wakasek #${idx + 1}`}
               onChange={(next) =>
-                setData((p) => ({
+                updateWorkingData((p) => ({
                   ...p,
                   vicePrincipals: p.vicePrincipals.map((item, i) => (i === idx ? next : item)),
                 }))
               }
               onRemove={
-                data.vicePrincipals.length > 1
+                workingData.vicePrincipals.length > 1
                   ? () =>
-                      setData((p) => ({
+                      updateWorkingData((p) => ({
                         ...p,
                         vicePrincipals: p.vicePrincipals.filter((_, i) => i !== idx),
                       }))
@@ -384,7 +645,7 @@ export default function OrgStructureAdminTab({
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-bold text-base text-[#16163f]">
-            3. Koordinator BK, Dewan Guru &amp; Staf TU ({data.supportUnits.length})
+            3. Koordinator BK, Dewan Guru &amp; Staf TU ({workingData.supportUnits.length})
           </h3>
           <button
             type="button"
@@ -396,22 +657,22 @@ export default function OrgStructureAdminTab({
           </button>
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          {data.supportUnits.map((unit, idx) => (
+          {workingData.supportUnits.map((unit, idx) => (
             <MemberEditorCard
               key={unit.id}
               member={unit}
               badge={`Unit #${idx + 1}`}
               showLinkField
               onChange={(next) =>
-                setData((p) => ({
+                updateWorkingData((p) => ({
                   ...p,
                   supportUnits: p.supportUnits.map((item, i) => (i === idx ? next : item)),
                 }))
               }
               onRemove={
-                data.supportUnits.length > 1
+                workingData.supportUnits.length > 1
                   ? () =>
-                      setData((p) => ({
+                      updateWorkingData((p) => ({
                         ...p,
                         supportUnits: p.supportUnits.filter((_, i) => i !== idx),
                       }))
@@ -428,9 +689,9 @@ export default function OrgStructureAdminTab({
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
         <h3 className="font-bold text-base text-[#16163f]">4. Peserta Didik</h3>
         <MemberEditorCard
-          member={data.studentsUnit}
+          member={workingData.studentsUnit}
           badge="Level 4 • Peserta Didik"
-          onChange={(next) => setData((p) => ({ ...p, studentsUnit: next }))}
+          onChange={(next) => updateWorkingData((p) => ({ ...p, studentsUnit: next }))}
           onUpload={handleUpload}
           uploadingKey={uploadingKey}
         />

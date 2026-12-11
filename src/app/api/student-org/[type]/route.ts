@@ -4,6 +4,12 @@ import { requireAdmin } from '@/lib/auth';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { matchesAnyUnit } from '@/lib/simak';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
+import { getSiteSettings } from '@/lib/data';
+import {
+  parseStudentOrg,
+  preserveStudentOrgArchivesOnSave,
+  type StudentOrgData,
+} from '@/lib/studentOrg';
 
 export async function PUT(
   req: Request,
@@ -41,24 +47,33 @@ export async function PUT(
       return NextResponse.json({ error: 'Data struktur tidak valid' }, { status: 400 });
     }
 
-    // Validasi JSON
+    // Validasi JSON & proteksi arsip masa bakti lama
     JSON.parse(raw);
 
     const settingKey = orgType === 'mpk' ? 'mpkStructureJson' : 'osisStructureJson';
+    const currentSettings = await getSiteSettings();
+    const previousRaw = currentSettings[settingKey];
+    const previousParsed = previousRaw ? parseStudentOrg(previousRaw, orgType) : null;
+    const incomingParsed = parseStudentOrg(raw, orgType);
+    const protectedData: StudentOrgData = preserveStudentOrgArchivesOnSave(
+      previousParsed,
+      incomingParsed
+    );
+    const serialized = JSON.stringify(protectedData);
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
-      store.settings[settingKey] = raw;
+      store.settings[settingKey] = serialized;
       writeLocalStore(store);
     } else {
       await prisma.siteSetting.upsert({
         where: { key: settingKey },
-        update: { value: raw },
-        create: { key: settingKey, value: raw },
+        update: { value: serialized },
+        create: { key: settingKey, value: serialized },
       });
     }
 
-    return NextResponse.json({ ok: true, serialized: raw });
+    return NextResponse.json({ ok: true, serialized });
   } catch (err) {
     console.error(`PUT /api/student-org/${orgType} error:`, err);
     return NextResponse.json({ error: 'Gagal menyimpan struktur organisasi' }, { status: 500 });

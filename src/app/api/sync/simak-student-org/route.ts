@@ -7,7 +7,10 @@ import { getSiteSettings } from '@/lib/data';
 import { buildSimakApiUrl } from '@/lib/simak';
 import { normalizeStaffName } from '@/lib/staff';
 import {
+  createStudentOrgArchiveEntry,
+  hasFilledStudentOrgMembers,
   parseStudentOrg,
+  upsertStudentOrgArchive,
   type ExecutiveTier,
   type StudentOrgData,
   type StudentOrgDivision,
@@ -309,6 +312,23 @@ export async function POST(req: Request) {
         : `Masa Bakti ${rawPeriod}`
       : existing.period;
 
+    let nextArchives = Array.isArray(existing.archives) ? [...existing.archives] : [];
+    const existingPeriodKey = String(existing.period || '').trim().toLowerCase();
+    const nextPeriodKey = formattedPeriod.trim().toLowerCase();
+    if (
+      existingPeriodKey &&
+      existingPeriodKey !== nextPeriodKey &&
+      hasFilledStudentOrgMembers(existing)
+    ) {
+      nextArchives = upsertStudentOrgArchive(
+        nextArchives,
+        createStudentOrgArchiveEntry(existing)
+      );
+    }
+    nextArchives = nextArchives.filter(
+      (a) => a.period.trim().toLowerCase() !== nextPeriodKey
+    );
+
     const nextData: StudentOrgData = {
       ...existing,
       period: formattedPeriod,
@@ -316,6 +336,7 @@ export async function POST(req: Request) {
       advisors: topAdvisors.length > 0 ? topAdvisors : existing.advisors,
       executives: executives.length > 0 ? executives : existing.executives,
       divisions: divisions.length > 0 ? divisions : existing.divisions,
+      archives: nextArchives,
     };
 
     const serialized = JSON.stringify(nextData);

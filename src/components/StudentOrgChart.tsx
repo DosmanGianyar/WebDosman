@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Award, ShieldCheck, Users, Layers, ArrowRight, X } from 'lucide-react';
 import StaffPortraitAvatar from '@/components/StaffPortraitAvatar';
+import OrgPeriodHistoryBar from '@/components/OrgPeriodHistoryBar';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
 
 interface StudentOrgChartProps {
@@ -101,15 +102,36 @@ export default function StudentOrgChart({
   staffPhotoMap = {},
 }: StudentOrgChartProps) {
   const [selected, setSelected] = useState<StudentOrgMember | null>(null);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string>('current');
 
-  const enrichedAdvisors = data.advisors.map((a) => ({
+  const archives = data.archives || [];
+  const selectedArchive =
+    selectedPeriodId !== 'current'
+      ? archives.find((a) => a.id === selectedPeriodId) || null
+      : null;
+
+  const activeData: StudentOrgData = selectedArchive
+    ? {
+        ...data,
+        title: selectedArchive.title || data.title,
+        subtitle: selectedArchive.subtitle || data.subtitle,
+        period: selectedArchive.period,
+        description: selectedArchive.description ?? data.description,
+        logoUrl: selectedArchive.logoUrl || data.logoUrl,
+        advisors: selectedArchive.advisors,
+        executives: selectedArchive.executives,
+        divisions: selectedArchive.divisions,
+      }
+    : data;
+
+  const enrichedAdvisors = activeData.advisors.map((a) => ({
     ...a,
     photoUrl: a.photoUrl || staffPhotoMap[normStaffKey(a.name)] || '',
   }));
 
-  const ketuaList = data.executives.filter((e) => e.tier === 'ketua');
-  const wakilList = data.executives.filter((e) => e.tier === 'wakil');
-  const bphList = data.executives.filter((e) => e.tier !== 'ketua' && e.tier !== 'wakil');
+  const ketuaList = activeData.executives.filter((e) => e.tier === 'ketua');
+  const wakilList = activeData.executives.filter((e) => e.tier === 'wakil');
+  const bphList = activeData.executives.filter((e) => e.tier !== 'ketua' && e.tier !== 'wakil');
 
   // Pisahkan Pembina Utama (Kepala Sekolah) dari Wakil Pembina / Pengarah agar bagan lebih hierarkis
   const leadAdvisors = enrichedAdvisors.filter((a) =>
@@ -128,24 +150,33 @@ export default function StudentOrgChart({
           <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={data.logoUrl || '/images/logo-dosman.webp?v=2'}
-              alt={data.title}
+              src={activeData.logoUrl || '/images/logo-dosman.webp?v=2'}
+              alt={activeData.title}
               className="w-full h-full object-contain"
             />
           </div>
         </div>
         <span className="inline-flex items-center rounded-full bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-blue-dark">
-          {data.period}
+          {activeData.period}
         </span>
         <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-brand-night tracking-tight">
-          {data.title}
+          {activeData.title}
         </h1>
-        <p className="text-xs sm:text-sm font-semibold text-brand-blue-dark">{data.subtitle}</p>
-        {data.description && (
+        <p className="text-xs sm:text-sm font-semibold text-brand-blue-dark">{activeData.subtitle}</p>
+        {activeData.description && (
           <p className="text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            {data.description}
+            {activeData.description}
           </p>
         )}
+        <OrgPeriodHistoryBar
+          currentLabel={data.period}
+          archives={archives.map((a) => ({ id: a.id, label: a.period }))}
+          selectedId={selectedArchive ? selectedArchive.id : 'current'}
+          onSelect={(id) => {
+            setSelected(null);
+            setSelectedPeriodId(id);
+          }}
+        />
         {!isMpk && !isEkstra && !showAdvisors && (
           <div className="pt-1 flex justify-center">
             <Link
@@ -227,7 +258,7 @@ export default function StudentOrgChart({
                 <MemberCard key={ketua.id} member={ketua} highlight onSelect={setSelected} />
               ))}
             </div>
-            {(wakilList.length > 0 || bphList.length > 0 || data.divisions.length > 0) && (
+            {(wakilList.length > 0 || bphList.length > 0 || activeData.divisions.length > 0) && (
               <div className="flex justify-center">
                 <div className="w-0.5 h-8 bg-gradient-to-b from-brand-gold to-brand-blue/50" />
               </div>
@@ -253,7 +284,7 @@ export default function StudentOrgChart({
                 ))}
               </div>
             </div>
-            {(bphList.length > 0 || data.divisions.length > 0) && (
+            {(bphList.length > 0 || activeData.divisions.length > 0) && (
               <div className="flex justify-center">
                 <div className="w-0.5 h-8 bg-brand-blue/35" />
               </div>
@@ -283,7 +314,7 @@ export default function StudentOrgChart({
                 ))}
               </div>
             </div>
-            {data.divisions.length > 0 && (
+            {activeData.divisions.length > 0 && (
               <div className="flex justify-center">
                 <div className="w-0.5 h-8 bg-brand-blue/35" />
               </div>
@@ -292,7 +323,7 @@ export default function StudentOrgChart({
         )}
 
         {/* Level 5: Seksi Bidang (OSIS) / Komisi (MPK) */}
-        {data.divisions.length > 0 && (
+        {activeData.divisions.length > 0 && (
           <div className="border-t-2 border-brand-blue/25 pt-6 space-y-5">
             <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
               <Layers className="w-4 h-4 text-brand-blue" />
@@ -306,7 +337,7 @@ export default function StudentOrgChart({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {data.divisions.map((div) => (
+              {activeData.divisions.map((div) => (
                 <div
                   key={div.id}
                   className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden flex flex-col"

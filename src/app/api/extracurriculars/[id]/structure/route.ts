@@ -5,6 +5,10 @@ import { canManageGlobalAdmin } from '@/lib/roles';
 import { matchesAnyUnit } from '@/lib/simak';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { getExtracurricularById } from '@/lib/extracurriculars';
+import {
+  parseExtraOrg,
+  preserveStudentOrgArchivesOnSave,
+} from '@/lib/studentOrg';
 
 export async function PUT(
   req: Request,
@@ -49,22 +53,30 @@ export async function PUT(
 
     JSON.parse(raw);
 
+    const previousParsed = extra.structureJson ? parseExtraOrg(extra) : null;
+    const incomingParsed = parseExtraOrg({
+      ...extra,
+      structureJson: raw,
+    });
+    const protectedData = preserveStudentOrgArchivesOnSave(previousParsed, incomingParsed);
+    const serialized = JSON.stringify(protectedData);
+
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const list = store.extracurriculars || [];
       const idx = list.findIndex((e) => e.id === id);
       if (idx === -1) return NextResponse.json({ error: 'Data tidak ditemukan' }, { status: 404 });
-      list[idx] = { ...list[idx], structureJson: raw, updatedAt: new Date().toISOString() };
+      list[idx] = { ...list[idx], structureJson: serialized, updatedAt: new Date().toISOString() };
       store.extracurriculars = list;
       writeLocalStore(store);
     } else {
       await prisma.extracurricularItem.update({
         where: { id },
-        data: { structureJson: raw },
+        data: { structureJson: serialized },
       });
     }
 
-    return NextResponse.json({ ok: true, serialized: raw });
+    return NextResponse.json({ ok: true, serialized });
   } catch (err) {
     console.error(`PUT /api/extracurriculars/${id}/structure error:`, err);
     return NextResponse.json({ error: 'Gagal menyimpan bagan ekstrakurikuler' }, { status: 500 });

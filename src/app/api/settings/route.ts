@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/data';
+import { parseOrgStructure, preserveSchoolOrgArchivesOnSave } from '@/lib/orgStructure';
+import { parseStudentOrg, preserveStudentOrgArchivesOnSave } from '@/lib/studentOrg';
 
 export async function GET() {
   const settings = await getSiteSettings();
@@ -23,15 +25,67 @@ export async function PUT(req: Request) {
 
   try {
     const body = await req.json();
-    const updates = (body.settings || body) as Record<string, string>;
+    const rawUpdates = (body.settings || body) as Record<string, unknown>;
+    const updates: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries(rawUpdates)) {
+      if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+        continue;
+      }
+      updates[key] = String(value);
+    }
+
+    if (
+      updates.osisStructureJson ||
+      updates.mpkStructureJson ||
+      updates.orgStructureJson
+    ) {
+      const currentSettings = await getSiteSettings();
+      if (updates.osisStructureJson) {
+        try {
+          const prev = currentSettings.osisStructureJson
+            ? parseStudentOrg(currentSettings.osisStructureJson, 'osis')
+            : null;
+          const next = parseStudentOrg(updates.osisStructureJson, 'osis');
+          updates.osisStructureJson = JSON.stringify(
+            preserveStudentOrgArchivesOnSave(prev, next)
+          );
+        } catch {
+          // biarkan nilai mentah jika bukan JSON
+        }
+      }
+      if (updates.mpkStructureJson) {
+        try {
+          const prev = currentSettings.mpkStructureJson
+            ? parseStudentOrg(currentSettings.mpkStructureJson, 'mpk')
+            : null;
+          const next = parseStudentOrg(updates.mpkStructureJson, 'mpk');
+          updates.mpkStructureJson = JSON.stringify(
+            preserveStudentOrgArchivesOnSave(prev, next)
+          );
+        } catch {
+          // biarkan nilai mentah jika bukan JSON
+        }
+      }
+      if (updates.orgStructureJson) {
+        try {
+          const prev = currentSettings.orgStructureJson
+            ? parseOrgStructure(currentSettings.orgStructureJson)
+            : null;
+          const next = parseOrgStructure(updates.orgStructureJson);
+          updates.orgStructureJson = JSON.stringify(
+            preserveSchoolOrgArchivesOnSave(prev, next)
+          );
+        } catch {
+          // biarkan nilai mentah jika bukan JSON
+        }
+      }
+    }
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       for (const [key, value] of Object.entries(updates)) {
-        if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
-          continue;
-        }
-        store.settings[key] = String(value);
+        store.settings[key] = value;
       }
       writeLocalStore(store);
       const settings = await getSiteSettings();
@@ -39,11 +93,10 @@ export async function PUT(req: Request) {
     }
 
     for (const [key, value] of Object.entries(updates)) {
-      if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') continue;
       await prisma.siteSetting.upsert({
         where: { key },
-        update: { value: String(value) },
-        create: { key, value: String(value) },
+        update: { value },
+        create: { key, value },
       });
     }
     const settings = await getSiteSettings();

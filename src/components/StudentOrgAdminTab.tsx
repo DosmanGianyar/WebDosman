@@ -9,14 +9,19 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
-  RefreshCw,
+  Archive,
+  History,
+  RotateCcw,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
-import type {
-  ExecutiveTier,
-  StudentOrgData,
-  StudentOrgDivision,
-  StudentOrgMember,
+import {
+  activateArchivedStudentOrgPeriod,
+  startNewStudentOrgPeriod,
+  suggestNextPeriodLabel,
+  type ExecutiveTier,
+  type StudentOrgData,
+  type StudentOrgDivision,
+  type StudentOrgMember,
 } from '@/lib/studentOrg';
 
 interface StudentOrgAdminTabProps {
@@ -35,6 +40,13 @@ export default function StudentOrgAdminTab({
   onSaved,
 }: StudentOrgAdminTabProps) {
   const [data, setData] = useState<StudentOrgData>(initialData);
+  const [editingArchiveId, setEditingArchiveId] = useState<string | null>(null);
+  const [showNewPeriodPanel, setShowNewPeriodPanel] = useState(false);
+  const [newPeriodInput, setNewPeriodInput] = useState(() =>
+    suggestNextPeriodLabel(initialData.period)
+  );
+  const [keepAdvisorsOnNewPeriod, setKeepAdvisorsOnNewPeriod] = useState(true);
+  const [keepTemplatesOnNewPeriod, setKeepTemplatesOnNewPeriod] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -42,6 +54,65 @@ export default function StudentOrgAdminTab({
   const isMpk = data.orgType === 'mpk';
   const isEkstra = data.orgType === 'ekstra';
   const orgLabel = isMpk ? 'MPK' : isEkstra ? 'Ekstrakurikuler' : 'OSIS';
+  const archives = data.archives || [];
+  const editingArchive = editingArchiveId
+    ? archives.find((a) => a.id === editingArchiveId) || null
+    : null;
+
+  const workingData: StudentOrgData = editingArchive
+    ? {
+        ...data,
+        title: editingArchive.title,
+        subtitle: editingArchive.subtitle,
+        period: editingArchive.period,
+        description: editingArchive.description,
+        logoUrl: editingArchive.logoUrl,
+        advisors: editingArchive.advisors,
+        executives: editingArchive.executives,
+        divisions: editingArchive.divisions,
+      }
+    : data;
+
+  function updateWorkingData(updater: (cur: StudentOrgData) => StudentOrgData) {
+    setData((prev) => {
+      if (!editingArchiveId) {
+        return updater(prev);
+      }
+      const prevArchives = prev.archives || [];
+      const target = prevArchives.find((a) => a.id === editingArchiveId);
+      if (!target) return updater(prev);
+      const asOrg: StudentOrgData = {
+        ...prev,
+        title: target.title,
+        subtitle: target.subtitle,
+        period: target.period,
+        description: target.description,
+        logoUrl: target.logoUrl,
+        advisors: target.advisors,
+        executives: target.executives,
+        divisions: target.divisions,
+      };
+      const updated = updater(asOrg);
+      return {
+        ...prev,
+        archives: prevArchives.map((a) =>
+          a.id === editingArchiveId
+            ? {
+                ...a,
+                period: updated.period,
+                title: updated.title,
+                subtitle: updated.subtitle,
+                description: updated.description,
+                logoUrl: updated.logoUrl,
+                advisors: updated.advisors,
+                executives: updated.executives,
+                divisions: updated.divisions,
+              }
+            : a
+        ),
+      };
+    });
+  }
 
   async function uploadPhoto(file: File): Promise<string> {
     const compressed = await compressImageForUpload(file, {
@@ -56,12 +127,16 @@ export default function StudentOrgAdminTab({
     return json.url as string;
   }
 
-  async function handleSave() {
+  async function persistOrgData(targetData: StudentOrgData, successMsg: string) {
+    if (!String(targetData.period || '').trim()) {
+      setError('Masa bakti kepengurusan wajib diisi.');
+      return false;
+    }
     setSaving(true);
     setError('');
     setNotice('');
     try {
-      const serialized = JSON.stringify(data);
+      const serialized = JSON.stringify(targetData);
       const endpoint = saveEndpoint || '/api/settings';
       const payload = saveEndpoint
         ? { structureJson: serialized }
@@ -74,12 +149,80 @@ export default function StudentOrgAdminTab({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan struktur');
-      onSaved(serialized);
-      setNotice(`Struktur ${orgLabel} berhasil disimpan.`);
+      const finalSerialized =
+        typeof json.serialized === 'string' && json.serialized.trim()
+          ? json.serialized
+          : serialized;
+      try {
+        setData(JSON.parse(finalSerialized) as StudentOrgData);
+      } catch {
+        setData(targetData);
+      }
+      onSaved(finalSerialized);
+      setNotice(successMsg);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan');
+      return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSave() {
+    if (editingArchive && !String(editingArchive.period || '').trim()) {
+      setError('Masa bakti pada arsip tidak boleh kosong.');
+      return;
+    }
+    await persistOrgData(
+      data,
+      editingArchive
+        ? `Arsip ${orgLabel} (${editingArchive.period}) berhasil diperbarui tanpa mengubah kepengurusan aktif.`
+        : `Struktur ${orgLabel} berhasil disimpan.`
+    );
+  }
+
+  async function handleStartNewPeriod() {
+    const rawNew = newPeriodInput.trim();
+    if (!rawNew) {
+      setError('Masukkan label masa bakti baru terlebih dahulu.');
+      return;
+    }
+    if (rawNew.toLowerCase() === data.period.trim().toLowerCase()) {
+      setError('Masa bakti baru harus berbeda dari masa bakti aktif saat ini.');
+      return;
+    }
+    const nextOrg = startNewStudentOrgPeriod(data, rawNew, {
+      keepAdvisors: keepAdvisorsOnNewPeriod,
+      keepDivisionTemplates: keepTemplatesOnNewPeriod,
+    });
+    const ok = await persistOrgData(
+      nextOrg,
+      `Kepengurusan "${data.period}" disimpan ke arsip permanen. Masa bakti baru "${nextOrg.period}" sekarang aktif.`
+    );
+    if (ok) {
+      setEditingArchiveId(null);
+      setShowNewPeriodPanel(false);
+      setNewPeriodInput(suggestNextPeriodLabel(nextOrg.period));
+    }
+  }
+
+  async function handleActivateArchive(archiveId: string, label: string) {
+    if (
+      !confirm(
+        `Jadikan "${label}" sebagai kepengurusan aktif? Kepengurusan aktif saat ini ("${data.period}") akan tetap tersimpan di arsip.`
+      )
+    ) {
+      return;
+    }
+    const nextOrg = activateArchivedStudentOrgPeriod(data, archiveId);
+    const ok = await persistOrgData(
+      nextOrg,
+      `Kepengurusan "${label}" kini aktif, sedangkan periode sebelumnya tetap tersimpan di arsip.`
+    );
+    if (ok) {
+      setEditingArchiveId(null);
+      setNewPeriodInput(suggestNextPeriodLabel(nextOrg.period));
     }
   }
 
@@ -88,7 +231,7 @@ export default function StudentOrgAdminTab({
     idx: number,
     patch: Partial<StudentOrgMember>
   ) {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       [field]: prev[field].map((m, i) => (i === idx ? { ...m, ...patch } : m)),
     }));
@@ -103,25 +246,25 @@ export default function StudentOrgAdminTab({
       photoUrl: '',
       ...(field === 'executives' ? { tier: 'sekretaris_bendahara' as ExecutiveTier } : {}),
     };
-    setData((prev) => ({ ...prev, [field]: [...prev[field], newItem] }));
+    updateWorkingData((prev) => ({ ...prev, [field]: [...prev[field], newItem] }));
   }
 
   function removeMember(field: 'advisors' | 'executives', idx: number) {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       [field]: prev[field].filter((_, i) => i !== idx),
     }));
   }
 
   function updateDivision(idx: number, patch: Partial<StudentOrgDivision>) {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       divisions: prev.divisions.map((d, i) => (i === idx ? { ...d, ...patch } : d)),
     }));
   }
 
   function addDivision() {
-    const n = data.divisions.length + 1;
+    const n = workingData.divisions.length + 1;
     const newDiv: StudentOrgDivision = {
       id: `div-${Date.now()}`,
       name: isMpk ? `Komisi ${String.fromCharCode(64 + n)}` : `Seksi Bidang ${n}`,
@@ -132,18 +275,18 @@ export default function StudentOrgAdminTab({
       coordinatorPhoto: '',
       members: [],
     };
-    setData((prev) => ({ ...prev, divisions: [...prev.divisions, newDiv] }));
+    updateWorkingData((prev) => ({ ...prev, divisions: [...prev.divisions, newDiv] }));
   }
 
   function removeDivision(idx: number) {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       divisions: prev.divisions.filter((_, i) => i !== idx),
     }));
   }
 
   function addDivisionMember(divIdx: number) {
-    setData((prev) => ({
+    updateWorkingData((prev) => ({
       ...prev,
       divisions: prev.divisions.map((d, i) =>
         i === divIdx
@@ -213,16 +356,183 @@ export default function StudentOrgAdminTab({
         )}
       </div>
 
+      {/* Panel Masa Bakti & Arsip Kepengurusan */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-brand-blue" />
+              <h3 className="text-sm font-bold text-slate-900">
+                Masa Bakti &amp; Arsip Kepengurusan
+              </h3>
+              <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                {archives.length} arsip tersimpan
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Pergantian kepengurusan otomatis menyimpan struktur lama ke arsip permanen; halaman publik default menampilkan kepengurusan terakhir.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setNewPeriodInput(suggestNextPeriodLabel(data.period));
+              setShowNewPeriodPanel((v) => !v);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-bold text-amber-900 transition-colors"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span>Mulai Masa Bakti Baru (Arsipkan Lama)</span>
+          </button>
+        </div>
+
+        {showNewPeriodPanel && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-amber-950">
+              Arsipkan &ldquo;{data.period}&rdquo; dan Buka Kepengurusan Baru
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Label Masa Bakti Baru
+                </label>
+                <input
+                  type="text"
+                  value={newPeriodInput}
+                  onChange={(e) => setNewPeriodInput(e.target.value)}
+                  placeholder="Contoh: Masa Bakti 2026/2027"
+                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold"
+                />
+              </div>
+              <div className="space-y-1.5 text-xs text-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={keepAdvisorsOnNewPeriod}
+                    onChange={(e) => setKeepAdvisorsOnNewPeriod(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Pertahankan daftar Guru Pembina</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={keepTemplatesOnNewPeriod}
+                    onChange={(e) => setKeepTemplatesOnNewPeriod(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Pertahankan kerangka jabatan &amp; divisi (kosongkan nama siswa)</span>
+                </label>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleStartNewPeriod}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-60"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>{saving ? 'Menyimpan...' : 'Arsipkan & Mulai Periode Baru'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewPeriodPanel(false)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+
+        {archives.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Pilih Masa Bakti untuk Dilihat / Dikoreksi:
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingArchiveId(null)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors ${
+                  !editingArchiveId
+                    ? 'bg-[#16163f] text-white border-[#16163f]'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-brand-blue'
+                }`}
+              >
+                <span>Aktif: {data.period}</span>
+              </button>
+              {archives.map((arch) => {
+                const isSelected = editingArchiveId === arch.id;
+                return (
+                  <div
+                    key={arch.id}
+                    className={`inline-flex items-center rounded-xl border overflow-hidden ${
+                      isSelected
+                        ? 'border-amber-500 bg-amber-50'
+                        : 'border-slate-200 bg-slate-50'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setEditingArchiveId(arch.id)}
+                      className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        isSelected
+                          ? 'text-amber-950 font-bold'
+                          : 'text-slate-700 hover:text-brand-blue-dark'
+                      }`}
+                    >
+                      Arsip: {arch.period}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleActivateArchive(arch.id, arch.period)}
+                      title="Jadikan masa bakti ini sebagai kepengurusan aktif"
+                      className="px-2.5 py-1.5 text-[11px] font-bold text-brand-blue-dark hover:bg-sky-100 border-l border-slate-200 disabled:opacity-50"
+                    >
+                      Jadikan Aktif
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {editingArchive && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2">
+              <Archive className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Sedang mengedit arsip <strong>{editingArchive.period}</strong> — tidak mengubah kepengurusan aktif (<strong>{data.period}</strong>).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingArchiveId(null)}
+              className="inline-flex items-center gap-1 rounded-lg bg-white border border-amber-300 px-3 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Kembali ke Kepengurusan Aktif</span>
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Identitas Organisasi */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h3 className="text-sm font-bold text-slate-900">Identitas &amp; Masa Bakti</h3>
+        <h3 className="text-sm font-bold text-slate-900">
+          Identitas &amp; Masa Bakti {editingArchive ? `(Arsip: ${editingArchive.period})` : '(Aktif)'}
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Judul Halaman</label>
             <input
               type="text"
-              value={data.title}
-              onChange={(e) => setData((p) => ({ ...p, title: e.target.value }))}
+              value={workingData.title}
+              onChange={(e) => updateWorkingData((p) => ({ ...p, title: e.target.value }))}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
             />
           </div>
@@ -230,8 +540,8 @@ export default function StudentOrgAdminTab({
             <label className="block text-xs font-semibold text-slate-700 mb-1">Masa Bakti</label>
             <input
               type="text"
-              value={data.period}
-              onChange={(e) => setData((p) => ({ ...p, period: e.target.value }))}
+              value={workingData.period}
+              onChange={(e) => updateWorkingData((p) => ({ ...p, period: e.target.value }))}
               placeholder="Masa Bakti 2025/2026"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
             />
@@ -251,7 +561,7 @@ export default function StudentOrgAdminTab({
                     if (!f) return;
                     try {
                       const url = await uploadPhoto(f);
-                      setData((p) => ({ ...p, logoUrl: url }));
+                      updateWorkingData((p) => ({ ...p, logoUrl: url }));
                     } catch (err) {
                       setError(err instanceof Error ? err.message : 'Gagal upload');
                     }
@@ -259,9 +569,9 @@ export default function StudentOrgAdminTab({
                   }}
                 />
               </label>
-              {data.logoUrl && (
+              {workingData.logoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={data.logoUrl} alt="Logo" className="w-8 h-8 object-contain rounded border" />
+                <img src={workingData.logoUrl} alt="Logo" className="w-8 h-8 object-contain rounded border" />
               )}
             </div>
           </div>
@@ -270,8 +580,8 @@ export default function StudentOrgAdminTab({
           <label className="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Singkat</label>
           <textarea
             rows={2}
-            value={data.description}
-            onChange={(e) => setData((p) => ({ ...p, description: e.target.value }))}
+            value={workingData.description}
+            onChange={(e) => updateWorkingData((p) => ({ ...p, description: e.target.value }))}
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
           />
         </div>
@@ -301,7 +611,7 @@ export default function StudentOrgAdminTab({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data[section.key].map((member, idx) => (
+            {workingData[section.key].map((member, idx) => (
               <div
                 key={member.id}
                 className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3"
@@ -403,7 +713,7 @@ export default function StudentOrgAdminTab({
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-900">
-            {isMpk ? 'Komisi-Komisi MPK' : 'Seksi Bidang OSIS'}
+            {isMpk ? 'Komisi-Komisi MPK' : isEkstra ? 'Divisi / Bidang Ekstrakurikuler' : 'Seksi Bidang OSIS'}
           </h3>
           <button
             type="button"
@@ -411,12 +721,12 @@ export default function StudentOrgAdminTab({
             className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
           >
             <Plus className="w-3.5 h-3.5" />
-            Tambah {isMpk ? 'Komisi' : 'Seksi Bidang'}
+            Tambah {isMpk ? 'Komisi' : isEkstra ? 'Divisi' : 'Seksi Bidang'}
           </button>
         </div>
 
         <div className="space-y-4">
-          {data.divisions.map((div, dIdx) => (
+          {workingData.divisions.map((div, dIdx) => (
             <div
               key={div.id}
               className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3"

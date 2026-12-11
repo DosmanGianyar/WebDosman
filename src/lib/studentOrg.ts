@@ -29,6 +29,19 @@ export interface StudentOrgDivision {
   members: StudentOrgDivisionMember[];
 }
 
+export interface StudentOrgPeriodArchive {
+  id: string;
+  period: string;
+  archivedAt: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  logoUrl: string;
+  advisors: StudentOrgMember[];
+  executives: StudentOrgMember[];
+  divisions: StudentOrgDivision[];
+}
+
 export interface StudentOrgData {
   orgType: StudentOrgType;
   title: string;
@@ -39,6 +52,250 @@ export interface StudentOrgData {
   advisors: StudentOrgMember[];
   executives: StudentOrgMember[];
   divisions: StudentOrgDivision[];
+  archives?: StudentOrgPeriodArchive[];
+}
+
+export function normalizePeriodLabel(raw: string, prefix = 'Masa Bakti'): string {
+  const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  if (/^(masa\s+bakti|periode|tahun)\b/i.test(clean)) return clean;
+  if (/^\d{4}(\s*[-/]\s*\d{4})?$/.test(clean)) {
+    return `${prefix} ${clean.replace(/\s+/g, '')}`;
+  }
+  return clean;
+}
+
+export function extractPeriodSortKey(period: string): number {
+  const matches = String(period || '').match(/\d{4}/g);
+  if (!matches || matches.length === 0) return 0;
+  return Math.max(...matches.map((m) => Number(m) || 0));
+}
+
+export function suggestNextPeriodLabel(currentPeriod: string, prefix = 'Masa Bakti'): string {
+  const clean = String(currentPeriod || '').trim();
+  const rangeMatch = clean.match(/(\d{4})\s*[-/]\s*(\d{4})/);
+  if (rangeMatch) {
+    const startYear = Number(rangeMatch[1]) + 1;
+    const endYear = Number(rangeMatch[2]) + 1;
+    return `${prefix} ${startYear}/${endYear}`;
+  }
+  const singleMatch = clean.match(/(\d{4})/);
+  if (singleMatch) {
+    const nextStart = Number(singleMatch[1]);
+    return `${prefix} ${nextStart}/${nextStart + 1}`;
+  }
+  const year = new Date().getFullYear();
+  return `${prefix} ${year}/${year + 1}`;
+}
+
+export function hasFilledStudentOrgMembers(data: StudentOrgData): boolean {
+  const isRealName = (n?: string | null) => {
+    const clean = String(n || '').trim();
+    return Boolean(clean) && !/^belum diisi$/i.test(clean);
+  };
+  if (data.executives.some((m) => isRealName(m.name))) return true;
+  if (
+    data.divisions.some(
+      (d) => isRealName(d.coordinatorName) || d.members.some((m) => isRealName(m.name))
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function makePeriodSlugId(period: string): string {
+  const slug = period
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug ? `period-${slug}` : `period-${Date.now()}`;
+}
+
+export function createStudentOrgArchiveEntry(current: StudentOrgData): StudentOrgPeriodArchive {
+  const cleanPeriod = String(current.period || '').trim() || 'Masa Bakti Sebelumnya';
+  return {
+    id: makePeriodSlugId(cleanPeriod),
+    period: cleanPeriod,
+    archivedAt: new Date().toISOString(),
+    title: current.title,
+    subtitle: current.subtitle,
+    description: current.description,
+    logoUrl: current.logoUrl,
+    advisors: structuredClone(current.advisors),
+    executives: structuredClone(current.executives),
+    divisions: structuredClone(current.divisions),
+  };
+}
+
+export function sortStudentOrgArchives(
+  archives: StudentOrgPeriodArchive[]
+): StudentOrgPeriodArchive[] {
+  return [...archives].sort((a, b) => {
+    const keyDiff = extractPeriodSortKey(b.period) - extractPeriodSortKey(a.period);
+    if (keyDiff !== 0) return keyDiff;
+    return String(b.archivedAt || '').localeCompare(String(a.archivedAt || ''));
+  });
+}
+
+export function upsertStudentOrgArchive(
+  archives: StudentOrgPeriodArchive[],
+  entry: StudentOrgPeriodArchive
+): StudentOrgPeriodArchive[] {
+  const targetKey = entry.period.trim().toLowerCase();
+  const next = archives.filter(
+    (a) => a.period.trim().toLowerCase() !== targetKey && a.id !== entry.id
+  );
+  next.push(entry);
+  return sortStudentOrgArchives(next);
+}
+
+export function startNewStudentOrgPeriod(
+  current: StudentOrgData,
+  newPeriodRaw: string,
+  options?: { keepAdvisors?: boolean; keepDivisionTemplates?: boolean }
+): StudentOrgData {
+  const keepAdvisors = options?.keepAdvisors !== false;
+  const keepDivisionTemplates = options?.keepDivisionTemplates !== false;
+  const nextPeriod =
+    normalizePeriodLabel(newPeriodRaw) || suggestNextPeriodLabel(current.period);
+
+  const existingArchives = Array.isArray(current.archives) ? [...current.archives] : [];
+  const archivedCurrent = createStudentOrgArchiveEntry(current);
+  const nextArchives = upsertStudentOrgArchive(existingArchives, archivedCurrent).filter(
+    (a) => a.period.trim().toLowerCase() !== nextPeriod.trim().toLowerCase()
+  );
+
+  return {
+    ...current,
+    period: nextPeriod,
+    advisors: keepAdvisors ? structuredClone(current.advisors) : [],
+    executives: current.executives.map((ex, idx) => ({
+      id: `${current.orgType}-exec-${Date.now()}-${idx + 1}`,
+      roleTitle: ex.roleTitle,
+      name: '',
+      className: '',
+      photoUrl: '',
+      tier: ex.tier,
+    })),
+    divisions: keepDivisionTemplates
+      ? current.divisions.map((div, idx) => ({
+          id: `${current.orgType}-div-${Date.now()}-${idx + 1}`,
+          name: div.name,
+          focus: div.focus,
+          advisorName: keepAdvisors ? div.advisorName || '' : '',
+          coordinatorName: '',
+          coordinatorRole: div.coordinatorRole,
+          coordinatorClass: '',
+          coordinatorPhoto: '',
+          members: [],
+        }))
+      : [],
+    archives: nextArchives,
+  };
+}
+
+export function activateArchivedStudentOrgPeriod(
+  current: StudentOrgData,
+  archiveId: string
+): StudentOrgData {
+  const existingArchives = Array.isArray(current.archives) ? [...current.archives] : [];
+  const target = existingArchives.find((a) => a.id === archiveId);
+  if (!target) return current;
+
+  const archivedCurrent = createStudentOrgArchiveEntry(current);
+  const nextArchives = upsertStudentOrgArchive(
+    existingArchives.filter((a) => a.id !== archiveId),
+    archivedCurrent
+  ).filter((a) => a.period.trim().toLowerCase() !== target.period.trim().toLowerCase());
+
+  return {
+    orgType: current.orgType,
+    title: target.title || current.title,
+    subtitle: target.subtitle || current.subtitle,
+    period: target.period,
+    description: target.description ?? current.description,
+    logoUrl: target.logoUrl || current.logoUrl,
+    advisors: structuredClone(target.advisors),
+    executives: structuredClone(target.executives),
+    divisions: structuredClone(target.divisions),
+    archives: nextArchives,
+  };
+}
+
+export function preserveStudentOrgArchivesOnSave(
+  previous: StudentOrgData | null,
+  incoming: StudentOrgData
+): StudentOrgData {
+  const incomingPeriodKey = String(incoming.period || '').trim().toLowerCase();
+  let merged: StudentOrgPeriodArchive[] = [];
+
+  if (previous && Array.isArray(previous.archives)) {
+    for (const prevArch of previous.archives) {
+      if (prevArch.period.trim().toLowerCase() === incomingPeriodKey) continue;
+      merged = upsertStudentOrgArchive(merged, prevArch);
+    }
+  }
+
+  if (Array.isArray(incoming.archives)) {
+    for (const incArch of incoming.archives) {
+      if (incArch.period.trim().toLowerCase() === incomingPeriodKey) continue;
+      merged = upsertStudentOrgArchive(merged, incArch);
+    }
+  }
+
+  if (previous) {
+    const prevPeriodKey = String(previous.period || '').trim().toLowerCase();
+    if (
+      prevPeriodKey &&
+      prevPeriodKey !== incomingPeriodKey &&
+      hasFilledStudentOrgMembers(previous) &&
+      !merged.some((a) => a.period.trim().toLowerCase() === prevPeriodKey)
+    ) {
+      merged = upsertStudentOrgArchive(merged, createStudentOrgArchiveEntry(previous));
+    }
+  }
+
+  return {
+    ...incoming,
+    archives: merged,
+  };
+}
+
+function sanitizeArchiveList(
+  rawArchives: unknown,
+  fallback: StudentOrgData
+): StudentOrgPeriodArchive[] {
+  if (!Array.isArray(rawArchives)) return [];
+  let list: StudentOrgPeriodArchive[] = [];
+  for (const raw of rawArchives) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<StudentOrgPeriodArchive>;
+    const period = typeof item.period === 'string' ? item.period.trim() : '';
+    if (!period) continue;
+    const entry: StudentOrgPeriodArchive = {
+      id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : makePeriodSlugId(period),
+      period,
+      archivedAt:
+        typeof item.archivedAt === 'string' && item.archivedAt.trim()
+          ? item.archivedAt
+          : new Date().toISOString(),
+      title: typeof item.title === 'string' && item.title.trim() ? item.title : fallback.title,
+      subtitle:
+        typeof item.subtitle === 'string' && item.subtitle.trim()
+          ? item.subtitle
+          : fallback.subtitle,
+      description:
+        typeof item.description === 'string' ? item.description : fallback.description,
+      logoUrl:
+        typeof item.logoUrl === 'string' && item.logoUrl.trim() ? item.logoUrl : fallback.logoUrl,
+      advisors: Array.isArray(item.advisors) ? item.advisors : [],
+      executives: Array.isArray(item.executives) ? item.executives : [],
+      divisions: Array.isArray(item.divisions) ? item.divisions : [],
+    };
+    list = upsertStudentOrgArchive(list, entry);
+  }
+  return list;
 }
 
 export const DEFAULT_OSIS_STRUCTURE: StudentOrgData = {
@@ -345,6 +602,7 @@ export function parseExtraOrg(extra: {
       advisors: Array.isArray(parsed.advisors) && parsed.advisors.length > 0 ? parsed.advisors : fallback.advisors,
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
+      archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {
     return fallback;
@@ -374,6 +632,7 @@ export function parseStudentOrg(
       advisors: Array.isArray(parsed.advisors) ? parsed.advisors : fallback.advisors,
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
+      archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {
     return fallback;

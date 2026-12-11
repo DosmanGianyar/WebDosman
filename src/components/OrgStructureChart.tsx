@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Award, Building2, GraduationCap, Users, X } from 'lucide-react';
+import OrgPeriodHistoryBar from '@/components/OrgPeriodHistoryBar';
 import type { OrgMember, OrgStructureData } from '@/lib/orgStructure';
 
 interface OrgStructureChartProps {
@@ -143,6 +144,26 @@ function OrgCard({
 
 export default function OrgStructureChart({ data }: OrgStructureChartProps) {
   const [selected, setSelected] = useState<OrgMember | null>(null);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string>('current');
+
+  const archives = data.archives || [];
+  const selectedArchive =
+    selectedPeriodId !== 'current'
+      ? archives.find((a) => a.id === selectedPeriodId) || null
+      : null;
+
+  const activeData: OrgStructureData = selectedArchive
+    ? {
+        ...data,
+        title: selectedArchive.title || data.title,
+        subtitle: selectedArchive.subtitle || data.subtitle,
+        academicYear: selectedArchive.academicYear,
+        principal: selectedArchive.principal,
+        vicePrincipals: selectedArchive.vicePrincipals,
+        supportUnits: selectedArchive.supportUnits,
+        studentsUnit: selectedArchive.studentsUnit,
+      }
+    : data;
 
   useEffect(() => {
     if (!selected) return;
@@ -188,31 +209,40 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
           </div>
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.2em] bg-brand-blue/10 text-brand-blue-dark border border-brand-blue/20">
             <Building2 className="w-3.5 h-3.5 text-brand-blue" />
-            <span>{data.academicYear}</span>
+            <span>{activeData.academicYear}</span>
           </span>
           <h1 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
-            {data.title}
+            {activeData.title}
           </h1>
           <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-brand-blue-dark">
-            {data.subtitle}
+            {activeData.subtitle}
           </p>
           <div className="ornament-divider-light justify-center pt-1">
             <span />
           </div>
+          <OrgPeriodHistoryBar
+            currentLabel={data.academicYear}
+            archives={archives.map((a) => ({ id: a.id, label: a.academicYear }))}
+            selectedId={selectedArchive ? selectedArchive.id : 'current'}
+            onSelect={(id) => {
+              setSelected(null);
+              setSelectedPeriodId(id);
+            }}
+          />
         </div>
 
         {/* LEVEL 1: KEPALA SEKOLAH */}
         <div className="flex flex-col items-center">
-          <OrgCard member={data.principal} variant="principal" onSelect={setSelected} />
+          <OrgCard member={activeData.principal} variant="principal" onSelect={setSelected} />
           {/* Garis Penghubung Vertikal ke Wakasek */}
           <div aria-hidden="true" className="w-0.5 h-8 bg-gradient-to-b from-brand-blue to-brand-gold-dark" />
         </div>
 
         {/* LEVEL 2: WAKIL KEPALA SEKOLAH */}
-        {data.vicePrincipals.length > 0 && (
+        {activeData.vicePrincipals.length > 0 && (
           <div className="relative">
             {/* Garis Horizontal Penghubung Desktop */}
-            {data.vicePrincipals.length > 1 && (
+            {activeData.vicePrincipals.length > 1 && (
               <div
                 aria-hidden="true"
                 className="hidden lg:block absolute top-0 left-[12.5%] right-[12.5%] h-0.5 bg-gradient-to-r from-brand-blue/40 via-brand-blue to-brand-blue/40"
@@ -220,14 +250,14 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
             )}
             <div
               className={`grid grid-cols-1 sm:grid-cols-2 ${
-                data.vicePrincipals.length === 3
+                activeData.vicePrincipals.length === 3
                   ? 'lg:grid-cols-3'
-                  : data.vicePrincipals.length === 2
+                  : activeData.vicePrincipals.length === 2
                   ? 'lg:grid-cols-2 max-w-3xl mx-auto'
                   : 'lg:grid-cols-4'
               } gap-4 lg:pt-6`}
             >
-              {data.vicePrincipals.map((vp) => (
+              {activeData.vicePrincipals.map((vp) => (
                 <div key={vp.id} className="relative">
                   <div
                     aria-hidden="true"
@@ -246,9 +276,9 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
         </div>
 
         {/* LEVEL 3: KOORDINATOR BK, GURU-GURU, STAF TU */}
-        {data.supportUnits.length > 0 && (
+        {activeData.supportUnits.length > 0 && (
           <div className="relative">
-            {data.supportUnits.length > 1 && (
+            {activeData.supportUnits.length > 1 && (
               <div
                 aria-hidden="true"
                 className="hidden md:block absolute top-0 left-[16%] right-[16%] h-0.5 bg-gradient-to-r from-brand-blue/40 via-brand-gold-dark to-brand-blue/40"
@@ -256,12 +286,12 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
             )}
             <div
               className={`grid grid-cols-1 ${
-                data.supportUnits.length === 2
+                activeData.supportUnits.length === 2
                   ? 'md:grid-cols-2 max-w-3xl mx-auto'
                   : 'md:grid-cols-3'
               } gap-5 md:pt-6`}
             >
-              {data.supportUnits.map((unit) => (
+              {activeData.supportUnits.map((unit) => (
                 <div key={unit.id} className="relative">
                   <div
                     aria-hidden="true"
@@ -281,7 +311,7 @@ export default function OrgStructureChart({ data }: OrgStructureChartProps) {
 
         {/* LEVEL 4: PESERTA DIDIK */}
         <div className="max-w-sm mx-auto">
-          <OrgCard member={data.studentsUnit} variant="students" onSelect={setSelected} />
+          <OrgCard member={activeData.studentsUnit} variant="students" onSelect={setSelected} />
         </div>
 
         <p className="text-center text-xs text-slate-500 pt-2">

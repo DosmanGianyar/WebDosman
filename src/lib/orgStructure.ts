@@ -1,3 +1,9 @@
+import {
+  extractPeriodSortKey,
+  normalizePeriodLabel,
+  suggestNextPeriodLabel,
+} from './studentOrg';
+
 export interface OrgMember {
   id: string;
   roleTitle: string;
@@ -8,6 +14,18 @@ export interface OrgMember {
   link?: string;
 }
 
+export interface OrgStructurePeriodArchive {
+  id: string;
+  academicYear: string;
+  archivedAt: string;
+  title: string;
+  subtitle: string;
+  principal: OrgMember;
+  vicePrincipals: OrgMember[];
+  supportUnits: OrgMember[];
+  studentsUnit: OrgMember;
+}
+
 export interface OrgStructureData {
   title: string;
   subtitle: string;
@@ -16,6 +34,7 @@ export interface OrgStructureData {
   vicePrincipals: OrgMember[];
   supportUnits: OrgMember[];
   studentsUnit: OrgMember;
+  archives?: OrgStructurePeriodArchive[];
 }
 
 export const DEFAULT_ORG_STRUCTURE: OrgStructureData = {
@@ -175,8 +194,189 @@ export function parseOrgStructure(rawJson?: string | null): OrgStructureData {
       vicePrincipals,
       supportUnits,
       studentsUnit: sanitizeMember(parsed.studentsUnit, DEFAULT_ORG_STRUCTURE.studentsUnit),
+      archives: sanitizeSchoolArchives(parsed.archives),
     };
   } catch {
     return structuredClone(DEFAULT_ORG_STRUCTURE);
   }
+}
+
+function makeSchoolPeriodId(academicYear: string): string {
+  const slug = academicYear
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug ? `school-${slug}` : `school-${Date.now()}`;
+}
+
+export function suggestNextAcademicYear(currentYear: string): string {
+  return suggestNextPeriodLabel(currentYear, 'Tahun Pelajaran');
+}
+
+export function createSchoolOrgArchiveEntry(current: OrgStructureData): OrgStructurePeriodArchive {
+  const cleanYear = String(current.academicYear || '').trim() || 'Periode Sebelumnya';
+  return {
+    id: makeSchoolPeriodId(cleanYear),
+    academicYear: cleanYear,
+    archivedAt: new Date().toISOString(),
+    title: current.title,
+    subtitle: current.subtitle,
+    principal: structuredClone(current.principal),
+    vicePrincipals: structuredClone(current.vicePrincipals),
+    supportUnits: structuredClone(current.supportUnits),
+    studentsUnit: structuredClone(current.studentsUnit),
+  };
+}
+
+export function sortSchoolOrgArchives(
+  archives: OrgStructurePeriodArchive[]
+): OrgStructurePeriodArchive[] {
+  return [...archives].sort((a, b) => {
+    const keyDiff = extractPeriodSortKey(b.academicYear) - extractPeriodSortKey(a.academicYear);
+    if (keyDiff !== 0) return keyDiff;
+    return String(b.archivedAt || '').localeCompare(String(a.archivedAt || ''));
+  });
+}
+
+export function upsertSchoolOrgArchive(
+  archives: OrgStructurePeriodArchive[],
+  entry: OrgStructurePeriodArchive
+): OrgStructurePeriodArchive[] {
+  const targetKey = entry.academicYear.trim().toLowerCase();
+  const next = archives.filter(
+    (a) => a.academicYear.trim().toLowerCase() !== targetKey && a.id !== entry.id
+  );
+  next.push(entry);
+  return sortSchoolOrgArchives(next);
+}
+
+export function startNewSchoolOrgPeriod(
+  current: OrgStructureData,
+  newAcademicYearRaw: string
+): OrgStructureData {
+  const nextYear =
+    normalizePeriodLabel(newAcademicYearRaw, 'Tahun Pelajaran') ||
+    suggestNextAcademicYear(current.academicYear);
+  const existingArchives = Array.isArray(current.archives) ? [...current.archives] : [];
+  const nextArchives = upsertSchoolOrgArchive(
+    existingArchives,
+    createSchoolOrgArchiveEntry(current)
+  ).filter((a) => a.academicYear.trim().toLowerCase() !== nextYear.trim().toLowerCase());
+
+  return {
+    ...structuredClone(current),
+    academicYear: nextYear,
+    archives: nextArchives,
+  };
+}
+
+export function activateArchivedSchoolOrgPeriod(
+  current: OrgStructureData,
+  archiveId: string
+): OrgStructureData {
+  const existingArchives = Array.isArray(current.archives) ? [...current.archives] : [];
+  const target = existingArchives.find((a) => a.id === archiveId);
+  if (!target) return current;
+
+  const nextArchives = upsertSchoolOrgArchive(
+    existingArchives.filter((a) => a.id !== archiveId),
+    createSchoolOrgArchiveEntry(current)
+  ).filter((a) => a.academicYear.trim().toLowerCase() !== target.academicYear.trim().toLowerCase());
+
+  return {
+    title: target.title || current.title,
+    subtitle: target.subtitle || current.subtitle,
+    academicYear: target.academicYear,
+    principal: structuredClone(target.principal),
+    vicePrincipals: structuredClone(target.vicePrincipals),
+    supportUnits: structuredClone(target.supportUnits),
+    studentsUnit: structuredClone(target.studentsUnit),
+    archives: nextArchives,
+  };
+}
+
+export function preserveSchoolOrgArchivesOnSave(
+  previous: OrgStructureData | null,
+  incoming: OrgStructureData
+): OrgStructureData {
+  const incomingKey = String(incoming.academicYear || '').trim().toLowerCase();
+  let merged: OrgStructurePeriodArchive[] = [];
+
+  if (previous && Array.isArray(previous.archives)) {
+    for (const prevArch of previous.archives) {
+      if (prevArch.academicYear.trim().toLowerCase() === incomingKey) continue;
+      merged = upsertSchoolOrgArchive(merged, prevArch);
+    }
+  }
+
+  if (Array.isArray(incoming.archives)) {
+    for (const incArch of incoming.archives) {
+      if (incArch.academicYear.trim().toLowerCase() === incomingKey) continue;
+      merged = upsertSchoolOrgArchive(merged, incArch);
+    }
+  }
+
+  if (previous) {
+    const prevKey = String(previous.academicYear || '').trim().toLowerCase();
+    if (
+      prevKey &&
+      prevKey !== incomingKey &&
+      Boolean(previous.principal?.name?.trim()) &&
+      !merged.some((a) => a.academicYear.trim().toLowerCase() === prevKey)
+    ) {
+      merged = upsertSchoolOrgArchive(merged, createSchoolOrgArchiveEntry(previous));
+    }
+  }
+
+  return {
+    ...incoming,
+    archives: merged,
+  };
+}
+
+function sanitizeSchoolArchives(rawArchives: unknown): OrgStructurePeriodArchive[] {
+  if (!Array.isArray(rawArchives)) return [];
+  let list: OrgStructurePeriodArchive[] = [];
+  for (const raw of rawArchives) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<OrgStructurePeriodArchive>;
+    const academicYear = typeof item.academicYear === 'string' ? item.academicYear.trim() : '';
+    if (!academicYear) continue;
+    const vicePrincipals = Array.isArray(item.vicePrincipals)
+      ? item.vicePrincipals.map((vp, idx) =>
+          sanitizeMember(vp, DEFAULT_ORG_STRUCTURE.vicePrincipals[idx] || DEFAULT_ORG_STRUCTURE.vicePrincipals[0])
+        )
+      : structuredClone(DEFAULT_ORG_STRUCTURE.vicePrincipals);
+    const supportUnits = Array.isArray(item.supportUnits)
+      ? item.supportUnits.map((su, idx) =>
+          sanitizeMember(su, DEFAULT_ORG_STRUCTURE.supportUnits[idx] || DEFAULT_ORG_STRUCTURE.supportUnits[0])
+        )
+      : structuredClone(DEFAULT_ORG_STRUCTURE.supportUnits);
+
+    const entry: OrgStructurePeriodArchive = {
+      id:
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim()
+          : makeSchoolPeriodId(academicYear),
+      academicYear,
+      archivedAt:
+        typeof item.archivedAt === 'string' && item.archivedAt.trim()
+          ? item.archivedAt
+          : new Date().toISOString(),
+      title:
+        typeof item.title === 'string' && item.title.trim()
+          ? item.title.trim()
+          : DEFAULT_ORG_STRUCTURE.title,
+      subtitle:
+        typeof item.subtitle === 'string' && item.subtitle.trim()
+          ? item.subtitle.trim()
+          : DEFAULT_ORG_STRUCTURE.subtitle,
+      principal: sanitizeMember(item.principal, DEFAULT_ORG_STRUCTURE.principal),
+      vicePrincipals,
+      supportUnits,
+      studentsUnit: sanitizeMember(item.studentsUnit, DEFAULT_ORG_STRUCTURE.studentsUnit),
+    };
+    list = upsertSchoolOrgArchive(list, entry);
+  }
+  return list;
 }
