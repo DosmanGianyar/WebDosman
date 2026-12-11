@@ -203,6 +203,7 @@ export default function AdminDashboardClient({
   const [syncVersion, setSyncVersion] = useState(0);
   const [tabHydrated, setTabHydrated] = useState(false);
   const [editingGallery, setEditingGallery] = useState<GalleryDTO | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
   const [galleries, setGalleries] = useState<GalleryDTO[]>(initialGalleries);
   const [settings, setSettings] = useState<SiteSettingsMap>(initialSettings);
@@ -1152,6 +1153,15 @@ export default function AdminDashboardClient({
   }, [tab, tabHydrated, basePath]);
 
   useEffect(() => {
+    if (!previewImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewImage(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewImage]);
+
+  useEffect(() => {
     if (!isSuperAdmin) return;
     fetch('/api/sync/simak')
       .then((res) => res.ok ? res.json() : { logs: [] })
@@ -2045,11 +2055,20 @@ export default function AdminDashboardClient({
                     return (
                       <div key={p.id} className="py-3 space-y-2">
                         <div className="flex items-start gap-2.5">
-                          <img
-                            src={p.coverImage}
-                            alt={p.title}
-                            className="w-14 h-11 rounded-lg object-contain bg-slate-50 border border-slate-200/80 p-0.5 shrink-0"
-                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              p.coverImage && setPreviewImage({ url: p.coverImage, title: p.title })
+                            }
+                            title="Klik untuk memperbesar gambar"
+                            className="shrink-0 rounded-lg overflow-hidden bg-slate-50 border border-slate-200/80 hover:border-[#058fd3] hover:ring-2 hover:ring-[#058fd3]/20 transition-all cursor-zoom-in"
+                          >
+                            <img
+                              src={p.coverImage}
+                              alt={p.title}
+                              className="w-14 h-11 object-contain p-0.5 block"
+                            />
+                          </button>
                           <div className="min-w-0 flex-1">
                             <div className="font-semibold text-xs sm:text-[13px] text-[#16163f] line-clamp-2 leading-snug">
                               {p.title}
@@ -3189,6 +3208,37 @@ export default function AdminDashboardClient({
             notify('Detail foto galeri berhasil diperbarui');
           }}
         />
+      )}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="relative max-w-4xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#16163f] text-white flex items-center justify-between gap-3">
+              <h3 className="text-xs sm:text-sm font-bold truncate">{previewImage.title}</h3>
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                aria-label="Tutup pratinjau gambar"
+                className="rounded-lg p-1 text-slate-300 hover:text-white hover:bg-white/10 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="bg-slate-950/5 p-3 sm:p-5 flex items-center justify-center max-h-[82vh]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewImage.url}
+                alt={previewImage.title}
+                className="max-h-[75vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-md"
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
