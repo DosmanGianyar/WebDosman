@@ -282,6 +282,9 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
       if (lower.includes('si-dd') || lower.includes('sidd') || lower.includes('dana dosman')) {
         return { ...a, imageUrl: '/images/sidd-icon.webp' };
       }
+      if (lower.includes('sumartika')) {
+        return { ...a, imageUrl: '/images/web-sumartika-icon.webp' };
+      }
       return a;
     });
 
