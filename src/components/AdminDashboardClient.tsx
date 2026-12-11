@@ -952,9 +952,12 @@ export default function AdminDashboardClient({
   const visiblePosts = activeUnitScope
     ? scopedPosts.filter((p) => matchesAnyUnit(activeUnitScope, resolvePostUnit(p)))
     : scopedPosts;
+  const nonSimakAchievementGalleries = scopedGalleries.filter(
+    (g) => !(g.album === 'Prestasi Siswa' && g.authorName === 'SIMAK DOSMAN')
+  );
   const visibleGalleries = activeUnitScope
-    ? scopedGalleries.filter((g) => matchesAnyUnit(activeUnitScope, g.unit || g.album))
-    : scopedGalleries;
+    ? nonSimakAchievementGalleries.filter((g) => matchesAnyUnit(activeUnitScope, g.unit || g.album))
+    : nonSimakAchievementGalleries;
 
   const regularPosts = useMemo(
     () => visiblePosts.filter((p) => !isAchievementCategory(p.category)),

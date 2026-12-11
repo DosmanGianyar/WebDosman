@@ -498,12 +498,17 @@ export async function getGalleries(options?: {
   includeUnpublished?: boolean;
   postId?: number;
 }): Promise<GalleryDTO[]> {
+  const excludeSimakAchievementPhotos = !options?.includeUnpublished && !options?.postId;
+
   if (process.env.DATABASE_URL) {
     try {
       const rows = await prisma.galleryItem.findMany({
         where: {
           ...(options?.includeUnpublished ? {} : { status: 'published' }),
           ...(options?.postId ? { postId: options.postId } : {}),
+          ...(excludeSimakAchievementPhotos
+            ? { NOT: { album: 'Prestasi Siswa', authorName: 'SIMAK DOSMAN' } }
+            : {}),
         },
         include: {
           post: {
@@ -561,6 +566,11 @@ export async function getGalleries(options?: {
   });
   if (!options?.includeUnpublished) {
     localGalleries = localGalleries.filter((g) => g.status === 'published');
+  }
+  if (excludeSimakAchievementPhotos) {
+    localGalleries = localGalleries.filter(
+      (g) => !(g.album === 'Prestasi Siswa' && g.authorName === 'SIMAK DOSMAN')
+    );
   }
   if (options?.postId) {
     localGalleries = localGalleries.filter((g) => g.postId === options.postId);
