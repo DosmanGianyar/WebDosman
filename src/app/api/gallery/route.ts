@@ -58,6 +58,15 @@ export async function POST(req: Request) {
     }
 
     const isApprover = canApproveContent(admin.role);
+    if (!isApprover && parsedPostId === null) {
+      return NextResponse.json(
+        {
+          error:
+            'Siswa wajib membuat dan menautkan minimal 1 artikel kegiatan terlebih dahulu sebelum mengajukan foto galeri.',
+        },
+        { status: 400 }
+      );
+    }
     if (!isApprover && urls.length > 25) {
       return NextResponse.json(
         { error: 'Maksimal 25 foto per pengiriman dokumentasi' },

@@ -600,6 +600,10 @@ export default function AdminDashboardClient({
 
   const addGallery = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isStudent && !galPostId) {
+      alert('Siswa wajib membuat dan memilih artikel kegiatan terlebih dahulu sebelum mengajukan foto galeri.');
+      return;
+    }
     const albumName = galAlbum === '__custom__' ? galCustomAlbum.trim() || 'Kegiatan Sekolah' : galAlbum;
     const combinedUrls = [
       ...galUrls,
@@ -2403,45 +2407,71 @@ export default function AdminDashboardClient({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Tautkan ke Konten / Artikel (Opsional)
+                  {isStudent
+                    ? 'Tautkan ke Artikel Kegiatan * (Wajib)'
+                    : 'Tautkan ke Konten / Artikel (Opsional)'}
                 </label>
-                <select
-                  value={galPostId}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    const prevPost = galPostId
-                      ? visiblePosts.find((p) => String(p.id) === galPostId)
-                      : undefined;
-                    const nextPost = nextId
-                      ? visiblePosts.find((p) => String(p.id) === nextId)
-                      : undefined;
-                    setGalPostId(nextId);
-                    if (nextPost) {
-                      if (!galTitle.trim() || (prevPost && galTitle.trim() === prevPost.title)) {
-                        setGalTitle(nextPost.title);
-                      }
-                      const yearStr = (nextPost.eventStartDate || nextPost.publishedAt || '').slice(0, 4);
-                      const parsedYear = Number(yearStr);
-                      if (parsedYear >= 2020 && parsedYear <= 2099) {
-                        setGalYear(parsedYear);
-                      }
-                    }
-                  }}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-                >
-                  <option value="">— Tidak ditautkan (Galeri berdiri sendiri) —</option>
-                  {visiblePosts.map((p) => (
-                    <option key={p.id} value={String(p.id)}>
-                      {p.title}
-                      {p.status !== 'published'
-                        ? ` (${p.status === 'pending' ? 'Menunggu' : p.status === 'rejected' ? 'Revisi' : 'Draf'})`
-                        : ''}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Jika ditautkan, foto juga tampil di bawah artikel terkait. Jika kosong, galeri berdiri sendiri dengan judulnya sendiri.
-                </p>
+                {isStudent && visiblePosts.length === 0 ? (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-2">
+                    <p className="text-xs text-amber-900 leading-relaxed">
+                      <strong>Syarat Galeri Siswa:</strong> Minimal buat <strong>1 artikel kegiatan</strong> terlebih dahulu agar foto dokumentasi dapat diajukan dan disetujui Admin untuk tampil di website.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setTab('posts')}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 transition-colors"
+                    >
+                      <span>Buat Artikel Kegiatan Sekarang</span>
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <select
+                      required={isStudent}
+                      value={galPostId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        const prevPost = galPostId
+                          ? visiblePosts.find((p) => String(p.id) === galPostId)
+                          : undefined;
+                        const nextPost = nextId
+                          ? visiblePosts.find((p) => String(p.id) === nextId)
+                          : undefined;
+                        setGalPostId(nextId);
+                        if (nextPost) {
+                          if (!galTitle.trim() || (prevPost && galTitle.trim() === prevPost.title)) {
+                            setGalTitle(nextPost.title);
+                          }
+                          const yearStr = (nextPost.eventStartDate || nextPost.publishedAt || '').slice(0, 4);
+                          const parsedYear = Number(yearStr);
+                          if (parsedYear >= 2020 && parsedYear <= 2099) {
+                            setGalYear(parsedYear);
+                          }
+                        }
+                      }}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    >
+                      <option value="">
+                        {isStudent
+                          ? '— Pilih Artikel Kegiatan Anda (Wajib) —'
+                          : '— Tidak ditautkan (Galeri berdiri sendiri) —'}
+                      </option>
+                      {visiblePosts.map((p) => (
+                        <option key={p.id} value={String(p.id)}>
+                          {p.title}
+                          {p.status !== 'published'
+                            ? ` (${p.status === 'pending' ? 'Menunggu' : p.status === 'rejected' ? 'Revisi' : 'Draf'})`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {isStudent
+                        ? 'Foto galeri siswa wajib ditautkan ke artikel kegiatan dan akan tampil di website setelah disetujui Admin.'
+                        : 'Jika ditautkan, foto juga tampil di bawah artikel terkait. Jika kosong, galeri berdiri sendiri dengan judulnya sendiri.'}
+                    </p>
+                  </>
+                )}
               </div>
 
               <div>
@@ -2521,7 +2551,7 @@ export default function AdminDashboardClient({
 
               <button
                 type="submit"
-                disabled={savingGal || uploadingFiles}
+                disabled={savingGal || uploadingFiles || (isStudent && !galPostId)}
                 className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {isStudent ? <Send className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
