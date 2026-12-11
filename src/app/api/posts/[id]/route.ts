@@ -3,12 +3,16 @@ import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import {
   canApproveContent,
+  canManageAchievementPosts,
+  canManageGlobalAdmin,
   canManageUnit,
   canModerateItem,
+  isOsisUnit,
   isScopedPembina,
   requireAdmin,
   resolvePostUnit,
 } from '@/lib/auth';
+import { isAchievementCategory } from '@/lib/data';
 import {
   isValidEventDateInput,
   parseEventDateInput,
@@ -134,6 +138,24 @@ export async function PUT(
       const title = String(body.title || '').trim();
       const content = String(body.content || '').trim();
       const category = String(body.category || existing.category || 'Berita').trim();
+      const finalLocalUnit = requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '';
+      if (isAchievementCategory(category) || isAchievementCategory(existing.category)) {
+        if (!canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)) {
+          return NextResponse.json(
+            { error: 'Artikel kategori Prestasi hanya dapat dikelola oleh Admin Sekolah atau OSIS.' },
+            { status: 403 }
+          );
+        }
+        if (
+          !canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole) &&
+          !isOsisUnit(finalLocalUnit)
+        ) {
+          return NextResponse.json(
+            { error: 'Untuk kategori Prestasi, unit konten harus OSIS.' },
+            { status: 403 }
+          );
+        }
+      }
       const coverImage = String(
         body.coverImage || existing.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
       ).trim();
@@ -198,7 +220,7 @@ export async function PUT(
         category,
         coverImage,
         status,
-        unit: requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '',
+        unit: finalLocalUnit,
         reviewNote,
         reviewedBy,
         eventStartDate: nextStartDate ? nextStartDate.toISOString() : null,
@@ -265,6 +287,23 @@ export async function PUT(
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
     const category = String(body.category || existing.category || 'Berita').trim();
+    if (isAchievementCategory(category) || isAchievementCategory(existing.category)) {
+      if (!canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)) {
+        return NextResponse.json(
+          { error: 'Artikel kategori Prestasi hanya dapat dikelola oleh Admin Sekolah atau OSIS.' },
+          { status: 403 }
+        );
+      }
+      if (
+        !canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole) &&
+        !isOsisUnit(finalUnit)
+      ) {
+        return NextResponse.json(
+          { error: 'Untuk kategori Prestasi, unit konten harus OSIS.' },
+          { status: 403 }
+        );
+      }
+    }
     const coverImage = String(
       body.coverImage || existing.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
     ).trim();
@@ -406,6 +445,15 @@ export async function DELETE(
           { status: 403 }
         );
       }
+      if (
+        isAchievementCategory(existing.category) &&
+        !canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)
+      ) {
+        return NextResponse.json(
+          { error: 'Artikel kategori Prestasi hanya dapat dihapus oleh Admin Sekolah atau OSIS.' },
+          { status: 403 }
+        );
+      }
       store.posts = store.posts.filter((p) => p.id !== numId);
       writeLocalStore(store);
       return NextResponse.json({ ok: true });
@@ -442,6 +490,16 @@ export async function DELETE(
     ) {
       return NextResponse.json(
         { error: 'Anda hanya dapat menghapus konten dari ekstrakurikuler/OSIS binaan Anda' },
+        { status: 403 }
+      );
+    }
+
+    if (
+      isAchievementCategory(existing.category) &&
+      !canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)
+    ) {
+      return NextResponse.json(
+        { error: 'Artikel kategori Prestasi hanya dapat dihapus oleh Admin Sekolah atau OSIS.' },
         { status: 403 }
       );
     }

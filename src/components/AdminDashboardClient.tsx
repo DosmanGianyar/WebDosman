@@ -50,6 +50,7 @@ import { parseStudentOrg } from '@/lib/studentOrg';
 import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
+  isAchievementCategory,
   parsePostCategories,
   sanitizeCategoryList,
 } from '@/lib/categories';
@@ -61,6 +62,7 @@ import {
 } from '@/lib/eventDate';
 import type { UserRole } from '@/lib/auth';
 import {
+  canManageAchievementPosts,
   canManageGlobalAdmin,
   isScopedPembina,
   resolvePostUnit as resolveScopedPostUnit,
@@ -179,6 +181,7 @@ export default function AdminDashboardClient({
   const isStudent = adminRole === 'kontributor_siswa';
   const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
+  const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
   const canEditOsisScoped = !isGlobalAdmin && matchesAnyUnit(adminUnit, 'OSIS');
   const canEditMpkScoped = !isGlobalAdmin && matchesAnyUnit(adminUnit, 'MPK');
   const canEditEkstraScoped =
@@ -264,13 +267,20 @@ export default function AdminDashboardClient({
   );
 
   const postCategoryOptions = useMemo(() => {
-    const list = [...managedCategories];
+    const base = canCreateAchievement
+      ? managedCategories
+      : managedCategories.filter((c) => !isAchievementCategory(c));
+    const list = [...base];
     const current = postCategory.trim();
-    if (current && !list.some((c) => c.toLowerCase() === current.toLowerCase())) {
+    if (
+      current &&
+      (canCreateAchievement || editingPostId !== null || !isAchievementCategory(current)) &&
+      !list.some((c) => c.toLowerCase() === current.toLowerCase())
+    ) {
       list.push(current);
     }
     return list;
-  }, [managedCategories, postCategory]);
+  }, [canCreateAchievement, editingPostId, managedCategories, postCategory]);
   const [postUnit, setPostUnit] = useState(() => parseUnits(adminUnit)[0] || '');
   const [postEventStartDate, setPostEventStartDate] = useState(() => getTodayDateInput());
   const [postEventEndDate, setPostEventEndDate] = useState('');

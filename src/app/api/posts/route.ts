@@ -3,7 +3,10 @@ import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import {
   canApproveContent,
+  canManageAchievementPosts,
+  canManageGlobalAdmin,
   canManageUnit,
+  isOsisUnit,
   isScopedPembina,
   normalizeRole,
   requireAdmin,
@@ -15,7 +18,7 @@ import {
   toDateInputValue,
 } from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
-import { getPosts } from '@/lib/data';
+import { getPosts, isAchievementCategory } from '@/lib/data';
 
 function slugify(input: string): string {
   return input
@@ -80,10 +83,29 @@ export async function POST(req: Request) {
     const adminUnits = parseUnits(admin.unit);
     const requestedUnit = String(body.unit || '').trim();
     const scopedPembina = isScopedPembina(admin.role, admin.unit, admin.externalRole);
+    const isGlobalAdmin = canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole);
+
+    if (isAchievementCategory(category)) {
+      if (!canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)) {
+        return NextResponse.json(
+          { error: 'Artikel kategori Prestasi hanya dapat dibuat oleh Admin Sekolah atau OSIS.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    const osisFallbackUnit = adminUnits.find((u) => isOsisUnit(u)) || adminUnits[0] || '';
     const unit =
       role === 'kontributor_siswa' || scopedPembina
-        ? requestedUnit || adminUnits[0] || ''
+        ? requestedUnit || (isAchievementCategory(category) ? osisFallbackUnit : adminUnits[0] || '')
         : requestedUnit;
+
+    if (isAchievementCategory(category) && !isGlobalAdmin && !isOsisUnit(unit)) {
+      return NextResponse.json(
+        { error: 'Untuk kategori Prestasi, pilih unit OSIS.' },
+        { status: 403 }
+      );
+    }
 
     if (role === 'kontributor_siswa') {
       if (adminUnits.length === 0) {

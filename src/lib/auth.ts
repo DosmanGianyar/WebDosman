@@ -6,8 +6,10 @@ import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/loca
 import { prisma } from '@/lib/prisma';
 import {
   canApproveContent,
+  canManageAchievementPosts,
   canManageGlobalAdmin,
   canModerateScopedItem,
+  isOsisUnit,
   isScopedPembina,
   isSuperAdmin,
   normalizeRole,
@@ -18,8 +20,10 @@ import { matchesAnyUnit } from '@/lib/simak';
 
 export {
   canApproveContent,
+  canManageAchievementPosts,
   canManageGlobalAdmin,
   canModerateScopedItem,
+  isOsisUnit,
   isScopedPembina,
   isSuperAdmin,
   normalizeRole,

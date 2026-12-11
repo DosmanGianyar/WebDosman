@@ -31,11 +31,12 @@ import {
 } from '@/lib/instagram';
 import type { PostDTO } from '@/lib/data';
 import type { UserRole } from '@/lib/auth';
-import { canManageGlobalAdmin, isScopedPembina } from '@/lib/roles';
+import { canManageAchievementPosts, canManageGlobalAdmin, isScopedPembina } from '@/lib/roles';
 import { parseUnits } from '@/lib/simak';
 import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
+  isAchievementCategory,
   sanitizeCategoryList,
 } from '@/lib/categories';
 import {
@@ -149,16 +150,19 @@ export default function ContentEditorClient({
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
   const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
+  const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
   const unitOptions = useMemo(() => parseUnits(adminUnit), [adminUnit]);
   const [unit, setUnit] = useState(() => initialPost?.unit || unitOptions[0] || '');
   const basePath = canApprove ? '/admin' : '/kontributor';
   const isEditing = Boolean(initialPost);
   const storageKey = `dosman-content-editor:${initialPost?.id ?? 'new'}:${adminUserId}`;
-  const [categories, setCategories] = useState<string[]>(() =>
-    initialCategories && initialCategories.length > 0
-      ? sanitizeCategoryList(initialCategories)
-      : [...DEFAULT_POST_CATEGORIES]
-  );
+  const [categories, setCategories] = useState<string[]>(() => {
+    const base =
+      initialCategories && initialCategories.length > 0
+        ? sanitizeCategoryList(initialCategories)
+        : [...DEFAULT_POST_CATEGORIES];
+    return canCreateAchievement ? base : base.filter((c) => !isAchievementCategory(c));
+  });
   const initialCategory = initialPost?.category ?? 'Berita';
   const initialStatus: ContentStatus =
     initialPost?.status === 'published' || initialPost?.status === 'pending'
@@ -363,6 +367,10 @@ export default function ContentEditorClient({
     }
     if (!effectiveCategory) {
       setError('Pilih kategori atau isi kategori lainnya.');
+      return;
+    }
+    if (!canCreateAchievement && isAchievementCategory(effectiveCategory)) {
+      setError('Artikel kategori Prestasi hanya dapat dibuat oleh Admin Sekolah atau OSIS.');
       return;
     }
     if (!eventStartDate) {
@@ -805,7 +813,10 @@ export default function ContentEditorClient({
                     <Sparkles className="h-3.5 w-3.5 text-[#058fd3]" />
                     <span>Template Cepat:</span>
                   </span>
-                  {CONTENT_TEMPLATES.map((tpl) => (
+                  {(canCreateAchievement
+                    ? CONTENT_TEMPLATES
+                    : CONTENT_TEMPLATES.filter((tpl) => tpl.id !== 'prestasi')
+                  ).map((tpl) => (
                     <button
                       key={tpl.id}
                       type="button"

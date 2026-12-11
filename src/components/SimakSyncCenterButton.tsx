@@ -22,7 +22,7 @@ interface SimakSyncCenterButtonProps {
 type ModuleStatus = 'idle' | 'queued' | 'running' | 'success' | 'error' | 'skipped';
 
 interface SyncModuleConfig {
-  id: 'accounts' | 'staff' | 'extracurriculars' | 'osis' | 'mpk';
+  id: 'accounts' | 'staff' | 'extracurriculars' | 'achievements' | 'osis' | 'mpk';
   label: string;
   description: string;
   endpoint: string;
@@ -55,6 +55,14 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     endpoint: '/api/sync/simak-extracurriculars',
     summarize: (d) =>
       `${Number(d.totalSimak || 0)} ekstra • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.logosUpdated || 0)} logo baru`,
+  },
+  {
+    id: 'achievements',
+    label: 'Prestasi Siswa (Foto Dokumentasi)',
+    description: 'Menyinkronkan capaian prestasi terverifikasi dan foto dokumentasi kegiatan dari SIMAK',
+    endpoint: '/api/sync/simak-achievements',
+    summarize: (d) =>
+      `${Number(d.totalSimak || 0)} prestasi • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.photosUpdated || 0)} foto dokumentasi`,
   },
   {
     id: 'osis',

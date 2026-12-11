@@ -1,7 +1,10 @@
 import wpSeedRaw from '@/data/wp-seed.json';
+import { isAchievementCategory } from './categories';
 import { comparePostsByEventDate } from './eventDate';
 import { isLocalFallbackMode, readLocalStore } from './localStore';
 import { prisma } from './prisma';
+
+export { isAchievementCategory };
 
 export interface StatSlide {
   title: string;
@@ -173,10 +176,6 @@ export function formatCleanPostExcerpt(
   return chosen.length > 155
     ? chosen.slice(0, 152).replace(/\s+\S*$/, '') + '…'
     : chosen;
-}
-
-export function isAchievementCategory(category?: string | null): boolean {
-  return String(category || '').toLowerCase().includes('prestasi');
 }
 
 export async function getPosts(options?: {

@@ -17,6 +17,10 @@ export const DEFAULT_POST_CATEGORIES: string[] = [
   'Sarpras & Lingkungan',
 ];
 
+export function isAchievementCategory(category?: string | null): boolean {
+  return String(category || '').toLowerCase().includes('prestasi');
+}
+
 export function sanitizeCategoryList(list: string[]): string[] {
   const seen = new Set<string>();
   const cleaned: string[] = [];

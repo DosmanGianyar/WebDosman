@@ -38,6 +38,9 @@ export interface LocalPostRecord {
   createdAt: string;
   updatedAt: string;
   unit: string;
+  externalSource?: string;
+  externalId?: string | null;
+  simakPhotoKey?: string;
 }
 
 export interface LocalGalleryRecord {

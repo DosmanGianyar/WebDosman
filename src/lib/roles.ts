@@ -60,6 +60,24 @@ export function canManageGlobalAdmin(
 }
 
 /**
+ * Memeriksa apakah daftar unit mencakup organisasi OSIS.
+ */
+export function isOsisUnit(unit?: string | null): boolean {
+  return parseUnits(unit).some((u) => u.toLowerCase().includes('osis'));
+}
+
+/**
+ * Artikel kategori Prestasi hanya dapat dibuat/dikelola oleh Admin Sekolah (global) atau akun unit OSIS.
+ */
+export function canManageAchievementPosts(
+  role?: string | null,
+  unit?: string | null,
+  externalRole?: string | null
+): boolean {
+  return canManageGlobalAdmin(role, unit, externalRole) || isOsisUnit(unit);
+}
+
+/**
  * Mengambil nama unit dari field `unit`, atau mengekstrak kurung terakhir dari `authorName` (termasuk kurung bersarang).
  */
 export function resolvePostUnit(post: {
