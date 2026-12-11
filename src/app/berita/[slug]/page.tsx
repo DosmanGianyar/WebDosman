@@ -6,6 +6,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
+import AchievementArticleView from '@/components/AchievementArticleView';
 import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
@@ -97,10 +98,14 @@ export default async function BeritaDetailPage({
               </div>
             )}
 
-            <div
-              className="wp-content"
-              dangerouslySetInnerHTML={{ __html: post.content }}
-            />
+            {isAchievement ? (
+              <AchievementArticleView html={post.content} />
+            ) : (
+              <div
+                className="wp-content dosman-page-content"
+                dangerouslySetInnerHTML={{ __html: post.content }}
+              />
+            )}
 
             {instagramEmbeds.length > 0 && (
               <InstagramEmbedList embeds={instagramEmbeds} />
