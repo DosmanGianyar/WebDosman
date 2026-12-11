@@ -156,6 +156,8 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
               { label: 'Laboratorium & Prasarana', href: '/halaman/prasarana' },
               { label: 'Prestasi Siswa', href: '/berita?kategori=Prestasi' },
               { label: 'Galeri Dokumentasi', href: '/galeri' },
+              { label: 'Pusat Unduhan & SPMB', href: '/unduhan' },
+              { label: 'Sebaran Lulusan PTN', href: '/sebaran-ptn' },
               // Dinonaktifkan sementara sampai diperlukan kembali:
               // { label: 'Kurikulum & Intrakulikuler', href: '/halaman/intrakulikuler' },
               // { label: 'Tata Tertib & Kesiswaan', href: '/halaman/tata-tertib' },

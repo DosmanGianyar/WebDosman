@@ -51,6 +51,16 @@ import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import { parseStudentOrg } from '@/lib/studentOrg';
 import { parseAgendas, type SchoolAgendaItem } from '@/lib/agendas';
 import {
+  DOWNLOAD_CATEGORIES,
+  parseDownloadDocs,
+  type DownloadDocumentItem,
+} from '@/lib/downloads';
+import {
+  parseCampusLines,
+  parsePtnRecords,
+  type PtnYearRecord,
+} from '@/lib/ptnStats';
+import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
   isAchievementCategory,
@@ -216,6 +226,18 @@ export default function AdminDashboardClient({
   const [newAgendaDate, setNewAgendaDate] = useState('');
   const [newAgendaLocation, setNewAgendaLocation] = useState('');
   const [newAgendaCategory, setNewAgendaCategory] = useState('Akademik');
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocCategory, setNewDocCategory] = useState<string>('SPMB / PPDB');
+  const [newDocYear, setNewDocYear] = useState(String(new Date().getFullYear()));
+  const [newDocDesc, setNewDocDesc] = useState('');
+  const [newDocUrl, setNewDocUrl] = useState('');
+  const [newPtnYear, setNewPtnYear] = useState(String(new Date().getFullYear()));
+  const [newPtnSnbp, setNewPtnSnbp] = useState('');
+  const [newPtnSnbt, setNewPtnSnbt] = useState('');
+  const [newPtnMandiri, setNewPtnMandiri] = useState('');
+  const [newPtnKedinasan, setNewPtnKedinasan] = useState('');
+  const [newPtnNote, setNewPtnNote] = useState('');
+  const [newPtnCampusesText, setNewPtnCampusesText] = useState('');
   const [posts, setPosts] = useState<PostDTO[]>(initialPosts);
   const [galleries, setGalleries] = useState<GalleryDTO[]>(initialGalleries);
 
@@ -3408,6 +3430,318 @@ export default function AdminDashboardClient({
                         </button>
                       </div>
                     ))}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Pusat Unduhan Dokumen & Info SPMB (/unduhan) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#16163f]">
+                    Pusat Unduhan Dokumen &amp; Info SPMB/PPDB
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Unggah file PDF (brosur, kalender akademik, surat edaran) atau tempel tautan Google Drive, lalu klik <strong>Simpan Pengaturan</strong>.
+                  </p>
+                </div>
+                <Link
+                  href="/unduhan"
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#058fd3] hover:underline"
+                >
+                  <span>Buka /unduhan</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  value={newDocTitle}
+                  onChange={(e) => setNewDocTitle(e.target.value)}
+                  placeholder="Judul dokumen (mis. Brosur SPMB 2026)..."
+                  className="sm:col-span-5 border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <select
+                  value={newDocCategory}
+                  onChange={(e) => setNewDocCategory(e.target.value)}
+                  className="sm:col-span-4 border border-slate-300 bg-white rounded-lg px-2.5 py-2 text-xs"
+                >
+                  {DOWNLOAD_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={newDocYear}
+                  onChange={(e) => setNewDocYear(e.target.value)}
+                  placeholder="Tahun (2026)"
+                  className="sm:col-span-3 border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={newDocDesc}
+                  onChange={(e) => setNewDocDesc(e.target.value)}
+                  placeholder="Keterangan singkat (opsional)..."
+                  className="sm:col-span-12 border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <div className="sm:col-span-10 flex gap-2">
+                  <input
+                    type="text"
+                    value={newDocUrl}
+                    onChange={(e) => setNewDocUrl(e.target.value)}
+                    placeholder="URL PDF / Google Drive atau klik Upload PDF..."
+                    className="flex-1 border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs font-mono"
+                  />
+                  <label className="cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-100 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload PDF</span>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleUpload(f, (url) => setNewDocUrl(url));
+                      }}
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newDocTitle.trim() || !newDocUrl.trim()) {
+                      alert('Judul dokumen dan file/URL dokumen wajib diisi.');
+                      return;
+                    }
+                    const current = parseDownloadDocs(settings.downloadsJson);
+                    const nextDoc: DownloadDocumentItem = {
+                      id: `doc-${Date.now()}`,
+                      title: newDocTitle.trim(),
+                      category: newDocCategory,
+                      description: newDocDesc.trim(),
+                      fileUrl: newDocUrl.trim(),
+                      year: newDocYear.trim(),
+                      updatedAt: new Date().toISOString().slice(0, 10),
+                    };
+                    setSettings((s) => ({
+                      ...s,
+                      downloadsJson: JSON.stringify([nextDoc, ...current]),
+                    }));
+                    setNewDocTitle('');
+                    setNewDocDesc('');
+                    setNewDocUrl('');
+                  }}
+                  className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white text-xs font-bold px-3 py-2 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah</span>
+                </button>
+              </div>
+
+              {(() => {
+                const docList = parseDownloadDocs(settings.downloadsJson);
+                if (docList.length === 0) {
+                  return (
+                    <p className="text-[11px] text-slate-400 italic">
+                      Belum ada dokumen di Pusat Unduhan.
+                    </p>
+                  );
+                }
+                return (
+                  <div className="divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-white">
+                    {docList.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0 flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-bold text-[#015F91] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full">
+                            {doc.category}
+                          </span>
+                          <span className="font-semibold text-[#16163f]">{doc.title}</span>
+                          {doc.year && <span className="text-slate-400">({doc.year})</span>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = docList.filter((d) => d.id !== doc.id);
+                            setSettings((s) => ({ ...s, downloadsJson: JSON.stringify(next) }));
+                          }}
+                          className="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 shrink-0"
+                          title="Hapus dokumen"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Sebaran Lulusan PTN & Kedinasan (/sebaran-ptn) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#16163f]">
+                    Sebaran Lulusan PTN &amp; Kedinasan
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Input ringkasan jumlah diterima per tahun lulus &amp; daftar perguruan tinggi (format 1 baris per kampus: <code>Universitas Udayana: 85</code>), lalu klik <strong>Simpan Pengaturan</strong>.
+                  </p>
+                </div>
+                <Link
+                  href="/sebaran-ptn"
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#058fd3] hover:underline"
+                >
+                  <span>Buka /sebaran-ptn</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input
+                  type="text"
+                  value={newPtnYear}
+                  onChange={(e) => setNewPtnYear(e.target.value)}
+                  placeholder="Tahun (2026)"
+                  className="border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={newPtnSnbp}
+                  onChange={(e) => setNewPtnSnbp(e.target.value)}
+                  placeholder="SNBP"
+                  className="border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={newPtnSnbt}
+                  onChange={(e) => setNewPtnSnbt(e.target.value)}
+                  placeholder="SNBT"
+                  className="border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={newPtnKedinasan}
+                  onChange={(e) => setNewPtnKedinasan(e.target.value)}
+                  placeholder="Kedinasan"
+                  className="border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={newPtnMandiri}
+                  onChange={(e) => setNewPtnMandiri(e.target.value)}
+                  placeholder="Mandiri"
+                  className="border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                />
+              </div>
+              <input
+                type="text"
+                value={newPtnNote}
+                onChange={(e) => setNewPtnNote(e.target.value)}
+                placeholder="Catatan ringkas angkatan (opsional)..."
+                className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+              />
+              <textarea
+                rows={4}
+                value={newPtnCampusesText}
+                onChange={(e) => setNewPtnCampusesText(e.target.value)}
+                placeholder={'Daftar Perguruan Tinggi (1 baris per kampus):\nUniversitas Udayana: 85\nITB: 12\nUGM: 18\nUndiksha: 42'}
+                className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs font-mono"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newPtnYear.trim()) {
+                      alert('Tahun lulus wajib diisi.');
+                      return;
+                    }
+                    const current = parsePtnRecords(settings.ptnStatsJson).filter(
+                      (r) => r.year !== newPtnYear.trim()
+                    );
+                    const nextRec: PtnYearRecord = {
+                      id: `ptn-${newPtnYear.trim()}`,
+                      year: newPtnYear.trim(),
+                      snbp: Math.max(0, Number(newPtnSnbp) || 0),
+                      snbt: Math.max(0, Number(newPtnSnbt) || 0),
+                      mandiri: Math.max(0, Number(newPtnMandiri) || 0),
+                      kedinasan: Math.max(0, Number(newPtnKedinasan) || 0),
+                      note: newPtnNote.trim(),
+                      campuses: parseCampusLines(newPtnCampusesText),
+                    };
+                    const merged = [nextRec, ...current].sort((a, b) =>
+                      b.year.localeCompare(a.year)
+                    );
+                    setSettings((s) => ({ ...s, ptnStatsJson: JSON.stringify(merged) }));
+                    setNewPtnSnbp('');
+                    setNewPtnSnbt('');
+                    setNewPtnMandiri('');
+                    setNewPtnKedinasan('');
+                    setNewPtnNote('');
+                    setNewPtnCampusesText('');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white text-xs font-bold px-3.5 py-2 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Simpan Data Tahun PTN</span>
+                </button>
+              </div>
+
+              {(() => {
+                const ptnList = parsePtnRecords(settings.ptnStatsJson);
+                if (ptnList.length === 0) {
+                  return (
+                    <p className="text-[11px] text-slate-400 italic">
+                      Belum ada data sebaran lulusan PTN tersimpan.
+                    </p>
+                  );
+                }
+                return (
+                  <div className="divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-white">
+                    {ptnList.map((rec) => {
+                      const tot = rec.snbp + rec.snbt + rec.mandiri + rec.kedinasan;
+                      return (
+                        <div
+                          key={rec.id}
+                          className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0 flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[#16163f]">Angkatan {rec.year}</span>
+                            <span className="text-[11px] text-[#015F91] font-semibold">
+                              Total {tot} (SNBP {rec.snbp} · SNBT {rec.snbt} · Kedinasan {rec.kedinasan} · Mandiri {rec.mandiri})
+                            </span>
+                            {rec.campuses.length > 0 && (
+                              <span className="text-[11px] text-slate-500">
+                                · {rec.campuses.length} PTN
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = ptnList.filter((x) => x.id !== rec.id);
+                              setSettings((s) => ({ ...s, ptnStatsJson: JSON.stringify(next) }));
+                            }}
+                            className="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 shrink-0"
+                            title="Hapus tahun"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })()}
