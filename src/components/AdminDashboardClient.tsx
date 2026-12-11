@@ -3221,6 +3221,89 @@ export default function AdminDashboardClient({
               />
             </div>
 
+            {/* Pita Pengumuman Cepat (Top Bar ON/OFF) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#16163f]">
+                    Pita Pengumuman Cepat (Baris Paling Atas Web)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Nyalakan hanya saat momen penting (SPMB/PPDB, jadwal ujian, pengumuman kelulusan). Matikan di luar momen penting agar beranda tetap bersih.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={settings.announcementActive === '1'}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        announcementActive: e.target.checked ? '1' : '0',
+                      }))
+                    }
+                    className="w-4 h-4 rounded border-slate-300 text-[#058fd3] focus:ring-[#058fd3]"
+                  />
+                  <span
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                      settings.announcementActive === '1'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {settings.announcementActive === '1' ? 'AKTIF' : 'NONAKTIF'}
+                  </span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-6">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Teks Pengumuman Singkat
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.announcementText || ''}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, announcementText: e.target.value }))
+                    }
+                    placeholder="Contoh: Pendaftaran SPMB SMA Negeri 1 Gianyar 2026 telah dibuka!"
+                    className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Tautan Tujuan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.announcementUrl || ''}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, announcementUrl: e.target.value }))
+                    }
+                    placeholder="/berita/... atau https://..."
+                    className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Tema Warna
+                  </label>
+                  <select
+                    value={settings.announcementTone || 'gold'}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, announcementTone: e.target.value }))
+                    }
+                    className="w-full border border-slate-300 bg-white rounded-lg px-2.5 py-2 text-xs"
+                  >
+                    <option value="gold">Emas Elegan</option>
+                    <option value="blue">Biru DOSMAN</option>
+                    <option value="emerald">Hijau Resmi</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Tampilkan Popup Beranda</label>

@@ -16,6 +16,7 @@ import {
   Share2,
   ShieldCheck,
   ArrowUpRight,
+  Megaphone,
 } from 'lucide-react';
 import type { MenuItemDTO, SiteSettingsMap } from '@/lib/data';
 
@@ -118,8 +119,50 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
   const isItemActive = (item: MenuItemDTO & { children: MenuItemDTO[] }) =>
     isHrefActive(item.href) || item.children?.some((sub) => isHrefActive(sub.href));
 
+  const showAnnouncement =
+    settings.announcementActive === '1' && Boolean(settings.announcementText?.trim());
+  const announcementTone = settings.announcementTone || 'gold';
+  const announcementStyle =
+    announcementTone === 'blue'
+      ? 'bg-gradient-to-r from-[#015F91] via-[#058fd3] to-[#015F91] text-white'
+      : announcementTone === 'emerald'
+        ? 'bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-800 text-white'
+        : 'bg-gradient-to-r from-amber-50 via-[#FFF8E1] to-amber-50 text-[#16163f] border-b border-amber-200/80';
+  const announcementHref = (settings.announcementUrl || '').trim();
+
   return (
     <header ref={headerRef} className="sticky top-0 z-40 w-full">
+      {/* Pita Pengumuman Cepat (Opsional ON/OFF dari Admin) */}
+      {showAnnouncement && (
+        <div className={`text-xs ${announcementStyle}`}>
+          <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-center gap-2 text-center">
+            <Megaphone className="w-3.5 h-3.5 shrink-0 opacity-90" />
+            <span className="font-semibold leading-snug">
+              {settings.announcementText}
+            </span>
+            {announcementHref &&
+              (isExternalUrl(announcementHref) ? (
+                <a
+                  href={announcementHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 underline underline-offset-2 font-bold shrink-0 hover:opacity-80"
+                >
+                  <span>Selengkapnya</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+              ) : (
+                <Link
+                  href={announcementHref}
+                  className="inline-flex items-center gap-0.5 underline underline-offset-2 font-bold shrink-0 hover:opacity-80"
+                >
+                  <span>Selengkapnya →</span>
+                </Link>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* Topbar Brand Night */}
       <div className="bg-brand-night text-white text-xs border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">

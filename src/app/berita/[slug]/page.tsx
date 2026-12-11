@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Calendar, Tag } from 'lucide-react';
@@ -7,11 +8,56 @@ import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
 import AchievementArticleView from '@/components/AchievementArticleView';
+import ShareArticleButtons from '@/components/ShareArticleButtons';
 import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await getPostBySlug(slug);
+  if (!post) {
+    return {
+      title: 'Artikel Tidak Ditemukan — SMA Negeri 1 Gianyar',
+    };
+  }
+
+  const description =
+    (post.excerpt || '').trim() ||
+    `Informasi resmi ${post.category} dari SMA Negeri 1 Gianyar (DOSMAN).`;
+  const coverUrl = post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+
+  return {
+    title: `${post.title} — SMA Negeri 1 Gianyar`,
+    description,
+    openGraph: {
+      type: 'article',
+      locale: 'id_ID',
+      siteName: 'SMA Negeri 1 Gianyar (DOSMAN)',
+      title: post.title,
+      description,
+      publishedTime: post.publishedAt,
+      images: [
+        {
+          url: coverUrl,
+          alt: post.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: post.title,
+      description,
+      images: [coverUrl],
+    },
+  };
+}
 
 export default async function BeritaDetailPage({
   params,
@@ -76,6 +122,9 @@ export default async function BeritaDetailPage({
               <h1 className="text-2xl sm:text-4xl font-bold text-[#16163f] leading-tight">
                 {post.title}
               </h1>
+              <div className="pt-1">
+                <ShareArticleButtons title={post.title} category={post.category} />
+              </div>
             </div>
 
             {post.coverImage && (
@@ -114,6 +163,13 @@ export default async function BeritaDetailPage({
             {linkedGalleries.length > 0 && (
               <PostGalleryGrid items={linkedGalleries} postTitle={post.title} />
             )}
+
+            <div className="pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-slate-500">
+                Bagikan informasi ini:
+              </span>
+              <ShareArticleButtons title={post.title} category={post.category} />
+            </div>
           </article>
 
           <aside className="lg:col-span-4 space-y-6">
