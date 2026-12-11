@@ -303,9 +303,9 @@ export default function ExtracurricularAdminTab() {
             {filtered.map((item) => (
               <div
                 key={item.id}
-                className="p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70"
+                className="p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70"
               >
-                <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
                   <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 p-1 shrink-0 flex items-center justify-center overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -332,14 +332,14 @@ export default function ExtracurricularAdminTab() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 truncate">
+                    <p className="text-xs text-slate-600 leading-relaxed break-words">
                       Pembina: <strong>{item.pembinaNames || '—'}</strong> &middot; Ketua:{' '}
                       <strong>{item.ketuaName || '—'}</strong>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                   <button
                     type="button"
                     onClick={() => setEditingOrgExtra(item)}
