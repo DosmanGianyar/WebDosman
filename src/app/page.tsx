@@ -331,7 +331,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Section 8: Dosman Ter-Update (1 Baris 3 Kartu Elegan & Gambar Utuh) */}
+        {/* Section 8: Dosman Ter-Update (8 Kartu: 4 Kolom x 2 Baris & Gambar Utuh) */}
         <section className="relative py-16 sm:py-20 bg-gradient-to-b from-white via-[#F5FAFF] to-white overflow-hidden">
           <div
             aria-hidden="true"
@@ -371,18 +371,18 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-8">
-              {posts.slice(0, 3).map((post) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
+              {posts.slice(0, 8).map((post) => {
                 const coverSrc =
                   post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
                 return (
                   <article
                     key={post.id}
-                    className="group bg-white rounded-3xl border border-slate-200/85 shadow-[0_14px_38px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_24px_50px_-12px_rgba(1,146,220,0.18)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden flex flex-col"
+                    className="group bg-white rounded-2xl border border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden flex flex-col"
                   >
                     <Link
                       href={`/berita/${post.slug}`}
-                      className="relative h-72 sm:h-80 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3.5 flex items-center justify-center"
+                      className="relative h-56 sm:h-60 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3 flex items-center justify-center"
                     >
                       <img
                         src={coverSrc}
@@ -397,41 +397,41 @@ export default async function HomePage() {
                       <img
                         src={coverSrc}
                         alt={post.title}
-                        className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
+                        className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-lg shadow-[0_8px_22px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
                       />
                     </Link>
 
-                    <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-5">
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3 py-1 rounded-full">
+                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-2.5 py-0.5 rounded-full text-[11px] shrink-0">
                             {post.category}
                           </span>
-                          <span className="text-slate-500 font-medium inline-flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
-                            {formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}
+                          <span className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 text-right">
+                            <Calendar className="w-3 h-3 text-brand-gold-dark shrink-0" />
+                            <span>{formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}</span>
                           </span>
                         </div>
 
                         <Link href={`/berita/${post.slug}`} className="block">
-                          <h3 className="font-bold text-brand-night text-lg sm:text-[19px] leading-snug line-clamp-2 group-hover:text-brand-blue transition-colors">
+                          <h3 className="font-bold text-brand-night text-[15px] sm:text-base leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-brand-blue transition-colors">
                             {post.title}
                           </h3>
                         </Link>
 
-                        <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                        <p className="text-xs sm:text-[13px] text-slate-600 line-clamp-2 leading-relaxed">
                           {post.excerpt}
                         </p>
                       </div>
 
-                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                         <Link
                           href={`/berita/${post.slug}`}
-                          className="inline-flex items-center justify-between w-full text-xs sm:text-sm font-bold text-brand-blue-dark group-hover:text-brand-blue transition-colors"
+                          className="inline-flex items-center justify-between w-full text-xs font-bold text-brand-blue-dark group-hover:text-brand-blue transition-colors"
                         >
                           <span>Baca Selengkapnya</span>
-                          <span className="w-8 h-8 rounded-full bg-brand-blue/10 text-brand-blue flex items-center justify-center group-hover:bg-brand-blue group-hover:text-white transition-all">
-                            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                          <span className="w-7 h-7 rounded-full bg-brand-blue/10 text-brand-blue flex items-center justify-center group-hover:bg-brand-blue group-hover:text-white transition-all">
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                           </span>
                         </Link>
                       </div>

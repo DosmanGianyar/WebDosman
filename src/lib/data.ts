@@ -520,13 +520,13 @@ export async function getAppShortcuts(): Promise<AppShortcutDTO[]> {
 export async function getHomeData() {
   const [settings, nonAchievementPosts, achievementPosts, galleries, apps] = await Promise.all([
     getSiteSettings(),
-    getPosts({ excludeCategory: 'Prestasi', limit: 6 }),
+    getPosts({ excludeCategory: 'Prestasi', limit: 8 }),
     getPosts({ categoryContains: 'Prestasi', limit: 8 }),
     getGalleries(),
     getAppShortcuts(),
   ]);
   const posts =
-    nonAchievementPosts.length >= 3 ? nonAchievementPosts : await getPosts({ limit: 3 });
+    nonAchievementPosts.length > 0 ? nonAchievementPosts : await getPosts({ limit: 8 });
 
   let stats: StatSlide[] = [];
   try {
