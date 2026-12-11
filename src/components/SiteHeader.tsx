@@ -221,8 +221,9 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
 
           {/* Desktop Nav */}
           <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
-            {displayMenus.map((item) => {
+            {displayMenus.map((item, idx) => {
               const hasChildren = Boolean(item.children && item.children.length > 0);
+              const alignRight = idx >= displayMenus.length - 2;
               const isDropdownOpen =
                 hasChildren && (openDesktopId === item.id || hoverDesktopId === item.id);
               const active = isItemActive(item);
@@ -297,10 +298,12 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
 
                   {hasChildren && (
                     <div
-                      className={`transition-all duration-200 absolute left-0 top-full pt-2 z-50 ${
+                      className={`transition-all duration-200 absolute ${
+                        alignRight ? 'right-0' : 'left-0'
+                      } top-full pt-2 z-50 ${
                         isDropdownOpen
-                          ? 'visible opacity-100 translate-y-0'
-                          : 'invisible opacity-0 translate-y-1.5 pointer-events-none'
+                          ? 'block opacity-100 translate-y-0'
+                          : 'hidden opacity-0 translate-y-1.5 pointer-events-none'
                       }`}
                     >
                       <div className="w-64 max-h-[70vh] overflow-y-auto rounded-2xl bg-white/95 backdrop-blur-xl text-brand-night shadow-[0_18px_45px_rgba(6,26,46,0.14)] ring-1 ring-slate-200/90 border-t-2 border-t-brand-blue p-1.5">

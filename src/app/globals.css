@@ -15,10 +15,15 @@
     --site-header-h: 116px;
   }
 
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     background-color: #ffffff;
     color: #1f2937;
-    overflow-x: hidden;
   }
 }
 
