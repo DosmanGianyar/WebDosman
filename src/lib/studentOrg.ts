@@ -509,6 +509,60 @@ export const DEFAULT_MPK_STRUCTURE: StudentOrgData = {
   ],
 };
 
+const DEGREE_ONLY_REGEX =
+  /^((s|m|d|b|ph)\s*\.?\s*[a-z]{1,5}(\s*\.?\s*[a-z]{1,4})?\.?|a\s*\.?\s*md\.?|gr\.?|dr\.?|drs\.?|dra\.?|ir\.?|prof\.?|s\s*\.?\s*pd\s*\.?\s*[a-z]?\.?|m\s*\.?\s*pd\.?|m\s*\.?\s*m\.?|m\s*\.?\s*si\.?|s\s*\.?\s*si\.?|s\s*\.?\s*kom\.?|m\s*\.?\s*kom\.?|s\s*\.?\s*ag\.?|s\s*\.?\s*e\.?|s\s*\.?\s*h\.?|s\s*\.?\s*s\.?|s\s*\.?\s*sn\.?|s\s*\.?\s*or\.?|s\s*\.?\s*sos\.?|s\s*\.?\s*psi\.?|s\s*\.?\s*t\.?|s\s*\.?\s*ak\.?|m\s*\.?\s*hum\.?)$/i;
+
+export function isAcademicDegreeOnly(segment: string): boolean {
+  const clean = String(segment || '').trim();
+  if (!clean) return false;
+  // Cek per sub-bagian jika ada beberapa gelar dipisah spasi (mis. "S.Pd. Gr.")
+  const parts = clean.split(/\s+/).filter(Boolean);
+  return parts.length > 0 && parts.every((p) => DEGREE_ONLY_REGEX.test(p));
+}
+
+export function splitPembinaNames(raw: string): string[] {
+  const rawParts = String(raw || '')
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s && s !== '-' && s !== '—');
+
+  const merged: string[] = [];
+  for (const part of rawParts) {
+    if (isAcademicDegreeOnly(part) && merged.length > 0) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]}, ${part}`;
+    } else if (!isAcademicDegreeOnly(part)) {
+      merged.push(part);
+    }
+  }
+  return merged;
+}
+
+function sanitizeExtraAdvisors(advisors: StudentOrgMember[]): StudentOrgMember[] {
+  const cleaned: StudentOrgMember[] = [];
+  for (const adv of advisors) {
+    const nm = String(adv.name || '').trim();
+    if (!nm || nm === '-' || nm === '—') continue;
+    if (isAcademicDegreeOnly(nm)) {
+      if (cleaned.length > 0) {
+        cleaned[cleaned.length - 1] = {
+          ...cleaned[cleaned.length - 1],
+          name: `${cleaned[cleaned.length - 1].name}, ${nm}`,
+        };
+      }
+      continue;
+    }
+    cleaned.push(adv);
+  }
+  return cleaned.map((adv, idx) => ({
+    ...adv,
+    roleTitle: /^Pembina\s+\d+$/i.test(adv.roleTitle.trim())
+      ? cleaned.length > 1
+        ? `Pembina ${idx + 1}`
+        : 'Pembina'
+      : adv.roleTitle,
+  }));
+}
+
 export function buildDefaultExtraOrg(extra: {
   id: number;
   name: string;
@@ -517,10 +571,7 @@ export function buildDefaultExtraOrg(extra: {
   ketuaName: string;
   logoUrl: string;
 }): StudentOrgData {
-  const pembinaList = extra.pembinaNames
-    .split(/[,;]+/)
-    .map((s) => s.trim())
-    .filter((s) => s && s !== '-' && s !== '—');
+  const pembinaList = splitPembinaNames(extra.pembinaNames);
 
   const advisors: StudentOrgMember[] = pembinaList.map((name, idx) => ({
     id: `ekstra-${extra.id}-adv-${idx + 1}`,
@@ -608,7 +659,10 @@ export function parseExtraOrg(extra: {
         typeof parsed.logoUrl === 'string' && parsed.logoUrl.trim()
           ? parsed.logoUrl
           : fallback.logoUrl,
-      advisors: Array.isArray(parsed.advisors) && parsed.advisors.length > 0 ? parsed.advisors : fallback.advisors,
+      advisors:
+        Array.isArray(parsed.advisors) && parsed.advisors.length > 0
+          ? sanitizeExtraAdvisors(parsed.advisors)
+          : fallback.advisors,
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
       rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
