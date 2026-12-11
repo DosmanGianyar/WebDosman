@@ -844,20 +844,6 @@
       "order": 14
     },
     {
-      "id": "1343",
-      "parent": "105",
-      "label": "e-Learning",
-      "href": "https://lms.sman1-gianyar.sch.id/login/index.php",
-      "order": 15
-    },
-    {
-      "id": "2202",
-      "parent": "105",
-      "label": "e-Rapor",
-      "href": "http://36.93.15.146:8240/",
-      "order": 16
-    },
-    {
       "id": "106",
       "parent": "0",
       "label": "Kesiswaan",
