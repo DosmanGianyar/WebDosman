@@ -332,10 +332,16 @@ export default function ExtracurricularAdminTab() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed break-words">
-                      Pembina: <strong>{item.pembinaNames || '—'}</strong> &middot; Ketua:{' '}
-                      <strong>{item.ketuaName || '—'}</strong>
-                    </p>
+                    <div className="space-y-0.5 text-xs text-slate-600 leading-relaxed break-words">
+                      <p>
+                        <span className="text-slate-400 font-medium">Pembina:</span>{' '}
+                        <strong className="text-slate-800">{item.pembinaNames || '—'}</strong>
+                      </p>
+                      <p>
+                        <span className="text-slate-400 font-medium">Ketua:</span>{' '}
+                        <strong className="text-slate-800">{item.ketuaName || '—'}</strong>
+                      </p>
+                    </div>
                   </div>
                 </div>
 
