@@ -255,7 +255,7 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
   const osisApp: AppShortcutDTO = {
     id: existingOsis?.id ?? 9901,
     name: 'E-Voting OSIS DOSMAN',
-    imageUrl: '',
+    imageUrl: '/images/evoting-icon.webp',
     targetUrl: '/aplikasi/evoting-osis',
     sortOrder: 2,
   };

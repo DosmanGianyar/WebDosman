@@ -285,8 +285,15 @@ export default async function EvotingOsisDetailPage() {
               {/* Kolom Kiri */}
               <div className="lg:col-span-6 space-y-6">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-brand-night via-brand-blue-dark to-cyan-600 border border-brand-blue/30 shadow-[0_12px_30px_rgba(1,95,145,0.22)] flex items-center justify-center shrink-0">
-                    <Vote className="w-9 h-9 sm:w-10 sm:h-10 text-white" />
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border border-brand-blue/20 p-1.5 shadow-[0_12px_30px_rgba(1,95,145,0.18)] flex items-center justify-center shrink-0 overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/evoting-icon.webp"
+                      alt="Logo E-Voting OSIS DOSMAN"
+                      width={80}
+                      height={80}
+                      className="w-full h-full object-contain rounded-xl"
+                    />
                   </div>
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-cyan-800 bg-cyan-50 border border-cyan-200 px-3 py-1 rounded-full">
