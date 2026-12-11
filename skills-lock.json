@@ -6,6 +6,20 @@
       "skillPath": "skills/find-skills/SKILL.md",
       "source": "vercel-labs/skills",
       "sourceType": "github"
+    },
+    "seo-audit": {
+      "commit": "0e8a5183e8c9837db26a5645cdb536912c548ceb",
+      "computedHash": "387228e77445bde085ab9ed4041283af5209c412ad7e594f6b49cef4084d68ea",
+      "skillPath": "skills/seo-audit/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "web-quality-audit": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "fed16ecc3591b557381b15f4c1659b5536f064cecea851799c2dad4668b325b4",
+      "skillPath": "skills/web-quality-audit/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
     }
   },
   "version": 2

@@ -22,6 +22,12 @@ Pemilik project bekerja dari **banyak PC**. Sebelum melakukan apa pun
 - `.agents/skills/find-skills/` — mencari & merekomendasikan agent skill
   dari direktori `skills.sh` (`npx skills find`).
   Sumber: https://github.com/vercel-labs/skills
+- `.agents/skills/seo-audit/` — audit SEO menyeluruh (technical SEO,
+  metadata, crawlability, heading, internal linking).
+  Sumber: https://github.com/coreyhaines31/marketingskills
+- `.agents/skills/web-quality-audit/` — audit kualitas web standar
+  Lighthouse (SEO, Core Web Vitals, Accessibility, Best Practices).
+  Sumber: https://github.com/addyosmani/web-quality-skills
 
 ## 3. Gaya komunikasi
 
