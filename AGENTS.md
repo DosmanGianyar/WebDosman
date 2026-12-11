@@ -19,6 +19,9 @@ Pemilik project bekerja dari **banyak PC**. Sebelum melakukan apa pun
 - `.agents/skills/prompt-master/` — membuat/memperbaiki prompt untuk
   tool AI lain (LLM, Cursor, Midjourney, coding agent, dll.).
   Sumber: https://github.com/nidhinjs/prompt-master
+- `.agents/skills/find-skills/` — mencari & merekomendasikan agent skill
+  dari direktori `skills.sh` (`npx skills find`).
+  Sumber: https://github.com/vercel-labs/skills
 
 ## 3. Gaya komunikasi
 
