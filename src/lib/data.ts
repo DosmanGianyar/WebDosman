@@ -74,6 +74,19 @@ export interface MenuItemDTO {
   order: number;
 }
 
+export type MenuTreeNode = MenuItemDTO & { children: MenuItemDTO[] };
+
+export const SPECIAL_PAGE_SLUGS = new Set([
+  'struktur-organisasi',
+  'profil-guru',
+  'profil-pegawai',
+  'ekstrakulikuler',
+  'ekstrakurikuler',
+  'pembina-osis',
+  'pengurus-osis',
+  'pengurus-mpk',
+]);
+
 export type SiteSettingsMap = Record<string, string>;
 
 const wpSeed = wpSeedRaw as {
@@ -97,7 +110,44 @@ function getSeedSettings(): SiteSettingsMap {
   return { ...wpSeed.settings };
 }
 
-export function getMenuTree(): Array<MenuItemDTO & { children: MenuItemDTO[] }> {
+export function normalizeMenuTree(raw: unknown): MenuTreeNode[] {
+  if (!Array.isArray(raw)) return [];
+  const result: MenuTreeNode[] = [];
+  raw.forEach((entry, pIdx) => {
+    if (!entry || typeof entry !== 'object') return;
+    const obj = entry as Record<string, unknown>;
+    const label = String(obj.label || '').trim();
+    if (!label) return;
+    const id = String(obj.id || `p-${pIdx + 1}`).trim();
+    const href = String(obj.href || '#').trim() || '#';
+    const rawChildren = Array.isArray(obj.children) ? obj.children : [];
+    const children: MenuItemDTO[] = [];
+    rawChildren.forEach((child, cIdx) => {
+      if (!child || typeof child !== 'object') return;
+      const cObj = child as Record<string, unknown>;
+      const cLabel = String(cObj.label || '').trim();
+      if (!cLabel) return;
+      children.push({
+        id: String(cObj.id || `${id}-c-${cIdx + 1}`).trim(),
+        parent: id,
+        label: cLabel,
+        href: String(cObj.href || '#').trim() || '#',
+        order: cIdx + 1,
+      });
+    });
+    result.push({
+      id,
+      parent: '0',
+      label,
+      href,
+      order: pIdx + 1,
+      children,
+    });
+  });
+  return result;
+}
+
+export function getSeedMenuTree(): MenuTreeNode[] {
   const items = (wpSeed.menus || []).filter((m) => m.label && m.label.trim().length > 0);
   const top = items.filter((m) => m.parent === '0');
   const byParent = new Map<string, MenuItemDTO[]>();
@@ -109,7 +159,7 @@ export function getMenuTree(): Array<MenuItemDTO & { children: MenuItemDTO[] }> 
     }
   }
   const seen = new Set<string>();
-  const result: Array<MenuItemDTO & { children: MenuItemDTO[] }> = [];
+  const result: MenuTreeNode[] = [];
   for (const t of top) {
     const key = t.label.toLowerCase();
     if (seen.has(key)) continue;
@@ -120,6 +170,21 @@ export function getMenuTree(): Array<MenuItemDTO & { children: MenuItemDTO[] }> 
     });
   }
   return result;
+}
+
+export function getMenuTree(navMenuJson?: string | null): MenuTreeNode[] {
+  if (navMenuJson && navMenuJson.trim()) {
+    try {
+      const parsed = JSON.parse(navMenuJson);
+      const normalized = normalizeMenuTree(parsed);
+      if (normalized.length > 0) {
+        return normalized;
+      }
+    } catch {
+      // fallback to seed menu
+    }
+  }
+  return getSeedMenuTree();
 }
 
 export async function getSiteSettings(): Promise<SiteSettingsMap> {
@@ -351,11 +416,23 @@ export async function getPageBySlug(slug: string): Promise<PageDTO | null> {
 }
 
 export async function getNavigationPages(): Promise<NavigationPageDTO[]> {
-  const menus = getMenuTree();
+  const settings = await getSiteSettings();
+  const menus = getMenuTree(settings.navMenuJson);
   const seen = new Set<string>();
   const entries: Array<{ slug: string; group: string; menuLabel: string }> = [];
 
   for (const parent of menus) {
+    if (parent.href.startsWith('/halaman/')) {
+      const pSlug = parent.href.replace('/halaman/', '').replace(/\/+$/, '').trim();
+      if (pSlug && !seen.has(pSlug)) {
+        seen.add(pSlug);
+        entries.push({
+          slug: pSlug,
+          group: parent.label,
+          menuLabel: parent.label,
+        });
+      }
+    }
     for (const child of parent.children) {
       if (!child.href.startsWith('/halaman/')) continue;
       const slug = child.href.replace('/halaman/', '').replace(/\/+$/, '').trim();
@@ -542,6 +619,6 @@ export async function getHomeData() {
     achievementPosts,
     galleries,
     apps,
-    menus: getMenuTree(),
+    menus: getMenuTree(settings.navMenuJson),
   };
 }

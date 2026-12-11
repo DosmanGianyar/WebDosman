@@ -557,10 +557,8 @@ const BEFORE_AFTER = [
 ];
 
 export default async function SimakDosmanShowcasePage() {
-  const [settings, menus] = await Promise.all([
-    getSiteSettings(),
-    Promise.resolve(getMenuTree()),
-  ]);
+  const settings = await getSiteSettings();
+  const menus = getMenuTree(settings.navMenuJson);
 
   const totalSubmodules = ADMIN_SIDEBAR_MODULES.reduce(
     (sum, grp) => sum + grp.items.length,

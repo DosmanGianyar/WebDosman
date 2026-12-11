@@ -54,7 +54,7 @@ export default async function StaticPageView({
 
   if (slug === 'ekstrakulikuler' || slug === 'ekstrakurikuler') {
     const items = await getExtracurriculars({ activeOnly: true });
-    const menus = getMenuTree();
+    const menus = getMenuTree(settings.navMenuJson);
     return (
       <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
         <SiteHeader settings={settings} menus={menus} />
@@ -91,7 +91,7 @@ export default async function StaticPageView({
         staffPhotoMap[normalizeStaffName(t.name)] = t.photoUrl;
       }
     }
-    const menus = getMenuTree();
+    const menus = getMenuTree(settings.navMenuJson);
 
     return (
       <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
@@ -122,7 +122,7 @@ export default async function StaticPageView({
     const orgType = slug === 'pengurus-mpk' ? 'mpk' : 'osis';
     const rawJson = orgType === 'mpk' ? settings.mpkStructureJson : settings.osisStructureJson;
     const orgData = parseStudentOrg(rawJson, orgType);
-    const menus = getMenuTree();
+    const menus = getMenuTree(settings.navMenuJson);
 
     return (
       <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
@@ -152,7 +152,7 @@ export default async function StaticPageView({
   if (slug === 'profil-guru' || slug === 'profil-pegawai') {
     const category = slug === 'profil-pegawai' ? 'pegawai' : 'guru';
     const items = await getStaffProfiles({ category });
-    const menus = getMenuTree();
+    const menus = getMenuTree(settings.navMenuJson);
     const title = category === 'guru' ? 'Profil Guru' : 'Profil Pegawai';
 
     return (
@@ -190,7 +190,7 @@ export default async function StaticPageView({
     const orgData = parseOrgStructure(settings.orgStructureJson);
     return (
       <div className="min-h-screen flex flex-col bg-white">
-        <SiteHeader settings={settings} menus={getMenuTree()} />
+        <SiteHeader settings={settings} menus={getMenuTree(settings.navMenuJson)} />
 
         <main className="flex-1 bg-[#f8fafc] py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 space-y-5">
@@ -211,7 +211,7 @@ export default async function StaticPageView({
     );
   }
 
-  const menus = getMenuTree();
+  const menus = getMenuTree(settings.navMenuJson);
   const parentGroup = menus.find((m) =>
     m.children.some((c) => c.href === `/halaman/${slug}`)
   );

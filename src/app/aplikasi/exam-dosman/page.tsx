@@ -313,10 +313,8 @@ const EXAM_BEFORE_AFTER = [
 ];
 
 export default async function ExamDosmanShowcasePage() {
-  const [settings, menus] = await Promise.all([
-    getSiteSettings(),
-    Promise.resolve(getMenuTree()),
-  ]);
+  const settings = await getSiteSettings();
+  const menus = getMenuTree(settings.navMenuJson);
 
   const totalFeatures = EXAM_MODULE_GROUPS.reduce(
     (sum, grp) => sum + grp.items.length,

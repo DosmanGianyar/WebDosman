@@ -41,7 +41,7 @@ export default async function ExtracurricularOrgPage({
   }
 
   const orgData = parseExtraOrg(extra);
-  const menus = getMenuTree();
+  const menus = getMenuTree(settings.navMenuJson);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FBFDFF]">

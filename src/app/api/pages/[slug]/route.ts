@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
-import { getPageBySlug } from '@/lib/data';
+import { getPageBySlug, SPECIAL_PAGE_SLUGS } from '@/lib/data';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 
 const BLOCKED_PARENT_SLUGS = new Set([
@@ -93,5 +93,49 @@ export async function PUT(
   } catch (err) {
     console.error('[api/pages/[slug]] PUT error:', err);
     return NextResponse.json({ error: 'Gagal menyimpan perubahan halaman' }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ slug: string }> }
+) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+    return NextResponse.json(
+      { error: 'Hanya Admin yang dapat menghapus halaman navigasi' },
+      { status: 403 }
+    );
+  }
+
+  const { slug } = await params;
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  if (!cleanSlug || SPECIAL_PAGE_SLUGS.has(cleanSlug)) {
+    return NextResponse.json(
+      { error: 'Halaman bawaan sistem tidak dapat dihapus dari database' },
+      { status: 400 }
+    );
+  }
+
+  try {
+    if (isLocalFallbackMode()) {
+      const store = readLocalStore();
+      if (store.pages && store.pages[cleanSlug]) {
+        delete store.pages[cleanSlug];
+        writeLocalStore(store);
+      }
+      revalidatePath(`/halaman/${cleanSlug}`);
+      return NextResponse.json({ ok: true });
+    }
+
+    await prisma.page.deleteMany({ where: { slug: cleanSlug } });
+    revalidatePath(`/halaman/${cleanSlug}`);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('[api/pages/[slug]] DELETE error:', err);
+    return NextResponse.json({ error: 'Gagal menghapus halaman' }, { status: 500 });
   }
 }

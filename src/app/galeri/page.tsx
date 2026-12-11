@@ -14,7 +14,7 @@ export default async function GaleriArchivePage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
-      <SiteHeader settings={settings} menus={getMenuTree()} />
+      <SiteHeader settings={settings} menus={getMenuTree(settings.navMenuJson)} />
 
       <main className="flex-1">
         <GallerySection galleries={galleries} mode="archive" />

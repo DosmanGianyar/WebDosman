@@ -246,7 +246,8 @@ const BEFORE_AFTER = [
 ];
 
 export default async function EvotingOsisDetailPage() {
-  const [settings, menus] = await Promise.all([getSiteSettings(), getMenuTree()]);
+  const settings = await getSiteSettings();
+  const menus = getMenuTree(settings.navMenuJson);
   const totalFeatures = OSIS_MODULE_GROUPS.reduce((sum, grp) => sum + grp.items.length, 0);
 
   return (

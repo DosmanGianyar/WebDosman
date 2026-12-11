@@ -32,7 +32,7 @@ export default async function BeritaListPage({
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
-      <SiteHeader settings={settings} menus={getMenuTree()} />
+      <SiteHeader settings={settings} menus={getMenuTree(settings.navMenuJson)} />
 
       <main className="flex-1 bg-[#f8fafc] py-10">
         <div className="max-w-7xl mx-auto px-4 space-y-8">
