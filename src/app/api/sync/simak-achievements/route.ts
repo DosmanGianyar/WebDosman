@@ -490,13 +490,14 @@ export async function POST(req: Request) {
       const publishedAt = parsedDate || existing?.publishedAt || syncedAt;
 
       if (existing) {
+        // Pertahankan status yang dipilih admin (mis. jika admin sengaja memindahkan ke draft/rejected)
+        const preservedStatus = existing.status || 'published';
         const unchanged =
           existing.title === article.title &&
           existing.excerpt === article.excerpt &&
           existing.content === article.content &&
           existing.category === 'Prestasi' &&
           existing.coverImage === nextCover &&
-          existing.status === 'published' &&
           existing.unit === article.unit &&
           existing.simakPhotoKey === nextPhotoKey &&
           sameDateValue(existing.eventStartDate, parsedDate);
@@ -512,7 +513,7 @@ export async function POST(req: Request) {
               content: article.content,
               category: 'Prestasi',
               coverImage: nextCover,
-              status: 'published',
+              status: preservedStatus,
               unit: article.unit,
               authorName: 'SIMAK DOSMAN',
               reviewedBy: 'SIMAK DOSMAN',

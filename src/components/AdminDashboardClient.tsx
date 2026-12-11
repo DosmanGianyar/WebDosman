@@ -606,7 +606,11 @@ export default function AdminDashboardClient({
     }
   };
 
-  const moderatePost = async (post: PostDTO, status: 'published' | 'rejected', note = '') => {
+  const moderatePost = async (
+    post: PostDTO,
+    status: 'published' | 'draft' | 'rejected',
+    note = ''
+  ) => {
     const key = `post-${post.id}`;
     setModeratingKey(key);
     try {
@@ -625,7 +629,13 @@ export default function AdminDashboardClient({
         setPosts((prev) => prev.map((p) => (p.id === post.id ? data.post : p)));
         setRejectTargetKey(null);
         setRejectNote('');
-        notify(status === 'published' ? 'Berita disetujui & ditayangkan' : 'Berita dikembalikan untuk revisi');
+        notify(
+          status === 'published'
+            ? 'Artikel berhasil dipublikasikan (Tayang)'
+            : status === 'draft'
+              ? 'Artikel dipindahkan ke Draf (disembunyikan dari publik)'
+              : 'Artikel dikembalikan ke siswa dengan catatan masukan'
+        );
       }
     } finally {
       setModeratingKey(null);
@@ -2116,12 +2126,36 @@ export default function AdminDashboardClient({
                               {canApprove && p.status === 'published' && (
                                 <button
                                   type="button"
+                                  disabled={moderatingKey === `post-${p.id}`}
+                                  onClick={() => moderatePost(p, 'draft')}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold disabled:opacity-50"
+                                  title="Jadikan Draf (sembunyikan dari publik tanpa menghapus)"
+                                >
+                                  <FileText className="w-3 h-3" />
+                                  <span>Draft</span>
+                                </button>
+                              )}
+                              {canApprove && p.status !== 'published' && (
+                                <button
+                                  type="button"
+                                  disabled={moderatingKey === `post-${p.id}`}
+                                  onClick={() => moderatePost(p, 'published')}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold disabled:opacity-50"
+                                  title="Publikasikan artikel ini ke halaman publik"
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>Publish</span>
+                                </button>
+                              )}
+                              {canApprove && !fromSimak && p.status === 'published' && (
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     setReturnPostId(isReturning ? null : p.id);
                                     setReturnPostNote('');
                                   }}
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold"
-                                  title="Kembalikan konten tayang ini ke siswa agar dapat diedit"
+                                  title="Kembalikan artikel ini ke siswa dengan catatan masukan revisi"
                                 >
                                   <RotateCcw className="w-3 h-3" />
                                   <span>Kembalikan</span>
@@ -2139,14 +2173,14 @@ export default function AdminDashboardClient({
                           )}
                         </div>
 
-                        {canApprove && isReturning && (
+                        {canApprove && !fromSimak && isReturning && (
                           <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-2">
-                            <input
-                              type="text"
+                            <textarea
+                              rows={2}
                               value={returnPostNote}
                               onChange={(e) => setReturnPostNote(e.target.value)}
-                              placeholder="Catatan revisi untuk siswa (opsional)..."
-                              className="w-full border border-amber-300 rounded-md px-2.5 py-1.5 text-xs bg-white"
+                              placeholder="Tulis masukan / alasan kenapa artikel dikembalikan ke siswa (mis. foto buram, ejaan judul, dll.)..."
+                              className="w-full border border-amber-300 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-amber-500 focus:outline-none"
                             />
                             <div className="flex gap-1.5">
                               <button
@@ -2164,7 +2198,7 @@ export default function AdminDashboardClient({
                                 }}
                                 className="flex-1 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold disabled:opacity-50"
                               >
-                                Kembalikan ke Siswa
+                                Kirim Masukan &amp; Kembalikan ke Siswa
                               </button>
                               <button
                                 type="button"
