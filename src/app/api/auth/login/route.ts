@@ -292,9 +292,8 @@ export async function POST(req: Request) {
     const unit = effectiveUser.unit || '';
 
     clearLoginFailures(ipAddress, username);
-    if (normalizedRole === 'kontributor_siswa') {
-      await revokeAllUserSessions(effectiveUser.id);
-    }
+    // Satu akun = satu sesi aktif di seluruh peran (Siswa, Guru, Pembina, Admin, Super Admin)
+    await revokeAllUserSessions(effectiveUser.id);
     await createUserSession(
       {
         id: effectiveUser.id,
