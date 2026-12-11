@@ -516,7 +516,12 @@ export async function POST(req: Request) {
     for (const item of list) {
       const extId = item.external_id.trim();
       const photoEntries = extractSimakPhotoEntries(item);
-      const combinedPhotoKey = photoEntries.map((p) => p.key).join('|');
+      const rawCombinedPhotoKey = photoEntries.map((p) => p.key).join('|');
+      const combinedPhotoKey = rawCombinedPhotoKey
+        ? rawCombinedPhotoKey.length <= 180
+          ? rawCombinedPhotoKey
+          : `sha1:${crypto.createHash('sha1').update(rawCombinedPhotoKey).digest('hex')}`
+        : '';
       const existing = byExternalId.get(extId) || null;
 
       const savedLocalPhotos: string[] = [];
