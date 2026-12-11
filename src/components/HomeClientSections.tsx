@@ -271,11 +271,19 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
         !lower.includes('osis')
       );
     })
-    .map((a) =>
-      a.name.toLowerCase().includes('mathdosman')
-        ? { ...a, imageUrl: '/images/mathdosman-icon.svg?v=2' }
-        : a
-    );
+    .map((a) => {
+      const lower = a.name.toLowerCase();
+      if (lower.includes('mathdosman')) {
+        return { ...a, imageUrl: '/images/mathdosman-icon.svg?v=2' };
+      }
+      if (lower.includes('rapor') || lower.includes('rapot')) {
+        return { ...a, imageUrl: '/images/erapor-icon.webp' };
+      }
+      if (lower.includes('si-dd') || lower.includes('sidd') || lower.includes('dana dosman')) {
+        return { ...a, imageUrl: '/images/sidd-icon.webp' };
+      }
+      return a;
+    });
 
   const orderedApps: AppShortcutDTO[] = [
     simakApp,
