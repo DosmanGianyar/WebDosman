@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
+import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import NavPagesAdminTab from '@/components/NavPagesAdminTab';
 import StaffAdminTab from '@/components/StaffAdminTab';
@@ -394,6 +395,9 @@ export default function AdminDashboardClient({
   const [moderatingKey, setModeratingKey] = useState<string | null>(null);
   const [returnPostId, setReturnPostId] = useState<number | null>(null);
   const [returnPostNote, setReturnPostNote] = useState('');
+  const [reviewingPost, setReviewingPost] = useState<PostDTO | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PostDTO | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   // User Form State
   const [newUsername, setNewUsername] = useState('');
@@ -565,6 +569,8 @@ export default function AdminDashboardClient({
     }
     setSavingPost(true);
     try {
+      const editingExisting = editingPostId ? posts.find((p) => p.id === editingPostId) : undefined;
+      const forceStudentResubmit = isStudent && editingExisting?.status === 'rejected';
       const url = editingPostId ? `/api/posts/${editingPostId}` : '/api/posts';
       const method = editingPostId ? 'PUT' : 'POST';
       const res = await fetch(url, {
@@ -576,7 +582,7 @@ export default function AdminDashboardClient({
           eventStartDate: postEventStartDate,
           eventEndDate: postEventEndDate || null,
           coverImage: postCover,
-          status: postStatus,
+          status: forceStudentResubmit ? 'pending' : postStatus,
           content: postContent,
           ...(isStudent || isPembina ? { unit: resolvedUnit } : {}),
         }),
@@ -613,16 +619,38 @@ export default function AdminDashboardClient({
     }
   };
 
-  const deletePost = async (id: number) => {
-    if (!confirm('Yakin ingin menghapus berita ini?')) return;
-    const res = await fetch(`/api/posts/${id}`, { method: 'DELETE' });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
+  const performDeletePost = async (id: number, confirmText?: string) => {
+    try {
+      const res = await fetch(`/api/posts/${id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(confirmText ? { confirmText } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Gagal menghapus berita');
+        return;
+      }
       setPosts((prev) => prev.filter((p) => p.id !== id));
-      notify('Berita dihapus');
-    } else {
-      alert(data.error || 'Gagal menghapus berita');
+      setDeleteTarget(null);
+      setDeleteConfirmText('');
+      setReviewingPost((current) => (current?.id === id ? null : current));
+      notify('Artikel dihapus permanen');
+    } catch (error) {
+      alert(error instanceof Error ? `Gagal menghapus berita: ${error.message}` : 'Gagal menghapus berita');
     }
+  };
+
+  const deletePost = async (id: number) => {
+    if (canApprove) {
+      const target = posts.find((p) => p.id === id);
+      if (!target) return;
+      setDeleteConfirmText('');
+      setDeleteTarget(target);
+      return;
+    }
+    if (!confirm('Yakin ingin menghapus berita ini?')) return;
+    await performDeletePost(id);
   };
 
   const addGallery = async (e: React.FormEvent) => {
@@ -1548,7 +1576,7 @@ export default function AdminDashboardClient({
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                  {pendingTotal} item menunggu
+                  Menunggu Review ({pendingPosts.length})
                 </span>
               </div>
 
@@ -1568,12 +1596,10 @@ export default function AdminDashboardClient({
                   {pendingPosts.length > 0 && (
                     <div className="space-y-3">
                       <h3 className="text-sm font-bold text-[#16163f] uppercase tracking-wider">
-                        Berita &amp; Artikel ({pendingPosts.length})
+                        Menunggu Review ({pendingPosts.length})
                       </h3>
                       <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                         {pendingPosts.map((p) => {
-                          const key = `post-${p.id}`;
-                          const rejecting = rejectTargetKey === key;
                           return (
                             <div key={p.id} className="p-4 bg-white space-y-3">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1604,52 +1630,14 @@ export default function AdminDashboardClient({
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                                   <button
                                     type="button"
-                                    disabled={moderatingKey === key}
-                                    onClick={() => moderatePost(p, 'published')}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                                    onClick={() => setReviewingPost(p)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16163f] hover:bg-[#058fd3] text-white text-xs font-bold transition-colors"
                                   >
-                                    <Check className="w-3.5 h-3.5" />
-                                    <span>Setujui &amp; Tayangkan</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectTargetKey(rejecting ? null : key);
-                                      setRejectNote('');
-                                    }}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition-colors"
-                                  >
-                                    <XCircle className="w-3.5 h-3.5" />
-                                    <span>Kembalikan</span>
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <span>Review &amp; Edit</span>
                                   </button>
                                 </div>
                               </div>
-
-                              {rejecting && (
-                                <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100">
-                                  <input
-                                    type="text"
-                                    value={rejectNote}
-                                    onChange={(e) => setRejectNote(e.target.value)}
-                                    placeholder="Tulis catatan revisi untuk siswa (mis. Perbaiki ejaan judul / ganti foto cover)..."
-                                    className="flex-1 border border-red-200 rounded-lg px-3 py-2 text-xs"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={moderatingKey === key}
-                                    onClick={() =>
-                                      moderatePost(
-                                        p,
-                                        'rejected',
-                                        rejectNote.trim() || 'Mohon periksa kembali isi dan foto berita.'
-                                      )
-                                    }
-                                    className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
-                                  >
-                                    Kirim Catatan Revisi
-                                  </button>
-                                </div>
-                              )}
                             </div>
                           );
                         })}
@@ -1902,17 +1890,25 @@ export default function AdminDashboardClient({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Status Pengiriman</label>
-                  <select
-                    value={postStatus}
-                    onChange={(e) =>
-                      setPostStatus(e.target.value as 'published' | 'pending' | 'draft')
-                    }
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  >
-                    {canApprove && <option value="published">Langsung Tayangkan</option>}
-                    <option value="pending">Ajukan Persetujuan Guru</option>
-                    <option value="draft">Simpan sebagai Draf</option>
-                  </select>
+                  {isStudent &&
+                  editingPostId &&
+                  posts.find((item) => item.id === editingPostId)?.status === 'rejected' ? (
+                    <div className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900">
+                      Menyimpan akan mengajukan ulang ke Menunggu Review.
+                    </div>
+                  ) : (
+                    <select
+                      value={postStatus}
+                      onChange={(e) =>
+                        setPostStatus(e.target.value as 'published' | 'pending' | 'draft')
+                      }
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                    >
+                      {canApprove && <option value="published">Langsung Tayangkan</option>}
+                      <option value="pending">Ajukan Persetujuan Guru</option>
+                      <option value="draft">Simpan sebagai Draf</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -2138,6 +2134,8 @@ export default function AdminDashboardClient({
                     const isReturning = returnPostId === p.id;
                     const pUnit = resolvePostUnit(p);
                     const fromSimak = p.authorName === 'SIMAK DOSMAN';
+                    const studentReviewable =
+                      canApprove && !fromSimak && (p.status === 'pending' || p.status === 'rejected');
                     const candidatePhotos = postPhotosMap.get(p.id) || (p.coverImage ? [p.coverImage] : []);
                     return (
                       <div key={p.id} className="py-3 space-y-2">
@@ -2245,52 +2243,65 @@ export default function AdminDashboardClient({
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </Link>
-                              {canApprove && p.status === 'published' && (
+                              {studentReviewable ? (
                                 <button
                                   type="button"
-                                  disabled={moderatingKey === `post-${p.id}`}
-                                  onClick={() => moderatePost(p, 'draft')}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold disabled:opacity-50"
-                                  title="Jadikan Draf (sembunyikan dari publik tanpa menghapus)"
+                                  onClick={() => setReviewingPost(p)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#16163f] hover:bg-[#058fd3] text-white text-[11px] font-bold"
                                 >
-                                  <FileText className="w-3 h-3" />
-                                  <span>Draft</span>
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  <span>Review &amp; Edit</span>
                                 </button>
+                              ) : (
+                                <>
+                                  {canApprove && p.status === 'published' && (
+                                    <button
+                                      type="button"
+                                      disabled={moderatingKey === `post-${p.id}`}
+                                      onClick={() => moderatePost(p, 'draft')}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold disabled:opacity-50"
+                                      title="Jadikan Draf (sembunyikan dari publik tanpa menghapus)"
+                                    >
+                                      <FileText className="w-3 h-3" />
+                                      <span>Draft</span>
+                                    </button>
+                                  )}
+                                  {canApprove && p.status !== 'published' && (
+                                    <button
+                                      type="button"
+                                      disabled={moderatingKey === `post-${p.id}`}
+                                      onClick={() => moderatePost(p, 'published')}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold disabled:opacity-50"
+                                      title="Publikasikan artikel ini ke halaman publik"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      <span>Publish</span>
+                                    </button>
+                                  )}
+                                  {canApprove && !fromSimak && p.status === 'published' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReturnPostId(isReturning ? null : p.id);
+                                        setReturnPostNote('');
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold"
+                                      title="Kembalikan artikel ini ke siswa dengan catatan masukan revisi"
+                                    >
+                                      <RotateCcw className="w-3 h-3" />
+                                      <span>Kembalikan</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => deletePost(p.id)}
+                                    className="p-1.5 rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600"
+                                    title="Hapus"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
                               )}
-                              {canApprove && p.status !== 'published' && (
-                                <button
-                                  type="button"
-                                  disabled={moderatingKey === `post-${p.id}`}
-                                  onClick={() => moderatePost(p, 'published')}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold disabled:opacity-50"
-                                  title="Publikasikan artikel ini ke halaman publik"
-                                >
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  <span>Publish</span>
-                                </button>
-                              )}
-                              {canApprove && !fromSimak && p.status === 'published' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReturnPostId(isReturning ? null : p.id);
-                                    setReturnPostNote('');
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold"
-                                  title="Kembalikan artikel ini ke siswa dengan catatan masukan revisi"
-                                >
-                                  <RotateCcw className="w-3 h-3" />
-                                  <span>Kembalikan</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => deletePost(p.id)}
-                                className="p-1.5 rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600"
-                                title="Hapus"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
                             </>
                           )}
                         </div>
@@ -2309,12 +2320,12 @@ export default function AdminDashboardClient({
                                 type="button"
                                 disabled={moderatingKey === `post-${p.id}`}
                                 onClick={async () => {
-                                  await moderatePost(
-                                    p,
-                                    'rejected',
-                                    returnPostNote.trim() ||
-                                      'Dikembalikan oleh Admin Guru untuk diperbarui/diedit oleh siswa.'
-                                  );
+                                  const note = returnPostNote.trim();
+                                  if (note.length < 5) {
+                                    alert('Catatan revisi untuk siswa wajib diisi minimal 5 karakter.');
+                                    return;
+                                  }
+                                  await moderatePost(p, 'rejected', note);
                                   setReturnPostId(null);
                                   setReturnPostNote('');
                                 }}
@@ -2337,15 +2348,19 @@ export default function AdminDashboardClient({
                         )}
 
                         {p.status === 'rejected' && p.reviewNote && (
-                          <div className="rounded-lg bg-red-50 border border-red-200 px-2.5 py-2 text-[11px] text-red-800 space-y-1.5">
+                          <div className="rounded-lg bg-amber-50 border-2 border-amber-400 px-3 py-2.5 text-[12px] text-amber-950 space-y-2">
+                            <div className="font-bold uppercase tracking-wide text-[11px] text-amber-800">
+                              Perlu Revisi
+                            </div>
                             <div>
-                              <strong>Catatan Admin Guru ({p.reviewedBy || 'Guru'}):</strong> {p.reviewNote}
+                              <strong>Catatan Revisi dari Admin ({p.reviewedBy || 'Admin'}):</strong>{' '}
+                              {p.reviewNote}
                             </div>
                             {isStudent && (
                               <button
                                 type="button"
                                 onClick={() => startEditPost(p)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-red-200 text-red-700 font-semibold hover:bg-red-100"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold"
                               >
                                 <Edit3 className="w-3 h-3" />
                                 <span>Edit &amp; Ajukan Ulang</span>
@@ -3836,6 +3851,74 @@ export default function AdminDashboardClient({
             notify('Detail foto galeri berhasil diperbarui');
           }}
         />
+      )}
+      {reviewingPost && canApprove && (
+        <StudentArticleReviewPanel
+          post={reviewingPost}
+          galleries={galleries}
+          categories={managedCategories}
+          onClose={() => setReviewingPost(null)}
+          onSaved={(updated, message) => {
+            setPosts((prev) =>
+              prev.map((post) => (post.id === updated.id ? updated : post)).sort(comparePostsByEventDate)
+            );
+            setReviewingPost(null);
+            notify(message);
+          }}
+          onDeleted={(id) => {
+            setPosts((prev) => prev.filter((post) => post.id !== id));
+            setReviewingPost(null);
+            notify('Artikel dihapus permanen');
+          }}
+          onZoomImage={(url, title) => setPreviewImage({ url, title })}
+          onUploadImage={uploadSingleFile}
+        />
+      )}
+      {deleteTarget && canApprove && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/60 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-post-title"
+            className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-5 shadow-2xl"
+          >
+            <h2 id="delete-post-title" className="text-base font-bold text-red-800">
+              Hapus Artikel Permanen
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Artikel <strong>{deleteTarget.title}</strong> akan dihapus permanen. Ketik persis{' '}
+              <strong>delete artikel</strong> untuk melanjutkan.
+            </p>
+            <input
+              autoFocus
+              value={deleteConfirmText}
+              onChange={(event) => setDeleteConfirmText(event.target.value)}
+              className="mt-3 w-full rounded-lg border border-red-300 px-3 py-2 text-sm"
+              autoComplete="off"
+              aria-label="Ketik delete artikel untuk konfirmasi"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteConfirmText('');
+                }}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleteConfirmText.toLowerCase() !== 'delete artikel'}
+                onClick={() => void performDeletePost(deleteTarget.id, deleteConfirmText)}
+                className="rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Hapus Permanen
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {previewImage && (
         <div

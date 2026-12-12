@@ -29,6 +29,8 @@ export interface PostDTO {
   authorName?: string;
   reviewedBy?: string;
   reviewNote?: string;
+  reviewedAt?: string | null;
+  createdAt?: string;
   unit?: string;
 }
 
@@ -295,6 +297,8 @@ export async function getPosts(options?: {
           authorName: r.authorName,
           reviewedBy: r.reviewedBy,
           reviewNote: r.reviewNote,
+          reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+          createdAt: r.createdAt.toISOString(),
           unit: (r as typeof r & { unit?: string }).unit || '',
         }));
         mapped.sort(comparePostsByEventDate);
@@ -323,6 +327,8 @@ export async function getPosts(options?: {
     authorName: p.authorName,
     reviewedBy: p.reviewedBy,
     reviewNote: p.reviewNote,
+    reviewedAt: p.reviewedAt ?? null,
+    createdAt: p.createdAt,
     unit: p.unit,
   }));
   if (!options?.includeDrafts) {
@@ -370,6 +376,8 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           authorName: r.authorName,
           reviewedBy: r.reviewedBy,
           reviewNote: r.reviewNote,
+          reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+          createdAt: r.createdAt.toISOString(),
           unit: (r as typeof r & { unit?: string }).unit || '',
         };
       }

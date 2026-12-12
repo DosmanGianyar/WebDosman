@@ -35,6 +35,7 @@ export interface LocalPostRecord {
   authorName: string;
   reviewedBy: string;
   reviewNote: string;
+  reviewedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   unit: string;

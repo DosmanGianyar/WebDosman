@@ -20,6 +20,57 @@ import {
 } from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
 
+const DELETE_CONFIRM_TEXT = 'delete artikel';
+
+type ReviewDecision = {
+  reviewNote: string;
+  reviewedBy: string;
+  reviewedAt?: Date;
+};
+
+function decideReview(args: {
+  isApprover: boolean;
+  statusExplicit: boolean;
+  status: string;
+  bodyNote: unknown;
+  noteProvided: boolean;
+  existingNote: string;
+  existingReviewedBy: string;
+  reviewerName: string;
+}): ReviewDecision | { error: string } {
+  if (!args.isApprover) {
+    return { reviewNote: '', reviewedBy: args.existingReviewedBy };
+  }
+  if (!args.statusExplicit) {
+    return { reviewNote: args.existingNote, reviewedBy: args.existingReviewedBy };
+  }
+  if (args.status === 'rejected') {
+    const note = (args.noteProvided ? String(args.bodyNote ?? '') : args.existingNote).trim();
+    if (note.length < 5) {
+      return { error: 'Catatan revisi untuk siswa wajib diisi minimal 5 karakter.' };
+    }
+    return { reviewNote: note, reviewedBy: args.reviewerName, reviewedAt: new Date() };
+  }
+  if (args.status === 'published') {
+    return { reviewNote: '', reviewedBy: args.reviewerName, reviewedAt: new Date() };
+  }
+  const reviewNote = args.noteProvided ? String(args.bodyNote ?? '').trim() : args.existingNote;
+  return { reviewNote, reviewedBy: args.existingReviewedBy };
+}
+
+async function readDeleteConfirmText(req: Request): Promise<string> {
+  const header = req.headers.get('x-confirm-text');
+  if (header) return header.toLowerCase();
+  const raw = await req.text();
+  if (!raw.trim()) return '';
+  try {
+    const body = JSON.parse(raw) as { confirmText?: unknown };
+    return String(body.confirmText || '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
@@ -160,8 +211,10 @@ export async function PUT(
         body.coverImage || existing.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
       ).trim();
       const requestedStatus = String(body.status || '');
+      const allowedStatuses = ['published', 'draft', 'pending', 'rejected'];
+      const statusExplicit = allowedStatuses.includes(requestedStatus);
       const status = isApprover
-        ? ['published', 'draft', 'pending', 'rejected'].includes(requestedStatus)
+        ? statusExplicit
           ? requestedStatus
           : existing.status
         : requestedStatus === 'draft'
@@ -174,17 +227,20 @@ export async function PUT(
       const excerpt =
         rawExcerpt || plainText.slice(0, 175) + (plainText.length > 175 ? '...' : '');
 
-      const reviewNote = isApprover
-        ? body.reviewNote !== undefined
-          ? String(body.reviewNote).trim()
-          : existing.reviewNote
-        : '';
-
-      const reviewedBy = isApprover
-        ? status === 'published' || status === 'rejected'
-          ? admin.name || admin.username
-          : existing.reviewedBy
-        : existing.reviewedBy;
+      const review = decideReview({
+        isApprover,
+        statusExplicit,
+        status,
+        bodyNote: body.reviewNote,
+        noteProvided: body.reviewNote !== undefined,
+        existingNote: existing.reviewNote,
+        existingReviewedBy: existing.reviewedBy,
+        reviewerName: admin.name || admin.username,
+      });
+      if ('error' in review) {
+        return NextResponse.json({ error: review.error }, { status: 400 });
+      }
+      const { reviewNote, reviewedBy, reviewedAt } = review;
 
       const nextStartDate =
         body.eventStartDate !== undefined
@@ -223,6 +279,7 @@ export async function PUT(
         unit: finalLocalUnit,
         reviewNote,
         reviewedBy,
+        ...(reviewedAt ? { reviewedAt: reviewedAt.toISOString() } : {}),
         eventStartDate: nextStartDate ? nextStartDate.toISOString() : null,
         eventEndDate: nextEndDate ? nextEndDate.toISOString() : null,
         publishedAt:
@@ -308,8 +365,10 @@ export async function PUT(
       body.coverImage || existing.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
     ).trim();
     const requestedStatus = String(body.status || '');
+    const allowedStatuses = ['published', 'draft', 'pending', 'rejected'];
+    const statusExplicit = allowedStatuses.includes(requestedStatus);
     const status = isApprover
-      ? ['published', 'draft', 'pending', 'rejected'].includes(requestedStatus)
+      ? statusExplicit
         ? requestedStatus
         : existing.status
       : requestedStatus === 'draft'
@@ -322,17 +381,20 @@ export async function PUT(
     const excerpt =
       rawExcerpt || plainText.slice(0, 175) + (plainText.length > 175 ? '...' : '');
 
-    const reviewNote = isApprover
-      ? body.reviewNote !== undefined
-        ? String(body.reviewNote).trim()
-        : existing.reviewNote
-      : '';
-
-    const reviewedBy = isApprover
-      ? status === 'published' || status === 'rejected'
-        ? admin.name || admin.username
-        : existing.reviewedBy
-      : existing.reviewedBy;
+    const review = decideReview({
+      isApprover,
+      statusExplicit,
+      status,
+      bodyNote: body.reviewNote,
+      noteProvided: body.reviewNote !== undefined,
+      existingNote: existing.reviewNote,
+      existingReviewedBy: existing.reviewedBy,
+      reviewerName: admin.name || admin.username,
+    });
+    if ('error' in review) {
+      return NextResponse.json({ error: review.error }, { status: 400 });
+    }
+    const { reviewNote, reviewedBy, reviewedAt } = review;
 
     const nextStartDate =
       body.eventStartDate !== undefined
@@ -368,6 +430,7 @@ export async function PUT(
         unit: finalUnit,
         reviewNote,
         reviewedBy,
+        ...(reviewedAt ? { reviewedAt } : {}),
         ...(body.eventStartDate !== undefined ? { eventStartDate: nextStartDate } : {}),
         ...(body.eventEndDate !== undefined ||
         (nextEndDate === null && existing.eventEndDate !== null)
@@ -393,8 +456,15 @@ export async function PUT(
   }
 }
 
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return PUT(req, context);
+}
+
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const admin = await requireAdmin();
@@ -409,6 +479,16 @@ export async function DELETE(
   }
 
   try {
+    if (canApproveContent(admin.role)) {
+      const confirmText = await readDeleteConfirmText(req);
+      if (confirmText !== DELETE_CONFIRM_TEXT) {
+        return NextResponse.json(
+          { error: 'Hapus permanen wajib mengetik persis: delete artikel' },
+          { status: 400 }
+        );
+      }
+    }
+
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const existing = store.posts.find((p) => p.id === numId);

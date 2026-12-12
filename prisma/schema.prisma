@@ -61,6 +61,7 @@ model Post {
   authorName  String   @default("Admin DOSMAN")
   reviewedBy     String    @default("")
   reviewNote     String    @default("") @db.Text
+  reviewedAt     DateTime?
   eventStartDate DateTime?
   eventEndDate   DateTime?
   publishedAt    DateTime  @default(now())
