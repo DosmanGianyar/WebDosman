@@ -1482,7 +1482,7 @@ export default function AdminDashboardClient({
             aria-label="Navigasi CMS Admin"
             className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-sm space-y-2.5"
           >
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 rounded-xl border border-sky-100 bg-sky-50/50 p-2">
               <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
                 Menu Utama: Pilih Grup
               </p>
