@@ -110,9 +110,9 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
 
           <div className="pt-2 border-t border-slate-200/80 space-y-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-brand-night">
-              Media Sosial &amp; Lokasi Resmi
+              Media Sosial Resmi
             </p>
-            <SchoolSocialLinks variant="light" includeMaps={true} />
+            <SchoolSocialLinks variant="light" includeMaps={false} />
           </div>
 
           <div className="pt-2 border-t border-slate-200/80 space-y-2">
