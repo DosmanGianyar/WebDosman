@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide-react';
 import type { SiteSettingsMap } from '@/lib/data';
+import SchoolSocialLinks, { SCHOOL_MAPS_URL } from '@/components/SchoolSocialLinks';
 
 interface SiteFooterProps {
   settings: SiteSettingsMap;
@@ -105,6 +106,13 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
                 {settings.serviceHours || 'Senin–Kamis 07.30–15.30 WITA · Jumat 07.30–13.00 WITA'}
               </span>
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200/80 space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-brand-night">
+              Media Sosial &amp; Lokasi Resmi
+            </p>
+            <SchoolSocialLinks variant="light" includeMaps={true} />
           </div>
 
           <div className="pt-2 border-t border-slate-200/80 space-y-2">
@@ -234,7 +242,7 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
           </div>
 
           <a
-            href="https://maps.google.com/?q=SMA+Negeri+1+Gianyar"
+            href={SCHOOL_MAPS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue-dark hover:text-brand-blue transition-colors"

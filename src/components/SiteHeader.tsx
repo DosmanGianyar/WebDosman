@@ -19,6 +19,7 @@ import {
   Megaphone,
 } from 'lucide-react';
 import type { MenuItemDTO, SiteSettingsMap } from '@/lib/data';
+import SchoolSocialLinks, { SCHOOL_MAPS_URL } from '@/components/SchoolSocialLinks';
 
 interface SiteHeaderProps {
   settings: SiteSettingsMap;
@@ -181,10 +182,16 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               <Mail className="w-3.5 h-3.5 text-brand-gold" />
               <span>{settings.email || 'sman1.gianyar1963@gmail.com'}</span>
             </a>
-            <span className="hidden md:inline-flex items-center gap-1.5 text-slate-300">
+            <a
+              href={SCHOOL_MAPS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden md:inline-flex items-center gap-1.5 text-slate-300 hover:text-brand-gold-light transition-colors"
+              title="Buka Lokasi di Google Maps"
+            >
               <MapPin className="w-3.5 h-3.5 text-brand-gold" />
               <span>{settings.address || 'Jl. Ratna Tegal Tugu, Gianyar, Bali'}</span>
-            </span>
+            </a>
           </div>
 
           <div className="flex items-center gap-2 ml-auto">
@@ -208,20 +215,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               </button>
             </form>
 
-            <Link
-              href="/halaman/media-sosial"
-              title="Media Sosial"
-              className="p-1.5 rounded-full text-slate-200 hover:bg-white/10 hover:text-brand-gold transition-colors"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              href="/halaman/kontak"
-              title="Kontak Sekolah"
-              className="p-1.5 rounded-full text-slate-200 hover:bg-white/10 hover:text-brand-gold transition-colors"
-            >
-              <Globe className="w-3.5 h-3.5" />
-            </Link>
+            <SchoolSocialLinks variant="dark" includeMaps={false} />
             <Link
               href="/login"
               title="Portal Pengelola & Kontributor"

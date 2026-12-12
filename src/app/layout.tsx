@@ -71,6 +71,13 @@ export default function RootLayout({
     telephone: '(0361) 943034',
     email: 'sman1.gianyar1963@gmail.com',
     foundingDate: '1963',
+    hasMap: 'https://maps.app.goo.gl/DHAGwqpHPJN4GWdC8?g_st=ac',
+    sameAs: [
+      'https://www.instagram.com/humasdosman/',
+      'https://www.facebook.com/share/19mrqaVgRg/',
+      'https://www.tiktok.com/@humas_dosman?_r=1&_t=ZS-9BlbVgmuHB6',
+      'https://youtube.com/@dosmangianyar632?si=FccUrdsukYznjG4d',
+    ],
     address: {
       '@type': 'PostalAddress',
       streetAddress: 'Jl. Ratna, Tegal Tugu',
