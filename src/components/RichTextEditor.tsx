@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
+import { Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import TextAlign from '@tiptap/extension-text-align';
@@ -24,6 +25,8 @@ import {
   Link2,
   Link2Off,
   ImagePlus,
+  FileText,
+  Globe,
   Table2,
   Undo2,
   Redo2,
@@ -45,6 +48,50 @@ interface RichTextEditorProps {
   resetKey: string | number;
   onUploadImage?: (file: File) => Promise<string | null>;
   placeholder?: string;
+}
+
+/** Node TipTap khusus agar <iframe> (PDF / Google Drive / YouTube) tetap utuh di Editor Visual. */
+const IframeEmbed = Node.create({
+  name: 'iframe',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      src: { default: null },
+      title: { default: 'Dokumen Embed' },
+      width: { default: '100%' },
+      height: { default: '720' },
+      frameborder: { default: '0' },
+      allowfullscreen: { default: 'true' },
+      style: { default: 'width:100%;min-height:680px;border:1px solid #e2e8f0;border-radius:12px;' },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'iframe[src]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['iframe', mergeAttributes(HTMLAttributes)];
+  },
+});
+
+function normalizeEmbedUrl(rawUrl: string): string {
+  const url = rawUrl.trim();
+  // Google Drive file link: https://drive.google.com/file/d/<ID>/view... -> .../preview
+  const gdriveFile = url.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+  if (gdriveFile?.[1]) {
+    return `https://drive.google.com/file/d/${gdriveFile[1]}/preview`;
+  }
+  const gdriveOpen = url.match(/drive\.google\.com\/open\?id=([^&]+)/i);
+  if (gdriveOpen?.[1]) {
+    return `https://drive.google.com/file/d/${gdriveOpen[1]}/preview`;
+  }
+  // YouTube watch / short link -> embed
+  const ytWatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{6,})/i);
+  if (ytWatch?.[1]) {
+    return `https://www.youtube.com/embed/${ytWatch[1]}`;
+  }
+  return url;
 }
 
 /** Hapus komentar blok WordPress agar isi mudah diedit secara visual. */
@@ -72,9 +119,11 @@ export default function RichTextEditor({
   placeholder = 'Tulis isi konten di sini...',
 }: RichTextEditorProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const pdfRef = useRef<HTMLInputElement | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const [uploading, setUploading] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -89,6 +138,7 @@ export default function RichTextEditor({
         },
       }),
       Image.configure({ HTMLAttributes: { loading: 'lazy' } }),
+      IframeEmbed,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight,
       Table.configure({ resizable: false }),
@@ -149,6 +199,69 @@ export default function RichTextEditor({
     } finally {
       setUploading(false);
     }
+  };
+
+  const insertEmbed = (src: string, title: string, downloadUrl?: string) => {
+    const cleanSrc = normalizeEmbedUrl(src);
+    const nodes: Array<Record<string, unknown>> = [
+      {
+        type: 'iframe',
+        attrs: {
+          src: cleanSrc,
+          title: title || 'Dokumen PDF',
+          width: '100%',
+          height: '720',
+          style: 'width:100%;min-height:680px;border:1px solid #e2e8f0;border-radius:12px;',
+        },
+      },
+    ];
+    if (downloadUrl) {
+      nodes.push({
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: `📄 Unduh / Buka ${title || 'Dokumen PDF'} di Tab Baru`,
+            marks: [{ type: 'link', attrs: { href: downloadUrl, target: '_blank', rel: 'noopener noreferrer' } }],
+          },
+        ],
+      });
+    }
+    editor.chain().focus().insertContent(nodes).run();
+  };
+
+  const handlePdfUpload = async (file: File) => {
+    setUploadingPdf(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const json = await res.json();
+      if (!res.ok || !json.url) {
+        alert(json.error || 'Gagal mengunggah file PDF');
+        return;
+      }
+      const label = file.name.replace(/\.pdf$/i, '');
+      insertEmbed(json.url as string, label, json.url as string);
+    } catch {
+      alert('Terjadi kesalahan jaringan saat mengunggah PDF.');
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const handleEmbedLink = () => {
+    const raw = window.prompt(
+      'Masukkan link PDF, Google Drive, atau YouTube (https://...):',
+      'https://'
+    );
+    if (!raw || raw.trim() === '' || raw.trim() === 'https://') return;
+    if (!/^https?:\/\//i.test(raw.trim()) && !raw.trim().startsWith('/')) {
+      alert('Link harus diawali https:// atau http://');
+      return;
+    }
+    const isPdfOrDrive = /\.pdf(\?|$)/i.test(raw) || /drive\.google\.com/i.test(raw);
+    insertEmbed(raw.trim(), isPdfOrDrive ? 'Dokumen PDF' : 'Konten Embed', isPdfOrDrive ? raw.trim() : undefined);
   };
 
   const inTable = editor.isActive('table');
@@ -259,6 +372,42 @@ export default function RichTextEditor({
             />
           </>
         )}
+
+        <Divider />
+        <button
+          type="button"
+          title="Upload & Embed PDF (maks. 12 MB)"
+          aria-label="Upload & Embed PDF"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => pdfRef.current?.click()}
+          disabled={uploadingPdf}
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-slate-600 hover:bg-white hover:text-[#058fd3] hover:shadow-sm transition disabled:opacity-50"
+        >
+          {uploadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+          <span className="text-[11px] font-semibold">PDF</span>
+        </button>
+        <input
+          ref={pdfRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void handlePdfUpload(f);
+          }}
+        />
+        <button
+          type="button"
+          title="Embed link PDF / Google Drive / YouTube"
+          aria-label="Embed link PDF / Google Drive / YouTube"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleEmbedLink}
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-slate-600 hover:bg-white hover:text-[#058fd3] hover:shadow-sm transition"
+        >
+          <Globe className="w-4 h-4" />
+          <span className="text-[11px] font-semibold">Embed Link</span>
+        </button>
       </div>
 
       {inTable && (

@@ -1238,7 +1238,7 @@ export default function NavPagesAdminTab({
               )}
 
               <p className="text-[11px] text-slate-500">
-                Gunakan <strong>Mode HTML</strong> bila halaman memuat embed PDF atau iframe Google Drive agar struktur embed tetap utuh.
+                Klik tombol <strong>PDF</strong> di toolbar editor untuk langsung mengunggah &amp; menampilkan file PDF (maks. 12 MB), atau klik <strong>Embed Link</strong> untuk menempelkan tautan Google Drive / YouTube.
               </p>
             </div>
           </form>
