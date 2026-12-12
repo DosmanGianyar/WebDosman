@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, ShieldCheck, Users, Layers, ArrowRight, X } from 'lucide-react';
+import { Award, ShieldCheck, Users, Layers, ArrowRight, X, ClipboardList, Calendar } from 'lucide-react';
 import StaffPortraitAvatar from '@/components/StaffPortraitAvatar';
 import OrgPeriodHistoryBar from '@/components/OrgPeriodHistoryBar';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
@@ -123,10 +123,14 @@ export default function StudentOrgChart({
         executives: selectedArchive.executives,
         divisions: selectedArchive.divisions,
         rosterMembers: selectedArchive.rosterMembers || [],
+        workPrograms: selectedArchive.workPrograms || [],
       }
     : data;
 
   const rosterMembers = Array.isArray(activeData.rosterMembers) ? activeData.rosterMembers : [];
+  const workPrograms = Array.isArray(activeData.workPrograms)
+    ? activeData.workPrograms.filter((wp) => String(wp.title || '').trim() || String(wp.description || '').trim())
+    : [];
   const filteredRoster = rosterSearch.trim()
     ? rosterMembers.filter(
         (m) =>
@@ -488,30 +492,92 @@ export default function StudentOrgChart({
                 Tidak ada anggota yang cocok dengan pencarian &ldquo;{rosterSearch}&rdquo;.
               </p>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
-                {filteredRoster.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => setSelected(member)}
-                    className="group rounded-2xl bg-white border border-slate-200/90 p-3.5 text-center shadow-xs hover:shadow-md hover:border-brand-blue/40 hover:-translate-y-0.5 transition-all flex flex-col items-center cursor-pointer"
+              <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
+                <ul className="grid grid-cols-1 md:grid-cols-2 divide-y divide-slate-100 md:divide-y-0">
+                  {filteredRoster.map((member, idx) => (
+                    <li
+                      key={member.id}
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-100 hover:bg-sky-50/50 transition-colors md:odd:border-r md:odd:border-slate-100"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-6 text-right text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelected(member)}
+                          title={`Lihat foto ${member.name}`}
+                          className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-brand-blue/40 hover:scale-105 transition-transform cursor-pointer"
+                        >
+                          <StaffPortraitAvatar
+                            name={member.name || 'A'}
+                            photoUrl={member.photoUrl}
+                            sizeClass="w-9 h-9"
+                            textSizeClass="text-[11px]"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelected(member)}
+                          className="text-left text-xs sm:text-[13px] font-semibold text-brand-night hover:text-brand-blue-dark truncate cursor-pointer"
+                        >
+                          {member.name}
+                        </button>
+                      </div>
+                      {member.className && (
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                          {member.className}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Level 7: Program Kerja Ekstrakurikuler */}
+        {(isEkstra || workPrograms.length > 0) && (
+          <div className="border-t-2 border-brand-blue/25 pt-6 space-y-5">
+            <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+              <ClipboardList className="w-4 h-4 text-brand-blue" />
+              <span>Program Kerja {isEkstra ? 'Ekstrakurikuler' : isMpk ? 'MPK' : 'OSIS'}</span>
+            </div>
+
+            {workPrograms.length === 0 ? (
+              <div className="rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                Program kerja ekstrakurikuler sedang disusun oleh pengurus. Pengelola Web dapat menambahkannya melalui portal Kontributor / Admin.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {workPrograms.map((wp, idx) => (
+                  <div
+                    key={wp.id}
+                    className="rounded-2xl bg-white border border-slate-200/90 p-5 shadow-xs hover:shadow-md hover:border-brand-blue/35 transition-all flex gap-4 items-start"
                   >
-                    <div className="mb-2.5">
-                      <StaffPortraitAvatar
-                        name={member.name || 'A'}
-                        photoUrl={member.photoUrl}
-                        sizeClass="w-16 h-16"
-                      />
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-blue-dark to-brand-blue text-white font-display font-bold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                      {String(idx + 1).padStart(2, '0')}
                     </div>
-                    <div className="text-xs font-bold text-brand-night leading-snug line-clamp-2">
-                      {member.name}
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm sm:text-[15px] font-bold text-brand-night leading-snug">
+                          {wp.title || `Program Kerja ${idx + 1}`}
+                        </h3>
+                        {wp.schedule && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            <Calendar className="w-3 h-3" />
+                            <span>{wp.schedule}</span>
+                          </span>
+                        )}
+                      </div>
+                      {wp.description && (
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                          {wp.description}
+                        </p>
+                      )}
                     </div>
-                    {member.className && (
-                      <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {member.className}
-                      </span>
-                    )}
-                  </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -519,41 +585,54 @@ export default function StudentOrgChart({
         )}
       </section>
 
-      {/* Modal Detail Pengurus */}
+      {/* Modal Foto Utuh Pengurus / Pembina / Anggota */}
       {selected && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setSelected(null)}
         >
           <div
-            className="relative max-w-sm w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 text-center space-y-3"
+            className="relative max-w-lg w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-5 sm:p-6 text-center space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setSelected(null)}
               aria-label="Tutup"
-              className="absolute top-4 right-4 rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+              className="absolute top-3.5 right-3.5 z-10 rounded-full bg-slate-100/95 p-2 text-slate-600 hover:bg-slate-200 shadow-xs cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="flex justify-center">
-              <StaffPortraitAvatar
-                name={selected.name}
-                photoUrl={selected.photoUrl}
-                sizeClass="w-28 h-28"
-                textSizeClass="text-2xl"
-              />
+
+            <div className="flex justify-center pt-1">
+              {selected.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selected.photoUrl}
+                  alt={selected.name}
+                  className="max-h-[62vh] w-auto max-w-full rounded-2xl object-contain bg-slate-50 border border-slate-200 shadow-sm"
+                />
+              ) : (
+                <StaffPortraitAvatar
+                  name={selected.name}
+                  photoUrl=""
+                  sizeClass="w-28 h-28"
+                  textSizeClass="text-2xl"
+                />
+              )}
             </div>
-            <span className="inline-block rounded-full bg-brand-blue/10 text-brand-blue-dark px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
-              {selected.roleTitle}
-            </span>
-            <h3 className="font-display text-xl font-extrabold text-brand-night">
-              {selected.name}
-            </h3>
-            {selected.className && (
-              <p className="text-sm text-slate-500 font-medium">{selected.className}</p>
-            )}
+
+            <div className="space-y-1.5">
+              <span className="inline-block rounded-full bg-brand-blue/10 text-brand-blue-dark px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
+                {selected.roleTitle}
+              </span>
+              <h3 className="font-display text-lg sm:text-xl font-extrabold text-brand-night">
+                {selected.name}
+              </h3>
+              {selected.className && (
+                <p className="text-sm text-slate-500 font-medium">{selected.className}</p>
+              )}
+            </div>
           </div>
         </div>
       )}

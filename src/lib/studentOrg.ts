@@ -30,6 +30,13 @@ export interface StudentOrgDivision {
   members: StudentOrgDivisionMember[];
 }
 
+export interface StudentOrgWorkProgram {
+  id: string;
+  title: string;
+  schedule?: string;
+  description: string;
+}
+
 export interface StudentOrgPeriodArchive {
   id: string;
   period: string;
@@ -42,6 +49,7 @@ export interface StudentOrgPeriodArchive {
   executives: StudentOrgMember[];
   divisions: StudentOrgDivision[];
   rosterMembers?: StudentOrgMember[];
+  workPrograms?: StudentOrgWorkProgram[];
 }
 
 export interface StudentOrgData {
@@ -55,6 +63,7 @@ export interface StudentOrgData {
   executives: StudentOrgMember[];
   divisions: StudentOrgDivision[];
   rosterMembers?: StudentOrgMember[];
+  workPrograms?: StudentOrgWorkProgram[];
   archives?: StudentOrgPeriodArchive[];
 }
 
@@ -130,6 +139,9 @@ export function createStudentOrgArchiveEntry(current: StudentOrgData): StudentOr
     divisions: structuredClone(current.divisions),
     rosterMembers: Array.isArray(current.rosterMembers)
       ? structuredClone(current.rosterMembers)
+      : [],
+    workPrograms: Array.isArray(current.workPrograms)
+      ? structuredClone(current.workPrograms)
       : [],
   };
 }
@@ -227,6 +239,9 @@ export function activateArchivedStudentOrgPeriod(
     divisions: structuredClone(target.divisions),
     rosterMembers: Array.isArray(target.rosterMembers)
       ? structuredClone(target.rosterMembers)
+      : [],
+    workPrograms: Array.isArray(target.workPrograms)
+      ? structuredClone(target.workPrograms)
       : [],
     archives: nextArchives,
   };
@@ -666,6 +681,7 @@ export function parseExtraOrg(extra: {
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
       rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
+      workPrograms: Array.isArray(parsed.workPrograms) ? parsed.workPrograms : [],
       archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {
@@ -697,6 +713,7 @@ export function parseStudentOrg(
       executives: Array.isArray(parsed.executives) ? parsed.executives : fallback.executives,
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
       rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
+      workPrograms: Array.isArray(parsed.workPrograms) ? parsed.workPrograms : [],
       archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {

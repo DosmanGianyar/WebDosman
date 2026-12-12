@@ -72,10 +72,12 @@ export default function StudentOrgAdminTab({
         executives: editingArchive.executives,
         divisions: editingArchive.divisions,
         rosterMembers: editingArchive.rosterMembers || [],
+        workPrograms: editingArchive.workPrograms || [],
       }
     : data;
 
   const rosterList = Array.isArray(workingData.rosterMembers) ? workingData.rosterMembers : [];
+  const workProgramList = Array.isArray(workingData.workPrograms) ? workingData.workPrograms : [];
   const filteredRosterEntries = rosterList
     .map((member, idx) => ({ member, idx }))
     .filter(({ member }) => {
@@ -106,6 +108,7 @@ export default function StudentOrgAdminTab({
         executives: target.executives,
         divisions: target.divisions,
         rosterMembers: target.rosterMembers || [],
+        workPrograms: target.workPrograms || [],
       };
       const updated = updater(asOrg);
       return {
@@ -123,6 +126,7 @@ export default function StudentOrgAdminTab({
                 executives: updated.executives,
                 divisions: updated.divisions,
                 rosterMembers: updated.rosterMembers || [],
+                workPrograms: updated.workPrograms || [],
               }
             : a
         ),
@@ -1049,6 +1053,118 @@ export default function StudentOrgAdminTab({
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Program Kerja & Deskripsi Singkat Ekstrakurikuler */}
+      {isEkstra && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Program Kerja Ekstrakurikuler ({workProgramList.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Wajib diisi oleh Pengelola Web / Admin: tuliskan daftar program kerja beserta deskripsi singkatnya agar tampil di bawah daftar anggota.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                updateWorkingData((prev) => ({
+                  ...prev,
+                  workPrograms: [
+                    ...(Array.isArray(prev.workPrograms) ? prev.workPrograms : []),
+                    {
+                      id: `proker-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      title: '',
+                      schedule: '',
+                      description: '',
+                    },
+                  ],
+                }))
+              }
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-semibold text-brand-blue-dark hover:bg-sky-100"
+            >
+              <Plus className="w-3.5 h-3.5" /> Tambah Program Kerja
+            </button>
+          </div>
+
+          {workProgramList.length === 0 ? (
+            <p className="text-xs text-slate-500 italic">
+              Belum ada program kerja yang ditambahkan. Klik &ldquo;Tambah Program Kerja&rdquo; untuk mulai menyusun.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {workProgramList.map((wp, idx) => (
+                <div
+                  key={wp.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#16163f] text-white text-[11px] font-bold shrink-0">
+                      {idx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={wp.title}
+                      onChange={(e) =>
+                        updateWorkingData((prev) => ({
+                          ...prev,
+                          workPrograms: (prev.workPrograms || []).map((x, j) =>
+                            j === idx ? { ...x, title: e.target.value } : x
+                          ),
+                        }))
+                      }
+                      placeholder="Nama Program Kerja (mis. Latihan Rutin Mingguan / Lomba Kabupaten)"
+                      className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={wp.schedule || ''}
+                      onChange={(e) =>
+                        updateWorkingData((prev) => ({
+                          ...prev,
+                          workPrograms: (prev.workPrograms || []).map((x, j) =>
+                            j === idx ? { ...x, schedule: e.target.value } : x
+                          ),
+                        }))
+                      }
+                      placeholder="Jadwal / Target (opsional)"
+                      className="w-44 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateWorkingData((prev) => ({
+                          ...prev,
+                          workPrograms: (prev.workPrograms || []).filter((_, j) => j !== idx),
+                        }))
+                      }
+                      className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 shrink-0"
+                      title="Hapus program kerja"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={wp.description}
+                    onChange={(e) =>
+                      updateWorkingData((prev) => ({
+                        ...prev,
+                        workPrograms: (prev.workPrograms || []).map((x, j) =>
+                          j === idx ? { ...x, description: e.target.value } : x
+                        ),
+                      }))
+                    }
+                    placeholder="Deskripsi singkat tujuan & pelaksanaan program kerja..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
                 </div>
               ))}
             </div>
