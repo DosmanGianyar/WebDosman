@@ -178,6 +178,30 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function ExpandableReviewNote({ reviewedBy, note }: { reviewedBy?: string; note: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = note.length > 120;
+
+  return (
+    <div>
+      <strong>Catatan Revisi dari Admin ({reviewedBy || 'Admin'}):</strong>
+      <p className={`mt-1 whitespace-pre-line ${canExpand && !expanded ? 'line-clamp-3' : ''}`}>
+        {note}
+      </p>
+      {canExpand && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+          className="mt-1 text-[11px] font-bold text-amber-800 underline underline-offset-2 hover:text-amber-950"
+        >
+          {expanded ? 'Ringkas' : 'Baca selengkapnya'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function AdminDashboardClient({
   adminName,
   adminRole,
@@ -2352,10 +2376,7 @@ export default function AdminDashboardClient({
                             <div className="font-bold uppercase tracking-wide text-[11px] text-amber-800">
                               Perlu Revisi
                             </div>
-                            <div>
-                              <strong>Catatan Revisi dari Admin ({p.reviewedBy || 'Admin'}):</strong>{' '}
-                              {p.reviewNote}
-                            </div>
+                            <ExpandableReviewNote reviewedBy={p.reviewedBy} note={p.reviewNote} />
                             {isStudent && (
                               <button
                                 type="button"
