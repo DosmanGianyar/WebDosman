@@ -85,6 +85,7 @@ import {
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
 import { matchesAnyUnit, parseUnits } from '@/lib/simak';
 import { compressImageForUpload } from '@/lib/imageClient';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 const MAX_GALLERY_PHOTOS = 25;
 
@@ -389,7 +390,7 @@ export default function AdminDashboardClient({
   const [postUnit, setPostUnit] = useState(() => parseUnits(adminUnit)[0] || '');
   const [postEventStartDate, setPostEventStartDate] = useState(() => getTodayDateInput());
   const [postEventEndDate, setPostEventEndDate] = useState('');
-  const [postCover, setPostCover] = useState('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
+  const [postCover, setPostCover] = useState(DEFAULT_POST_COVER_IMAGE);
   const [postStatus, setPostStatus] = useState<'published' | 'pending' | 'draft'>(
     canApprove ? 'published' : 'pending'
   );
@@ -513,7 +514,7 @@ export default function AdminDashboardClient({
     setPostUnit(forAchievement ? osisUnits[0] || studentUnits[0] || '' : studentUnits[0] || '');
     setPostEventStartDate(getTodayDateInput());
     setPostEventEndDate('');
-    setPostCover('/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png');
+    setPostCover(DEFAULT_POST_COVER_IMAGE);
     setPostStatus(canApprove ? 'published' : 'pending');
     setPostContent('');
     setEditorKey((k) => k + 1);

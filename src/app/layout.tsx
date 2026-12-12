@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/cinzel';
 import './globals.css';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
       'Website Resmi SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti. Informasi berita, prestasi siswa, ekstrakurikuler, dan layanan digital sekolah.',
     images: [
       {
-        url: '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png',
+        url: DEFAULT_POST_COVER_IMAGE,
         alt: 'SMA Negeri 1 Gianyar (DOSMAN)',
       },
     ],
@@ -49,7 +50,7 @@ export const metadata: Metadata = {
     title: 'SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti',
     description:
       'Website Resmi SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti.',
-    images: ['/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'],
+    images: [DEFAULT_POST_COVER_IMAGE],
   },
 };
 
@@ -65,7 +66,7 @@ export default function RootLayout({
     alternateName: 'DOSMAN',
     url: SITE_URL,
     logo: `${SITE_URL}/images/logo-dosman.webp?v=3`,
-    image: `${SITE_URL}/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png`,
+    image: `${SITE_URL}${DEFAULT_POST_COVER_IMAGE}`,
     description:
       'Website Resmi SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti. Sekolah menengah atas negeri unggulan di Kabupaten Gianyar, Bali.',
     telephone: '(0361) 943034',

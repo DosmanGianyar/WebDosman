@@ -19,6 +19,7 @@ import {
 } from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
 import { getPosts, isAchievementCategory } from '@/lib/data';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 function slugify(input: string): string {
   return input
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
     const content = String(body.content || '').trim();
     const category = String(body.category || 'Berita').trim();
     const coverImage = String(
-      body.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
+      body.coverImage || DEFAULT_POST_COVER_IMAGE
     ).trim();
     const isApprover = canApproveContent(admin.role);
     const requestedStatus = String(body.status || '');

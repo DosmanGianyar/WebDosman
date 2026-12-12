@@ -9,6 +9,7 @@ import { parseEventDateInput } from '@/lib/eventDate';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { buildSimakApiUrl } from '@/lib/simak';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 interface SimakAchievementStudent {
   name: string;
@@ -44,7 +45,7 @@ interface SimakAchievementsPayload {
   achievements: SimakAchievementItem[];
 }
 
-const DEFAULT_COVER = '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+const DEFAULT_COVER = DEFAULT_POST_COVER_IMAGE;
 const MAX_ATTEMPTS = 3;
 const TIMEOUT_MS = 20_000;
 

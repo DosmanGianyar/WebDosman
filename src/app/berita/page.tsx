@@ -6,6 +6,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { getMenuTree, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 export const dynamic = 'force-dynamic';
 
@@ -119,7 +120,7 @@ export default async function BeritaListPage({
             >
               {filteredPosts.map((post) => {
                 const coverSrc =
-                  post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+                  post.coverImage || DEFAULT_POST_COVER_IMAGE;
                 return (
                 <article
                   key={post.id}

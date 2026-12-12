@@ -3,6 +3,7 @@ import path from 'path';
 import bcrypt from 'bcryptjs';
 import wpSeedRaw from '@/data/wp-seed.json';
 import { normalizeRole, type UserRole } from './roles';
+import { DEFAULT_POST_COVER_IMAGE } from './postDefaults';
 
 export interface LocalUserRecord {
   id: number;
@@ -195,7 +196,7 @@ function buildInitialStore(): LocalCmsStoreData {
     excerpt: p.excerpt || '',
     content: p.content || '',
     category: p.category || 'Berita',
-    coverImage: p.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png',
+    coverImage: p.coverImage || DEFAULT_POST_COVER_IMAGE,
     status: p.status || 'published',
     eventStartDate: null,
     eventEndDate: null,

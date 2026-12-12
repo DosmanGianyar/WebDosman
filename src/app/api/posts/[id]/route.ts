@@ -19,6 +19,7 @@ import {
   toDateInputValue,
 } from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
+import { DEFAULT_POST_COVER_IMAGE, getPostCoverImage } from '@/lib/postDefaults';
 
 const DELETE_CONFIRM_TEXT = 'delete artikel';
 
@@ -86,7 +87,9 @@ export async function GET(
     if (!post) {
       return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
     }
-    return NextResponse.json({ post });
+    return NextResponse.json({
+      post: { ...post, coverImage: getPostCoverImage(post.coverImage) },
+    });
   }
 
   const post = Number.isFinite(numId)
@@ -99,6 +102,7 @@ export async function GET(
   return NextResponse.json({
     post: {
       ...post,
+      coverImage: getPostCoverImage(post.coverImage),
       eventStartDate: post.eventStartDate ? post.eventStartDate.toISOString() : null,
       eventEndDate: post.eventEndDate ? post.eventEndDate.toISOString() : null,
       publishedAt: post.publishedAt.toISOString(),
@@ -208,7 +212,7 @@ export async function PUT(
         }
       }
       const coverImage = String(
-        body.coverImage || existing.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
+        body.coverImage || existing.coverImage || DEFAULT_POST_COVER_IMAGE
       ).trim();
       const requestedStatus = String(body.status || '');
       const allowedStatuses = ['published', 'draft', 'pending', 'rejected'];
@@ -362,7 +366,7 @@ export async function PUT(
       }
     }
     const coverImage = String(
-      body.coverImage || existing.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png'
+      body.coverImage || existing.coverImage || DEFAULT_POST_COVER_IMAGE
     ).trim();
     const requestedStatus = String(body.status || '');
     const allowedStatuses = ['published', 'draft', 'pending', 'rejected'];

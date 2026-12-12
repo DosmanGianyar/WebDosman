@@ -13,6 +13,7 @@ import {
 import { getHomeData } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { formatAgendaDateBadge, getUpcomingAgendas } from '@/lib/agendas';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 export const dynamic = 'force-dynamic';
 
@@ -395,7 +396,7 @@ export default async function HomePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
                 {achievementPosts.slice(0, 8).map((post) => {
                   const coverSrc =
-                    post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+                    post.coverImage || DEFAULT_POST_COVER_IMAGE;
                   return (
                     <article
                       key={post.id}
@@ -513,7 +514,7 @@ export default async function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
               {posts.slice(0, 8).map((post) => {
                 const coverSrc =
-                  post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+                  post.coverImage || DEFAULT_POST_COVER_IMAGE;
                 return (
                   <article
                     key={post.id}

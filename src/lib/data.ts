@@ -3,6 +3,7 @@ import { isAchievementCategory } from './categories';
 import { comparePostsByEventDate } from './eventDate';
 import { isLocalFallbackMode, readLocalStore } from './localStore';
 import { prisma } from './prisma';
+import { getPostCoverImage } from './postDefaults';
 
 export { isAchievementCategory };
 
@@ -288,7 +289,7 @@ export async function getPosts(options?: {
             : formatCleanPostExcerpt(r.excerpt, r.content, r.title),
           content: r.content,
           category: r.category,
-          coverImage: r.coverImage,
+          coverImage: getPostCoverImage(r.coverImage),
           status: r.status,
           eventStartDate: r.eventStartDate ? r.eventStartDate.toISOString() : null,
           eventEndDate: r.eventEndDate ? r.eventEndDate.toISOString() : null,
@@ -318,7 +319,7 @@ export async function getPosts(options?: {
       : formatCleanPostExcerpt(p.excerpt, p.content, p.title),
     content: p.content,
     category: p.category,
-    coverImage: p.coverImage,
+    coverImage: getPostCoverImage(p.coverImage),
     status: p.status,
     eventStartDate: p.eventStartDate ?? null,
     eventEndDate: p.eventEndDate ?? null,
@@ -367,7 +368,7 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           excerpt: r.excerpt,
           content: r.content,
           category: r.category,
-          coverImage: r.coverImage,
+          coverImage: getPostCoverImage(r.coverImage),
           status: r.status,
           eventStartDate: r.eventStartDate ? r.eventStartDate.toISOString() : null,
           eventEndDate: r.eventEndDate ? r.eventEndDate.toISOString() : null,

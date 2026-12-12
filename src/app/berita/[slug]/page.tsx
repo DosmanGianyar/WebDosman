@@ -12,6 +12,7 @@ import ShareArticleButtons from '@/components/ShareArticleButtons';
 import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
+import { getPostCoverImage } from '@/lib/postDefaults';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,7 @@ export async function generateMetadata({
   const description =
     (post.excerpt || '').trim() ||
     `Informasi resmi ${post.category} dari SMA Negeri 1 Gianyar (DOSMAN).`;
-  const coverUrl = post.coverImage || '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+  const coverUrl = getPostCoverImage(post.coverImage);
 
   return {
     title: `${post.title} — SMA Negeri 1 Gianyar`,
@@ -78,6 +79,7 @@ export default async function BeritaDetailPage({
     notFound();
   }
 
+  const coverImage = getPostCoverImage(post.coverImage);
   const isAchievement = isAchievementCategory(post.category);
   const [linkedGalleries, achievementCandidates] = await Promise.all([
     getGalleries({ postId: post.id }),
@@ -98,11 +100,9 @@ export default async function BeritaDetailPage({
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id';
   const postUrl = `${siteUrl}/berita/${post.slug}`;
-  const imageUrl = post.coverImage
-    ? post.coverImage.startsWith('http')
-      ? post.coverImage
-      : `${siteUrl}${post.coverImage.startsWith('/') ? '' : '/'}${post.coverImage}`
-    : `${siteUrl}/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png`;
+  const imageUrl = coverImage.startsWith('http')
+    ? coverImage
+    : `${siteUrl}${coverImage.startsWith('/') ? '' : '/'}${coverImage}`;
 
   const articleJsonLd = {
     '@context': 'https://schema.org',
@@ -179,25 +179,23 @@ export default async function BeritaDetailPage({
               </div>
             </div>
 
-            {post.coverImage && (
-              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] p-3 sm:p-5 flex items-center justify-center max-h-[540px]">
-                <img
-                  src={post.coverImage}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
-                />
-                <img
-                  src={post.coverImage}
-                  alt={post.title}
-                  className="relative z-10 max-h-[500px] max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06]"
-                />
-              </div>
-            )}
+            <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] p-3 sm:p-5 flex items-center justify-center max-h-[540px]">
+              <img
+                src={coverImage}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
+              />
+              <img
+                src={coverImage}
+                alt={post.title}
+                className="relative z-10 max-h-[500px] max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06]"
+              />
+            </div>
 
             {isAchievement ? (
               <AchievementArticleView html={post.content} />

@@ -44,6 +44,7 @@ import {
   getTodayDateInput,
   toDateInputValue,
 } from '@/lib/eventDate';
+import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 
 type ContentStatus = 'draft' | 'pending' | 'published';
 type PreviewMode = 'edit' | 'preview';
@@ -72,7 +73,7 @@ interface ContentEditorClientProps {
   defaultCategory?: string;
 }
 
-const DEFAULT_COVER = '/uploads/2025/06/SMAN-1-GIANYAR-2-scaled.png';
+const DEFAULT_COVER = DEFAULT_POST_COVER_IMAGE;
 
 const CONTENT_TEMPLATES: Array<{
   id: string;
