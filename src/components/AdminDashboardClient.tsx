@@ -1468,91 +1468,106 @@ export default function AdminDashboardClient({
             aria-label="Navigasi CMS Admin"
             className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-sm space-y-2.5"
           >
-            {/* Baris 1: Grup Utama */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {adminNavGroups.map((group) => {
-                const GroupIcon = group.icon;
-                const isGroupActive = activeNavGroup.id === group.id;
-                return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => {
-                      if (!isGroupActive) {
-                        const defaultTab =
-                          group.id === 'publikasi' && pendingTotal === 0
-                            ? 'posts'
-                            : group.tabs[0].id;
-                        switchTab(defaultTab);
-                      }
-                    }}
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border ${
-                      isGroupActive
-                        ? 'bg-[#16163f] text-white border-[#16163f] shadow-sm'
-                        : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100 hover:border-slate-300'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0 truncate">
-                      <GroupIcon
-                        className={`w-4 h-4 shrink-0 ${
-                          isGroupActive ? 'text-[#d3b574]' : 'text-[#058fd3]'
-                        }`}
-                      />
-                      <span className="truncate">{group.label}</span>
-                    </span>
-                    {group.badgeCount > 0 && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
-                          isGroupActive
-                            ? 'bg-amber-400 text-[#16163f]'
-                            : 'bg-amber-100 text-amber-800 border border-amber-300'
-                        }`}
-                      >
-                        {group.badgeCount}
+            <div className="space-y-1.5">
+              <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
+                Menu Utama: Pilih Grup
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {adminNavGroups.map((group) => {
+                  const GroupIcon = group.icon;
+                  const isGroupActive = activeNavGroup.id === group.id;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isGroupActive) {
+                          const defaultTab =
+                            group.id === 'publikasi' && pendingTotal === 0
+                              ? 'posts'
+                              : group.tabs[0].id;
+                          switchTab(defaultTab);
+                        }
+                      }}
+                      className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border ${
+                        isGroupActive
+                          ? 'bg-[#16163f] text-white border-[#16163f] shadow-sm'
+                          : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                        <GroupIcon
+                          className={`w-4 h-4 shrink-0 ${
+                            isGroupActive ? 'text-[#d3b574]' : 'text-[#058fd3]'
+                          }`}
+                        />
+                        <span className="truncate">{group.label}</span>
                       </span>
-                    )}
-                  </button>
-                );
-              })}
+                      {group.badgeCount > 0 && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                            isGroupActive
+                              ? 'bg-amber-400 text-[#16163f]'
+                              : 'bg-amber-100 text-amber-800 border border-amber-300'
+                          }`}
+                        >
+                          {group.badgeCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Baris 2: Sub-Menu dari Grup Aktif */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-              {activeNavGroup.tabs.map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
-                const highlightPending = item.id === 'moderation' && pendingTotal > 0;
-                const isAch = item.id === 'achievements';
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => switchTab(item.id)}
-                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
-                      active
-                        ? isAch
-                          ? 'bg-amber-50 text-amber-900 border border-amber-300 shadow-xs'
-                          : 'bg-sky-50 text-[#015F91] border border-sky-200 shadow-xs'
-                        : highlightPending
-                          ? 'bg-amber-50/70 text-amber-900 border border-amber-200 hover:bg-amber-100'
-                          : 'text-slate-600 hover:bg-slate-100 border border-transparent'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-4 h-4 ${
+            <div className="border-t border-slate-200 pt-2.5">
+              <div className="mb-1.5 flex items-center gap-2 px-1">
+                <span className="h-4 w-1 rounded-full bg-[#058fd3]" />
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#058fd3]">
+                  Submenu
+                </span>
+                <span className="text-[10px] text-slate-400">dari</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                  {activeNavGroup.label}
+                </span>
+              </div>
+              <div className="ml-1 flex flex-wrap items-center gap-1.5 rounded-xl border-l-2 border-[#058fd3]/40 bg-slate-50/80 p-2">
+                {activeNavGroup.tabs.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  const highlightPending = item.id === 'moderation' && pendingTotal > 0;
+                  const isAch = item.id === 'achievements';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => switchTab(item.id)}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
                         active
                           ? isAch
-                            ? 'text-amber-700'
-                            : 'text-[#058fd3]'
-                          : isAch
-                            ? 'text-amber-600'
-                            : 'text-slate-400'
+                            ? 'bg-amber-50 text-amber-900 border border-amber-300 shadow-xs'
+                            : 'bg-sky-50 text-[#015F91] border border-sky-200 shadow-xs'
+                          : highlightPending
+                            ? 'bg-amber-50/70 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                            : 'text-slate-600 hover:bg-white border border-transparent'
                       }`}
-                    />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+                    >
+                      <Icon
+                        className={`w-4 h-4 ${
+                          active
+                            ? isAch
+                              ? 'text-amber-700'
+                              : 'text-[#058fd3]'
+                            : isAch
+                              ? 'text-amber-600'
+                              : 'text-slate-400'
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </nav>
         ) : (
