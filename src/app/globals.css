@@ -366,6 +366,41 @@
   font-size: 1.15rem !important;
 }
 
+.wp-content h4,
+.dosman-page-content h4 {
+  font-size: 1.05rem !important;
+}
+
+.wp-content mark,
+.dosman-page-content mark {
+  background-color: #fef08a !important;
+  color: #0f172a !important;
+  padding: 0.05rem 0.25rem;
+  border-radius: 0.25rem;
+}
+
+.dosman-page-content a,
+.dosman-page-content a span {
+  color: #058fd3 !important;
+}
+
+.wp-content hr,
+.dosman-page-content hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 1.75rem 0;
+}
+
+.wp-content td p,
+.wp-content th p,
+.dosman-page-content td p,
+.dosman-page-content th p {
+  margin-bottom: 0 !important;
+  text-align: left;
+  line-height: 1.55 !important;
+  font-size: 0.925rem !important;
+}
+
 .dosman-page-content strong,
 .dosman-page-content b {
   color: #0f172a !important;
