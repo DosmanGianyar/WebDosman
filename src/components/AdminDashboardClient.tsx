@@ -230,7 +230,7 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'returned' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [postSearch, setPostSearch] = useState('');
   const [achievementSearch, setAchievementSearch] = useState('');
@@ -1048,6 +1048,9 @@ export default function AdminDashboardClient({
   );
 
   const pendingPosts = visiblePosts.filter((p) => p.status === 'pending');
+  const returnedPosts = visiblePosts.filter(
+    (p) => p.status === 'rejected' && p.authorName !== 'SIMAK DOSMAN'
+  );
   const pendingGalleries = visibleGalleries.filter((g) => g.status === 'pending');
   const pendingTotal = pendingPosts.length + pendingGalleries.length;
 
@@ -1093,6 +1096,11 @@ export default function AdminDashboardClient({
             id: 'moderation' as const,
             label: `Antrean Persetujuan (${pendingTotal})`,
             icon: ShieldCheck,
+          },
+          {
+            id: 'returned' as const,
+            label: `Dikembalikan (${returnedPosts.length})`,
+            icon: RotateCcw,
           },
           {
             id: 'posts' as const,
@@ -1146,6 +1154,7 @@ export default function AdminDashboardClient({
     ],
     [
       pendingTotal,
+      returnedPosts.length,
       regularPosts.length,
       achievementPosts.length,
       visibleGalleries.length,
@@ -1169,6 +1178,11 @@ export default function AdminDashboardClient({
           id: 'moderation' as const,
           label: `Antrean Persetujuan (${pendingTotal})`,
           icon: ShieldCheck,
+        },
+        {
+          id: 'returned' as const,
+          label: `Dikembalikan (${returnedPosts.length})`,
+          icon: RotateCcw,
         },
       ]
       : []),
@@ -1204,7 +1218,7 @@ export default function AdminDashboardClient({
   const allowedTabIds = useMemo(() => {
     const ids: Array<typeof tab> = ['posts', 'gallery'];
     if (canCreateAchievement) ids.push('achievements');
-    if (canApprove) ids.push('moderation');
+    if (canApprove) ids.push('moderation', 'returned');
     if (isGlobalAdmin) {
       ids.push('pages', 'staff', 'ekstra', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
     } else {
@@ -1784,6 +1798,74 @@ export default function AdminDashboardClient({
               )}
             </div>
           </div>
+        )}
+
+        {tab === 'returned' && canApprove && (
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#16163f]">
+                  Artikel Dikembalikan ke Siswa ({returnedPosts.length})
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Artikel dengan catatan revisi yang menunggu diperbaiki dan diajukan ulang oleh siswa.
+                </p>
+              </div>
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                Perlu Revisi: {returnedPosts.length}
+              </span>
+            </div>
+
+            {returnedPosts.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center">
+                <p className="text-sm font-semibold text-slate-700">
+                  Belum ada artikel yang dikembalikan ke siswa.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {returnedPosts.map((post) => (
+                  <article key={post.id} className="space-y-3 p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        {post.coverImage && (
+                          <img
+                            src={post.coverImage}
+                            alt=""
+                            className="h-14 w-20 shrink-0 rounded-lg bg-slate-100 object-cover"
+                          />
+                        )}
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-[#058fd3]">{post.category}</span>
+                            <StatusBadge status={post.status} />
+                          </div>
+                          <h3 className="font-bold text-sm text-[#16163f]">{post.title}</h3>
+                          <p className="text-xs text-slate-500">
+                            Pengirim: <strong>{post.authorName || 'Kontributor'}</strong>
+                            {post.unit ? <> | Unit: <strong>{post.unit}</strong></> : null}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setReviewingPost(post)}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#16163f] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#058fd3]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Review &amp; Edit
+                      </button>
+                    </div>
+                    {post.reviewNote && (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-950">
+                        <ExpandableReviewNote reviewedBy={post.reviewedBy} note={post.reviewNote} />
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
         {/* TAB 1 & ACHIEVEMENTS: BERITA & KONTEN / PRESTASI SISWA */}
