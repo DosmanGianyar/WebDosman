@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Calendar, Search, ArrowRight, Newspaper, Trophy } from 'lucide-react';
+import { Calendar, Search, ArrowRight, Newspaper, Trophy, Award } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { getMenuTree, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
@@ -154,18 +154,37 @@ export default async function BeritaListPage({
                 const coverSrc =
                   post.coverImage || DEFAULT_POST_COVER_IMAGE;
                 const orgMeta = getPostOrgBadgeMeta(post);
+                const isCurated = Boolean(post.isCurated) && isAchievementCategory(post.category);
                 return (
                 <article
                   key={post.id}
-                  className={`group bg-white rounded-xl border overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col ${
-                    orgMeta ? orgMeta.cardBorderClass : 'border-slate-200 hover:border-[#058fd3]'
+                  className={`group rounded-xl border overflow-hidden transition-all flex flex-col ${
+                    isCurated
+                      ? 'bg-gradient-to-b from-[#FFFDF5] via-white to-white border-amber-300/95 ring-1 ring-amber-200/70 shadow-[0_12px_30px_-10px_rgba(212,175,55,0.28)] hover:shadow-lg hover:border-amber-400'
+                      : orgMeta
+                        ? `bg-white shadow-sm hover:shadow-md ${orgMeta.cardBorderClass}`
+                        : 'bg-white border-slate-200 hover:border-[#058fd3] shadow-sm hover:shadow-md'
                   }`}
                 >
-                  {orgMeta && <div aria-hidden="true" className={orgMeta.topBarClass} />}
+                  {isCurated ? (
+                    <div aria-hidden="true" className="h-1.5 w-full bg-gradient-to-r from-[#0B1F3A] via-[#D4AF37] to-[#F59E0B]" />
+                  ) : orgMeta ? (
+                    <div aria-hidden="true" className={orgMeta.topBarClass} />
+                  ) : null}
                   <Link
                     href={`/berita/${post.slug}`}
-                    className="relative h-64 sm:h-72 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3 flex items-center justify-center"
+                    className={`relative h-64 sm:h-72 w-full overflow-hidden border-b p-3 flex items-center justify-center ${
+                      isCurated
+                        ? 'bg-gradient-to-br from-[#FFF6D6] via-[#FFFDF5] to-[#EEF5FF] border-amber-200/70'
+                        : 'bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-slate-100'
+                    }`}
                   >
+                    {isCurated && (
+                      <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[10px] font-extrabold tracking-wide shadow-md">
+                        <Award className="w-3 h-3 text-[#F59E0B] shrink-0" />
+                        <span>Kurasi Puspresnas</span>
+                      </span>
+                    )}
                     <img
                       src={coverSrc}
                       alt=""

@@ -37,6 +37,8 @@ interface SimakAchievementItem {
   photo_url?: string | null;
   photos?: Array<{ key?: string | null; url?: string | null }>;
   photo_urls?: string[];
+  is_curated?: boolean;
+  curation_status?: string | null;
 }
 
 interface SimakAchievementsPayload {
@@ -430,6 +432,7 @@ export async function POST(req: Request) {
         }
 
         const article = buildAchievementArticle(item);
+        const isCurated = Boolean(item.is_curated || item.curation_status === 'curated');
         const parsedDate = parseEventDateInput(item.achievement_date);
         const eventStartIso = parsedDate ? parsedDate.toISOString() : null;
         const publishedIso = eventStartIso || existing?.publishedAt || nowIso;
@@ -447,6 +450,7 @@ export async function POST(req: Request) {
           existing.publishedAt = publishedIso;
           existing.externalSource = 'simak';
           existing.simakPhotoKey = nextPhotoKey;
+          existing.isCurated = isCurated;
           existing.updatedAt = nowIso;
           updated++;
         } else {
@@ -471,6 +475,7 @@ export async function POST(req: Request) {
             externalSource: 'simak',
             externalId: extId,
             simakPhotoKey: nextPhotoKey,
+            isCurated,
             createdAt: nowIso,
             updatedAt: nowIso,
           });
@@ -505,6 +510,7 @@ export async function POST(req: Request) {
         coverImage: true,
         externalId: true,
         simakPhotoKey: true,
+        isCurated: true,
         publishedAt: true,
       },
     });
@@ -549,6 +555,7 @@ export async function POST(req: Request) {
       }
 
       const article = buildAchievementArticle(item);
+      const isCurated = Boolean(item.is_curated || item.curation_status === 'curated');
       const parsedDate = parseEventDateInput(item.achievement_date);
       const publishedAt = parsedDate || existing?.publishedAt || syncedAt;
 
@@ -566,6 +573,7 @@ export async function POST(req: Request) {
           existing.coverImage === nextCover &&
           existing.unit === article.unit &&
           existing.simakPhotoKey === nextPhotoKey &&
+          Boolean(existing.isCurated) === isCurated &&
           sameDateValue(existing.eventStartDate, parsedDate);
 
         if (unchanged) {
@@ -588,6 +596,7 @@ export async function POST(req: Request) {
               publishedAt,
               externalSource: 'simak',
               simakPhotoKey: nextPhotoKey,
+              isCurated,
             },
           });
           updated++;
@@ -613,6 +622,7 @@ export async function POST(req: Request) {
             externalSource: 'simak',
             externalId: extId,
             simakPhotoKey: nextPhotoKey,
+            isCurated,
           },
           select: { id: true },
         });

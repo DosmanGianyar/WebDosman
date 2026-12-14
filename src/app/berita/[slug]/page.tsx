@@ -2,7 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Calendar, Tag } from 'lucide-react';
+import { ArrowLeft, Calendar, Tag, Award } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
@@ -164,6 +164,12 @@ export default async function BeritaDetailPage({
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
+                {Boolean(post.isCurated) && isAchievement && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-3 py-1 font-extrabold tracking-wide shadow-xs">
+                    <Award className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                    <span>Terkurasi Puspresnas</span>
+                  </span>
+                )}
                 {orgMeta && (
                   <span className={orgMeta.badgeClass}>
                     <span aria-hidden="true" className={orgMeta.dotClass} />

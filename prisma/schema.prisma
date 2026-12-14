@@ -72,6 +72,7 @@ model Post {
   externalSource String        @default("")
   externalId     String?       @unique
   simakPhotoKey  String        @default("")
+  isCurated      Boolean       @default(false)
   galleries      GalleryItem[]
 
   @@index([status, publishedAt])

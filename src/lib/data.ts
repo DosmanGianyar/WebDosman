@@ -33,6 +33,7 @@ export interface PostDTO {
   reviewedAt?: string | null;
   createdAt?: string;
   unit?: string;
+  isCurated?: boolean;
 }
 
 export interface PageDTO {
@@ -302,6 +303,7 @@ export async function getPosts(options?: {
           reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
           createdAt: r.createdAt.toISOString(),
           unit: (r as typeof r & { unit?: string }).unit || '',
+          isCurated: Boolean((r as typeof r & { isCurated?: boolean }).isCurated),
         }));
         mapped.sort(comparePostsByEventDate);
         return mapped.slice(0, limit);
@@ -332,6 +334,7 @@ export async function getPosts(options?: {
     reviewedAt: p.reviewedAt ?? null,
     createdAt: p.createdAt,
     unit: p.unit,
+    isCurated: Boolean((p as typeof p & { isCurated?: boolean }).isCurated),
   }));
   if (!options?.includeDrafts) {
     items = items.filter((i) => i.status === 'published');
@@ -381,6 +384,7 @@ export async function getPostBySlug(slug: string): Promise<PostDTO | null> {
           reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
           createdAt: r.createdAt.toISOString(),
           unit: (r as typeof r & { unit?: string }).unit || '',
+          isCurated: Boolean((r as typeof r & { isCurated?: boolean }).isCurated),
         };
       }
     } catch {

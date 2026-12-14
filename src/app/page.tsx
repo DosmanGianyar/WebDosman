@@ -398,19 +398,38 @@ export default async function HomePage() {
                 {achievementPosts.slice(0, 8).map((post) => {
                   const coverSrc =
                     post.coverImage || DEFAULT_POST_COVER_IMAGE;
+                  const isCurated = Boolean(post.isCurated);
                   return (
                     <article
                       key={post.id}
-                      className="group bg-white rounded-2xl border border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(212,175,55,0.22)] hover:border-brand-gold/60 transition-all duration-300 overflow-hidden flex flex-col"
+                      className={`group rounded-2xl border transition-all duration-300 overflow-hidden flex flex-col hover:-translate-y-1.5 ${
+                        isCurated
+                          ? 'bg-gradient-to-b from-[#FFFDF5] via-white to-white border-amber-300/95 ring-1 ring-amber-200/70 shadow-[0_14px_36px_-12px_rgba(212,175,55,0.28)] hover:shadow-[0_24px_48px_-12px_rgba(212,175,55,0.38)] hover:border-amber-400'
+                          : 'bg-white border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:shadow-[0_22px_44px_-12px_rgba(212,175,55,0.22)] hover:border-brand-gold/60'
+                      }`}
                     >
                       <div
                         aria-hidden="true"
-                        className="h-1 w-full bg-gradient-to-r from-brand-gold-dark via-brand-gold to-brand-blue"
+                        className={
+                          isCurated
+                            ? 'h-1.5 w-full bg-gradient-to-r from-[#0B1F3A] via-[#D4AF37] to-[#F59E0B]'
+                            : 'h-1 w-full bg-gradient-to-r from-brand-gold-dark via-brand-gold to-brand-blue'
+                        }
                       />
                       <Link
                         href={`/berita/${post.slug}`}
-                        className="relative h-56 sm:h-60 w-full overflow-hidden bg-gradient-to-br from-[#FFF9EB] via-[#F6FAFF] to-[#EDF5FF] border-b border-slate-100 p-3 flex items-center justify-center"
+                        className={`relative h-56 sm:h-60 w-full overflow-hidden border-b p-3 flex items-center justify-center ${
+                          isCurated
+                            ? 'bg-gradient-to-br from-[#FFF6D6] via-[#FFFDF5] to-[#EEF5FF] border-amber-200/70'
+                            : 'bg-gradient-to-br from-[#FFF9EB] via-[#F6FAFF] to-[#EDF5FF] border-slate-100'
+                        }`}
                       >
+                        {isCurated && (
+                          <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[10px] font-extrabold tracking-wide shadow-md">
+                            <Award className="w-3 h-3 text-[#F59E0B] shrink-0" />
+                            <span>Kurasi Puspresnas</span>
+                          </span>
+                        )}
                         <img
                           src={coverSrc}
                           alt=""
