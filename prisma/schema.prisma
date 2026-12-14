@@ -9,6 +9,7 @@ datasource db {
 
 model AdminUser {
   id             Int       @id @default(autoincrement())
+  
   username       String    @unique
   name           String
   passwordHash   String
@@ -153,14 +154,29 @@ model StaffProfile {
   source        String    @default("manual")
   simakUserId   String?   @unique
   simakPhotoKey String    @default("")
-  birthYear     Int?
+    birthYear     Int?
   sortOrder     Int       @default(0)
   retiredAt     DateTime?
   lastSyncedAt  DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  /// Pangkat / golongan ruang, mis. "Pembina (IV/a)". Sumber: users.rank_grade di SIMAK.
+  rankGrade        String    @default("")
+  /// Angka golongan hasil normalisasi (1..17) untuk pengurutan DUK. 0 = tidak diketahui.
+  rankGradeOrder   Int       @default(0)
+  /// Status kepegawaian: PNS / PPPK / Guru Tetap / Honorer / dst.
+  employmentStatus String    @default("")
+    /// TMT (Terhitung Mulai Tanggal) mulai bertugas. DUK: TMT lebih awal tampil lebih dulu.
+  tmtDate          DateTime?
+  /// Jabatan struktural/fungsional, mis. "Kepala Sekolah", "Wakil Kepala Sekolah".
+  position         String    @default("")
+  /// Prioritas struktural hasil normalisasi (1 = Kepala Sekolah). 999 = tanpa jabatan.
+  positionOrder    Int       @default(999)
+
   @@index([category, status, sortOrder])
+  @@index([category, status, rankGradeOrder, tmtDate])
+  @@index([category, status, positionOrder])
 }
 
 model ExtracurricularItem {

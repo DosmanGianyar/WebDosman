@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/auth';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { getStaffProfiles, type StaffCategory, type StaffStatus } from '@/lib/staff';
+import { parsePositionOrder, parseRankGradeOrder, parseTmtDate } from '@/lib/duk';
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -39,6 +40,14 @@ export async function POST(req: Request) {
       body.status === 'pensiun' ? 'pensiun' : body.status === 'mutasi' ? 'mutasi' : 'aktif';
     const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Math.round(Number(body.sortOrder)) : 0;
 
+    // --- Data DUK ---
+    const rankGrade = String(body.rankGrade || '').trim();
+    const rankGradeOrder = parseRankGradeOrder(rankGrade);
+    const employmentStatus = String(body.employmentStatus || '').trim();
+    const tmtDate = parseTmtDate(body.tmtDate);
+    const position = String(body.position || '').trim();
+    const positionOrder = parsePositionOrder(position, category);
+
     if (!name) {
       return NextResponse.json({ error: 'Nama wajib diisi' }, { status: 400 });
     }
@@ -59,6 +68,12 @@ export async function POST(req: Request) {
         simakUserId: null,
         simakPhotoKey: '',
         sortOrder,
+        rankGrade,
+        rankGradeOrder,
+        employmentStatus,
+        tmtDate: tmtDate ? tmtDate.toISOString() : null,
+        position,
+        positionOrder,
         retiredAt: status === 'aktif' ? null : now,
         lastSyncedAt: null,
         createdAt: now,
@@ -80,6 +95,12 @@ export async function POST(req: Request) {
         status,
         source: 'manual',
         sortOrder,
+        rankGrade,
+        rankGradeOrder,
+        employmentStatus,
+        tmtDate,
+        position,
+        positionOrder,
         retiredAt: status === 'aktif' ? null : new Date(),
       },
     });
@@ -88,6 +109,7 @@ export async function POST(req: Request) {
       {
         staff: {
           ...created,
+          tmtDate: created.tmtDate ? created.tmtDate.toISOString() : null,
           retiredAt: created.retiredAt ? created.retiredAt.toISOString() : null,
           lastSyncedAt: created.lastSyncedAt ? created.lastSyncedAt.toISOString() : null,
           createdAt: created.createdAt.toISOString(),

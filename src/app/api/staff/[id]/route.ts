@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/auth';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import type { StaffCategory, StaffStatus } from '@/lib/staff';
+import { parsePositionOrder, parseRankGradeOrder, parseTmtDate } from '@/lib/duk';
 
 export async function PATCH(
   req: Request,
@@ -39,6 +40,18 @@ export async function PATCH(
         ? Math.round(Number(body.sortOrder))
         : undefined;
 
+    // --- Data DUK ---
+    const rankGrade = body.rankGrade !== undefined ? String(body.rankGrade).trim() : undefined;
+    const employmentStatus =
+      body.employmentStatus !== undefined ? String(body.employmentStatus).trim() : undefined;
+    const position = body.position !== undefined ? String(body.position).trim() : undefined;
+    const tmtDate =
+      body.tmtDate !== undefined ? parseTmtDate(body.tmtDate) : undefined;
+
+    // Angka golongan diturunkan ulang bila sumbernya berubah
+    const rankGradeOrder =
+      rankGrade !== undefined ? parseRankGradeOrder(rankGrade) : undefined;
+
     if (name !== undefined && !name) {
       return NextResponse.json({ error: 'Nama tidak boleh kosong' }, { status: 400 });
     }
@@ -52,6 +65,10 @@ export async function PATCH(
       const current = list[idx];
       const now = new Date().toISOString();
       const nextStatus = status ?? current.status;
+      const nextPositionOrder =
+        position !== undefined || category !== undefined
+          ? parsePositionOrder(position ?? current.position, category ?? current.category)
+          : undefined;
       const updated = {
         ...current,
         ...(name !== undefined ? { name } : {}),
@@ -60,6 +77,11 @@ export async function PATCH(
         ...(servicePeriod !== undefined ? { servicePeriod } : {}),
         ...(photoUrl !== undefined ? { photoUrl } : {}),
         ...(sortOrder !== undefined ? { sortOrder } : {}),
+        ...(rankGrade !== undefined ? { rankGrade, rankGradeOrder } : {}),
+        ...(employmentStatus !== undefined ? { employmentStatus } : {}),
+        ...(tmtDate !== undefined ? { tmtDate: tmtDate ? tmtDate.toISOString() : null } : {}),
+        ...(position !== undefined ? { position } : {}),
+        ...(nextPositionOrder !== undefined ? { positionOrder: nextPositionOrder } : {}),
         status: nextStatus,
         retiredAt:
           nextStatus === 'aktif'
@@ -81,6 +103,13 @@ export async function PATCH(
     const currentStatus: StaffStatus =
       existing.status === 'pensiun' ? 'pensiun' : existing.status === 'mutasi' ? 'mutasi' : 'aktif';
     const nextStatus = status ?? currentStatus;
+    const nextPositionOrder =
+      position !== undefined || category !== undefined
+        ? parsePositionOrder(
+            position ?? existing.position,
+            category ?? (existing.category === 'pegawai' ? 'pegawai' : 'guru')
+          )
+        : undefined;
     const updated = await prisma.staffProfile.update({
       where: { id },
       data: {
@@ -90,6 +119,11 @@ export async function PATCH(
         ...(servicePeriod !== undefined ? { servicePeriod } : {}),
         ...(photoUrl !== undefined ? { photoUrl } : {}),
         ...(sortOrder !== undefined ? { sortOrder } : {}),
+        ...(rankGrade !== undefined ? { rankGrade, rankGradeOrder } : {}),
+        ...(employmentStatus !== undefined ? { employmentStatus } : {}),
+        ...(tmtDate !== undefined ? { tmtDate } : {}),
+        ...(position !== undefined ? { position } : {}),
+        ...(nextPositionOrder !== undefined ? { positionOrder: nextPositionOrder } : {}),
         status: nextStatus,
         retiredAt:
           nextStatus === 'aktif'
@@ -101,6 +135,7 @@ export async function PATCH(
     return NextResponse.json({
       staff: {
         ...updated,
+        tmtDate: updated.tmtDate ? updated.tmtDate.toISOString() : null,
         retiredAt: updated.retiredAt ? updated.retiredAt.toISOString() : null,
         lastSyncedAt: updated.lastSyncedAt ? updated.lastSyncedAt.toISOString() : null,
         createdAt: updated.createdAt.toISOString(),

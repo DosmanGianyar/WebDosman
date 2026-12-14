@@ -1,8 +1,15 @@
 import { prisma } from './prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore, type LocalStaffRecord } from './localStore';
+import {
+  compareStaffDuk,
+  parsePositionOrder,
+  parseRankGradeOrder,
+  resolvePositionOrderValue,
+  type StaffCategory,
+} from './duk';
 import wpSeedRaw from '@/data/wp-seed.json';
 
-export type StaffCategory = 'guru' | 'pegawai';
+export type { StaffCategory };
 export type StaffStatus = 'aktif' | 'pensiun' | 'mutasi';
 export type StaffSource = 'simak' | 'manual';
 
@@ -19,6 +26,18 @@ export interface StaffProfileDTO {
   simakPhotoKey: string;
   birthYear: number | null;
   sortOrder: number;
+  /** Pangkat / golongan ruang, mis. "Pembina (IV/a)". */
+  rankGrade: string;
+  /** Angka golongan hasil normalisasi 1..17 (0 = tidak diketahui). */
+  rankGradeOrder: number;
+  /** Status kepegawaian: PNS / PPPK / Guru Tetap / Honorer / dst. */
+  employmentStatus: string;
+  /** TMT mulai bertugas (ISO string) atau null. */
+  tmtDate: string | null;
+  /** Jabatan struktural, mis. "Kepala Sekolah". */
+  position: string;
+  /** Prioritas struktural (1 = Kepala Sekolah, 999 = tanpa jabatan). */
+  positionOrder: number;
   retiredAt: string | null;
   lastSyncedAt: string | null;
   createdAt: string;
@@ -125,25 +144,27 @@ export function parseBirthYear(value: unknown): number | null {
   return n;
 }
 
+/**
+ * Komparator profil staf. Mendelegasikan ke aturan DUK terpusat:
+ * kategori → jabatan struktural → golongan → TMT → usia → urutan manual → nama.
+ */
 export function compareStaffProfiles(
-  a: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'>,
-  b: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'>
+  a: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'> &
+    Partial<
+      Pick<
+        StaffProfileDTO,
+        'position' | 'positionOrder' | 'rankGrade' | 'rankGradeOrder' | 'tmtDate' | 'sortOrder'
+      >
+    >,
+  b: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'> &
+    Partial<
+      Pick<
+        StaffProfileDTO,
+        'position' | 'positionOrder' | 'rankGrade' | 'rankGradeOrder' | 'tmtDate' | 'sortOrder'
+      >
+    >
 ): number {
-  const catA = a.category === 'guru' ? 0 : 1;
-  const catB = b.category === 'guru' ? 0 : 1;
-  if (catA !== catB) return catA - catB;
-
-  const yearA = typeof a.birthYear === 'number' ? a.birthYear : null;
-  const yearB = typeof b.birthYear === 'number' ? b.birthYear : null;
-  if (yearA !== null && yearB !== null) {
-    if (yearA !== yearB) return yearA - yearB;
-  } else if (yearA !== null) {
-    return -1;
-  } else if (yearB !== null) {
-    return 1;
-  }
-
-  return a.name.localeCompare(b.name, 'id', { sensitivity: 'base' });
+  return compareStaffDuk(a, b);
 }
 
 function mapPrismaRow(row: {
@@ -159,6 +180,12 @@ function mapPrismaRow(row: {
   simakPhotoKey: string;
   birthYear: number | null;
   sortOrder: number;
+  rankGrade: string;
+  rankGradeOrder: number;
+  employmentStatus: string;
+  tmtDate: Date | null;
+  position: string;
+  positionOrder: number;
   retiredAt: Date | null;
   lastSyncedAt: Date | null;
   createdAt: Date;
@@ -166,10 +193,13 @@ function mapPrismaRow(row: {
 }): StaffProfileDTO {
   const status: StaffStatus =
     row.status === 'pensiun' ? 'pensiun' : row.status === 'mutasi' ? 'mutasi' : 'aktif';
+  const category: StaffCategory = row.category === 'pegawai' ? 'pegawai' : 'guru';
+  const rankGrade = row.rankGrade || '';
+
   return {
     id: row.id,
     name: row.name,
-    category: row.category === 'pegawai' ? 'pegawai' : 'guru',
+    category,
     subject: row.subject || '',
     servicePeriod: row.servicePeriod || '',
     photoUrl: row.photoUrl || '',
@@ -179,6 +209,12 @@ function mapPrismaRow(row: {
     simakPhotoKey: row.simakPhotoKey || '',
     birthYear: row.birthYear ?? null,
     sortOrder: row.sortOrder ?? 0,
+    rankGrade,
+    rankGradeOrder: row.rankGradeOrder || parseRankGradeOrder(rankGrade),
+    employmentStatus: row.employmentStatus || '',
+    tmtDate: row.tmtDate ? row.tmtDate.toISOString() : null,
+    position: row.position || '',
+    positionOrder: resolvePositionOrderValue(row.position, row.positionOrder, category),
     retiredAt: row.retiredAt ? row.retiredAt.toISOString() : null,
     lastSyncedAt: row.lastSyncedAt ? row.lastSyncedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
@@ -205,6 +241,12 @@ export async function ensureLegacyStaffSeeded(): Promise<void> {
         simakPhotoKey: '',
         birthYear: null,
         sortOrder: item.sortOrder,
+        rankGrade: '',
+        rankGradeOrder: 0,
+        employmentStatus: '',
+        tmtDate: null,
+        position: '',
+        positionOrder: parsePositionOrder('', item.category),
         retiredAt: null,
         lastSyncedAt: null,
         createdAt: now,
@@ -237,6 +279,7 @@ export async function ensureLegacyStaffSeeded(): Promise<void> {
         simakPhotoKey: '',
         birthYear: null,
         sortOrder: item.sortOrder,
+        positionOrder: parsePositionOrder('', item.category),
       })),
     });
   } catch (err) {
@@ -259,9 +302,15 @@ export async function getStaffProfiles(options?: {
     if (options?.status) {
       list = list.filter((s) => s.status === options.status);
     }
-    const normalized = list.map((s) => ({
+    const normalized: StaffProfileDTO[] = list.map((s) => ({
       ...s,
       birthYear: s.birthYear ?? null,
+      rankGrade: s.rankGrade ?? '',
+      rankGradeOrder: s.rankGradeOrder ?? 0,
+      employmentStatus: s.employmentStatus ?? '',
+      tmtDate: s.tmtDate ?? null,
+      position: s.position ?? '',
+      positionOrder: resolvePositionOrderValue(s.position, s.positionOrder, s.category),
     }));
     normalized.sort(compareStaffProfiles);
     return normalized;

@@ -353,6 +353,12 @@ export default function StaffDirectoryClient({
                   </p>
                 )}
 
+                {person.position && (
+                  <span className="rounded-full bg-brand-blue/10 text-brand-blue-dark px-2.5 py-0.5 text-[11px] font-semibold">
+                    {person.position}
+                  </span>
+                )}
+
                 {person.servicePeriod && (
                   <div className="inline-flex items-center justify-center gap-1 rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-[11px] font-medium mt-0.5">
                     <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
@@ -405,6 +411,17 @@ export default function StaffDirectoryClient({
               {lightboxItem.subject && (
                 <p className="text-sm text-brand-blue-dark font-medium">
                   {lightboxItem.subject}
+                </p>
+              )}
+              {lightboxItem.position && (
+                <p className="text-xs font-semibold text-slate-700">
+                  {lightboxItem.position}
+                </p>
+              )}
+              {lightboxItem.rankGrade && (
+                <p className="text-xs text-slate-500">
+                  Pangkat / Golongan: <strong>{lightboxItem.rankGrade}</strong>
+                  {lightboxItem.employmentStatus ? ` • ${lightboxItem.employmentStatus}` : ''}
                 </p>
               )}
               {lightboxItem.servicePeriod && (

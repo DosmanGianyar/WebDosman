@@ -5,6 +5,7 @@ import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { buildSimakApiUrl } from '@/lib/simak';
 import { ensureLegacyStaffSeeded, findBestUnlinkedMatch, parseBirthYear, type StaffCategory } from '@/lib/staff';
+import { parsePositionOrder, parseRankGradeOrder, parseTmtDate } from '@/lib/duk';
 
 interface SimakStaffItem {
   external_id: string;
@@ -15,6 +16,12 @@ interface SimakStaffItem {
   nip_birth_year?: number | null;
   photo_key?: string | null;
   photo_url?: string | null;
+  /** Pangkat / golongan ruang, mis. "Pembina (IV/a)". */
+  rank_grade?: string | null;
+  /** Status kepegawaian: PNS / PPPK / Guru Tetap / Honorer / dst. */
+  employment_status?: string | null;
+  /** TMT mulai bertugas (YYYY-MM-DD). */
+  tmt_date?: string | null;
 }
 
 interface SimakStaffPayload {
@@ -134,6 +141,14 @@ export async function POST() {
         const subjectText = String(item.subject || item.position || '').trim();
         const birthYear = parseBirthYear(item.nip_birth_year);
 
+        // --- Data DUK dari SIMAK ---
+        const rankGrade = String(item.rank_grade || '').trim();
+        const rankGradeOrder = parseRankGradeOrder(rankGrade);
+        const employmentStatus = String(item.employment_status || '').trim();
+        const tmtDate = parseTmtDate(item.tmt_date);
+        const positionText = String(item.position || '').trim();
+        const positionOrder = parsePositionOrder(positionText, item.category);
+
         let target = list.find((s) => s.simakUserId === extId) || null;
         if (!target) {
           target = findBestUnlinkedMatch(list, item.name, item.category);
@@ -146,6 +161,12 @@ export async function POST() {
           target.category = item.category;
           target.subject = subjectText || target.subject;
           target.birthYear = birthYear;
+          target.rankGrade = rankGrade || target.rankGrade || '';
+          target.rankGradeOrder = rankGradeOrder || target.rankGradeOrder || 0;
+          target.employmentStatus = employmentStatus || target.employmentStatus || '';
+          target.tmtDate = tmtDate ? tmtDate.toISOString() : target.tmtDate ?? null;
+          target.position = positionText || target.position || '';
+          target.positionOrder = positionOrder;
           target.status = 'aktif';
           target.retiredAt = null;
           target.source = 'simak';
@@ -169,6 +190,12 @@ export async function POST() {
             simakPhotoKey: '',
             birthYear,
             sortOrder: list.length + 1,
+            rankGrade,
+            rankGradeOrder,
+            employmentStatus,
+            tmtDate: tmtDate ? tmtDate.toISOString() : null,
+            position: positionText,
+            positionOrder,
             retiredAt: null,
             lastSyncedAt: nowIso,
             createdAt: nowIso,
@@ -218,6 +245,14 @@ export async function POST() {
       const subjectText = String(item.subject || item.position || '').trim();
       const birthYear = parseBirthYear(item.nip_birth_year);
 
+      // --- Data DUK dari SIMAK ---
+      const rankGrade = String(item.rank_grade || '').trim();
+      const rankGradeOrder = parseRankGradeOrder(rankGrade);
+      const employmentStatus = String(item.employment_status || '').trim();
+      const tmtDate = parseTmtDate(item.tmt_date);
+      const positionText = String(item.position || '').trim();
+      const positionOrder = parsePositionOrder(positionText, item.category);
+
       let existing = bySimakId.get(extId) || null;
       if (!existing) {
         const matched = findBestUnlinkedMatch(unlinkedPool, item.name, item.category);
@@ -238,6 +273,12 @@ export async function POST() {
             category: item.category,
             subject: subjectText || existing.subject,
             birthYear,
+            rankGrade: rankGrade || existing.rankGrade,
+            rankGradeOrder: rankGradeOrder || existing.rankGradeOrder,
+            employmentStatus: employmentStatus || existing.employmentStatus,
+            tmtDate: tmtDate || existing.tmtDate,
+            position: positionText || existing.position,
+            positionOrder,
             status: 'aktif',
             retiredAt: null,
             source: 'simak',
@@ -256,6 +297,12 @@ export async function POST() {
             photoUrl: '',
             simakPhotoKey: '',
             birthYear,
+            rankGrade,
+            rankGradeOrder,
+            employmentStatus,
+            tmtDate,
+            position: positionText,
+            positionOrder,
             status: 'aktif',
             source: 'simak',
             simakUserId: extId,

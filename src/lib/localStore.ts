@@ -99,9 +99,21 @@ export interface LocalStaffRecord {
   status: 'aktif' | 'pensiun' | 'mutasi';
   source: 'simak' | 'manual';
   simakUserId: string | null;
-  simakPhotoKey: string;
+    simakPhotoKey: string;
   birthYear?: number | null;
   sortOrder: number;
+  /** Pangkat / golongan ruang, mis. "Pembina (IV/a)". */
+  rankGrade?: string;
+  /** Angka golongan hasil normalisasi 1..17 (0 = tidak diketahui). */
+  rankGradeOrder?: number;
+  /** Status kepegawaian: PNS / PPPK / Guru Tetap / Honorer / dst. */
+  employmentStatus?: string;
+  /** TMT mulai bertugas (ISO string). */
+  tmtDate?: string | null;
+  /** Jabatan struktural, mis. "Kepala Sekolah". */
+  position?: string;
+  /** Prioritas struktural (1 = Kepala Sekolah, 999 = tanpa jabatan). */
+  positionOrder?: number;
   retiredAt: string | null;
   lastSyncedAt: string | null;
   createdAt: string;

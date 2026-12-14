@@ -16,7 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
-import type { StaffCategory, StaffProfileDTO, StaffStatus } from '@/lib/staff';
+import { compareStaffProfiles, type StaffCategory, type StaffProfileDTO, type StaffStatus } from '@/lib/staff';
 
 interface SyncSummary {
   created: number;
@@ -26,6 +26,13 @@ interface SyncSummary {
   photosUpdated: number;
   totalSimak: number;
   syncedAt: string;
+}
+
+/** Format ISO date menjadi "DD Bulan YYYY" gaya Indonesia. */
+function formatTmt(value: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export default function StaffAdminTab() {
@@ -50,6 +57,11 @@ export default function StaffAdminTab() {
   const [formStatus, setFormStatus] = useState<StaffStatus>('aktif');
   const [formPhotoUrl, setFormPhotoUrl] = useState('');
   const [formSortOrder, setFormSortOrder] = useState(0);
+  // Data DUK
+  const [formPosition, setFormPosition] = useState('');
+  const [formRankGrade, setFormRankGrade] = useState('');
+  const [formEmploymentStatus, setFormEmploymentStatus] = useState('');
+  const [formTmtDate, setFormTmtDate] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -100,6 +112,10 @@ export default function StaffAdminTab() {
     setFormStatus('aktif');
     setFormPhotoUrl('');
     setFormSortOrder(items.length + 1);
+    setFormPosition('');
+    setFormRankGrade('');
+    setFormEmploymentStatus('');
+    setFormTmtDate('');
     setModalOpen(true);
   }
 
@@ -112,6 +128,10 @@ export default function StaffAdminTab() {
     setFormStatus(item.status);
     setFormPhotoUrl(item.photoUrl);
     setFormSortOrder(item.sortOrder);
+    setFormPosition(item.position || '');
+    setFormRankGrade(item.rankGrade || '');
+    setFormEmploymentStatus(item.employmentStatus || '');
+    setFormTmtDate(item.tmtDate ? item.tmtDate.slice(0, 10) : '');
     setModalOpen(true);
   }
 
@@ -154,6 +174,10 @@ export default function StaffAdminTab() {
         status: formStatus,
         photoUrl: formPhotoUrl.trim(),
         sortOrder: formSortOrder,
+        position: formPosition.trim(),
+        rankGrade: formRankGrade.trim(),
+        employmentStatus: formEmploymentStatus.trim(),
+        tmtDate: formTmtDate || null,
       };
       const res = await fetch(editingId ? `/api/staff/${editingId}` : '/api/staff', {
         method: editingId ? 'PATCH' : 'POST',
@@ -218,15 +242,18 @@ export default function StaffAdminTab() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((item) => {
+    const list = items.filter((item) => {
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
-        item.subject.toLowerCase().includes(q)
+        item.subject.toLowerCase().includes(q) ||
+        (item.position || '').toLowerCase().includes(q)
       );
     });
+    // Tampilkan sesuai urutan DUK agar admin melihat prioritas yang sama dengan publik
+    return list.sort(compareStaffProfiles);
   }, [items, categoryFilter, statusFilter, search]);
 
   return (
@@ -239,7 +266,12 @@ export default function StaffAdminTab() {
               Kelola Profil Guru &amp; Pegawai
             </h2>
             <p className="text-xs text-slate-600 max-w-2xl">
-              Tarik otomatis nama, mata pelajaran/bidang, dan status aktif/pensiun dari SIMAK. Foto profil sepenuhnya diunggah &amp; dikelola manual dari web sehingga tidak pernah tertimpa saat sinkron. Guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK akan otomatis masuk ke tab <strong>Purna Tugas / Pensiun</strong>.
+              Tarik otomatis nama, mata pelajaran/bidang, jabatan, pangkat/golongan, TMT, dan status aktif/pensiun dari SIMAK. Foto profil sepenuhnya diunggah &amp; dikelola manual dari web sehingga tidak pernah tertimpa saat sinkron. Guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK akan otomatis masuk ke tab <strong>Purna Tugas / Pensiun</strong>.
+            </p>
+            <p className="text-[11px] text-slate-500 max-w-2xl rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+              <strong>Urutan tampil (DUK):</strong> Jabatan struktural (Kepala Sekolah → Wakil Kepala
+              Sekolah → Kepala Tata Usaha → Kepala Lab/Perpustakaan → Guru → Tenaga Administrasi) →
+              Pangkat/Golongan tertinggi → TMT paling awal → usia → nama.
             </p>
           </div>
 
@@ -262,6 +294,15 @@ export default function StaffAdminTab() {
               <ExternalLink className="w-3.5 h-3.5" />
               Profil Pegawai
             </a>
+            <button
+              type="button"
+              onClick={handleSyncSimak}
+              disabled={syncing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-blue/30 bg-brand-blue/10 px-3.5 py-2 text-xs font-bold text-brand-blue-dark hover:bg-brand-blue/15 disabled:opacity-60 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? 'Menarik data...' : 'Tarik Data dari SIMAK'}
+            </button>
             <button
               type="button"
               onClick={openCreateModal}
@@ -443,6 +484,12 @@ export default function StaffAdminTab() {
                     <p className="text-xs text-slate-600 truncate">
                       {item.subject || (item.category === 'guru' ? 'Mata pelajaran belum diisi' : 'Bidang tugas belum diisi')}
                       {item.servicePeriod ? ` • Pengabdian: ${item.servicePeriod}` : ''}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {item.position ? `Jabatan: ${item.position}` : 'Tanpa jabatan struktural'}
+                      {item.rankGrade ? ` • Golongan: ${item.rankGrade}` : ''}
+                      {item.employmentStatus ? ` • ${item.employmentStatus}` : ''}
+                      {item.tmtDate ? ` • TMT: ${formatTmt(item.tmtDate)}` : ''}
                     </p>
                   </div>
                 </div>
@@ -629,7 +676,66 @@ export default function StaffAdminTab() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Urutan Tampil (angka kecil tampil lebih dulu)
+                  Jabatan Struktural (menentukan urutan DUK)
+                </label>
+                <input
+                  type="text"
+                  value={formPosition}
+                  onChange={(e) => setFormPosition(e.target.value)}
+                  placeholder="Contoh: Kepala Sekolah, Wakil Kepala Sekolah, Kepala Tata Usaha"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-brand-blue focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Kosongkan bila bukan jabatan struktural. Kepala Sekolah tampil paling awal,
+                  disusul Wakil Kepala Sekolah, Kepala Tata Usaha, lalu guru/pegawai lain.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Pangkat / Golongan Ruang
+                  </label>
+                  <input
+                    type="text"
+                    value={formRankGrade}
+                    onChange={(e) => setFormRankGrade(e.target.value)}
+                    placeholder="Contoh: Pembina (IV/a)"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-brand-blue focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">Golongan tinggi tampil lebih dulu.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Status Kepegawaian
+                  </label>
+                  <input
+                    type="text"
+                    value={formEmploymentStatus}
+                    onChange={(e) => setFormEmploymentStatus(e.target.value)}
+                    placeholder="Contoh: PNS, PPPK, Guru Tetap"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-brand-blue focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  TMT (Terhitung Mulai Tanggal)
+                </label>
+                <input
+                  type="date"
+                  value={formTmtDate}
+                  onChange={(e) => setFormTmtDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-brand-blue focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">TMT lebih awal tampil lebih dulu.</p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Urutan Tampil Manual (opsional)
                 </label>
                 <input
                   type="number"
@@ -637,6 +743,10 @@ export default function StaffAdminTab() {
                   onChange={(e) => setFormSortOrder(Number(e.target.value) || 0)}
                   className="w-32 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Urutan otomatis DUK (jabatan → golongan → TMT → usia) tetap menjadi prioritas
+                  utama. Angka ini hanya dipakai sebagai cadangan.
+                </p>
               </div>
             </div>
 
