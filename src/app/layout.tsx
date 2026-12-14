@@ -28,8 +28,13 @@ export const metadata: Metadata = {
     'SPMB PPDB Dosman',
   ],
   icons: {
-    icon: '/images/logo-dosman.webp?v=3',
-    apple: '/images/logo-dosman.webp?v=3',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon-48x48.png', sizes: '48x48', type: 'image/png' },
+      { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
     type: 'website',
@@ -65,7 +70,7 @@ export default function RootLayout({
     name: 'SMA Negeri 1 Gianyar (DOSMAN)',
     alternateName: 'DOSMAN',
     url: SITE_URL,
-    logo: `${SITE_URL}/images/logo-dosman.webp?v=3`,
+    logo: `${SITE_URL}/icon-192x192.png`,
     image: `${SITE_URL}${DEFAULT_POST_COVER_IMAGE}`,
     description:
       'Website Resmi SMA Negeri 1 Gianyar (DOSMAN) — Widya Wahana Bhakti. Sekolah menengah atas negeri unggulan di Kabupaten Gianyar, Bali.',
