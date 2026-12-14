@@ -166,20 +166,20 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
 
       {/* Topbar Brand Night */}
       <div className="bg-brand-night text-white text-xs border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-x-4 sm:gap-x-5 min-w-0">
             <a
               href={`tel:${(settings.phone || '(0361) 943034').replace(/[^0-9+]/g, '')}`}
-              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors"
+              className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-200 hover:text-brand-gold-light transition-colors whitespace-nowrap"
             >
-              <Phone className="w-3.5 h-3.5 text-brand-gold" />
+              <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-brand-gold shrink-0" />
               <span>{settings.phone || '(0361) 943034'}</span>
             </a>
             <a
               href={`mailto:${settings.email || 'sman1.gianyar1963@gmail.com'}`}
-              className="inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors truncate"
             >
-              <Mail className="w-3.5 h-3.5 text-brand-gold" />
+              <Mail className="w-3.5 h-3.5 text-brand-gold shrink-0" />
               <span>{settings.email || 'sman1.gianyar1963@gmail.com'}</span>
             </a>
             <a
@@ -189,12 +189,12 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               className="hidden md:inline-flex items-center gap-1.5 text-slate-300 hover:text-brand-gold-light transition-colors"
               title="Buka Lokasi di Google Maps"
             >
-              <MapPin className="w-3.5 h-3.5 text-brand-gold" />
+              <MapPin className="w-3.5 h-3.5 text-brand-gold shrink-0" />
               <span>{settings.address || 'Jl. Ratna Tegal Tugu, Gianyar, Bali'}</span>
             </a>
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <form
               onSubmit={handleSearch}
               className="hidden sm:flex items-center bg-white/10 hover:bg-white/15 focus-within:bg-white/15 rounded-full px-3.5 py-1 border border-white/15 focus-within:border-brand-gold/70 focus-within:ring-2 focus-within:ring-brand-gold/20 transition-all"
@@ -219,9 +219,9 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
             <Link
               href="/login"
               title="Portal Pengelola & Kontributor"
-              className="inline-flex items-center gap-1.5 rounded-full bg-brand-gold/15 text-brand-gold-light border border-brand-gold/30 hover:bg-brand-gold hover:text-brand-ink px-3 py-1 text-[11px] font-semibold transition-all"
+              className="inline-flex items-center gap-1 rounded-full bg-brand-gold/15 text-brand-gold-light border border-brand-gold/30 hover:bg-brand-gold hover:text-brand-ink px-2 sm:px-3 py-1 text-[11px] font-semibold transition-all shrink-0"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Portal</span>
             </Link>
           </div>
@@ -236,21 +236,21 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
             : 'bg-white/95 backdrop-blur-md border-slate-200/80 shadow-sm'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 h-[78px] flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-16 sm:h-[78px] flex items-center justify-between gap-3 sm:gap-4">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-3 shrink-0 group">
+          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
             <img
               src={logoSrc}
               alt="Logo SMA Negeri 1 Gianyar"
               width={52}
               height={52}
-              className="h-12 w-12 xl:h-[52px] xl:w-[52px] object-contain drop-shadow-[0_2px_6px_rgba(1,95,145,0.14)] group-hover:scale-105 transition-transform duration-200"
+              className="h-10 w-10 sm:h-12 sm:w-12 xl:h-[52px] xl:w-[52px] shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(1,95,145,0.14)] group-hover:scale-105 transition-transform duration-200"
             />
-            <div className="hidden sm:block leading-tight">
-              <div className="font-display font-extrabold text-brand-night text-base lg:text-[18px] xl:text-[20px] tracking-tight group-hover:text-brand-blue transition-colors">
+            <div className="min-w-0 leading-tight">
+              <div className="font-display font-extrabold text-brand-night text-[15px] sm:text-base lg:text-[18px] xl:text-[20px] tracking-tight truncate group-hover:text-brand-blue transition-colors">
                 {settings.siteName || 'SMA Negeri 1 Gianyar'}
               </div>
-              <div className="text-[11px] xl:text-[12px] font-bold text-brand-gold-dark tracking-[0.15em] uppercase mt-0.5">
+              <div className="text-[10px] sm:text-[11px] xl:text-[12px] font-bold text-brand-gold-dark tracking-[0.12em] sm:tracking-[0.15em] uppercase mt-0.5 truncate">
                 {settings.siteSubtitle || 'Widya Wahana Bhakti'}
               </div>
             </div>

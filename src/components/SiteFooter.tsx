@@ -58,7 +58,7 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
       />
 
       {/* Main Footer Grid */}
-      <div className="relative max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-7">
+      <div className="relative max-w-7xl mx-auto px-4 py-8 sm:py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-7 lg:gap-7">
         {/* Kolom 1: Identitas, Kontak & Newsletter Ringkas */}
         <div className="lg:col-span-4 space-y-4">
           <div className="flex items-center gap-3">
@@ -119,19 +119,19 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             <p className="text-[11px] font-bold uppercase tracking-wider text-brand-night">
               Buletin Info Sekolah
             </p>
-            <form onSubmit={handleSubscribe} className="flex gap-2">
+            <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2">
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Alamat Email Anda..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-brand-blue"
+                className="flex-1 min-w-0 px-3 py-2.5 sm:py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-brand-blue"
               />
               <button
                 type="submit"
                 disabled={status === 'loading'}
-                className="inline-flex items-center justify-center gap-1.5 bg-brand-blue hover:bg-brand-night text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors disabled:opacity-60 shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 bg-brand-blue hover:bg-brand-night text-white text-xs font-bold px-3.5 py-2.5 sm:py-2 rounded-xl transition-colors disabled:opacity-60 shrink-0"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{status === 'loading' ? '...' : 'Langganan'}</span>
@@ -151,12 +151,12 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
         </div>
 
         {/* Kolom 2: Navigasi */}
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 pt-5 md:pt-0 border-t border-slate-200/70 md:border-t-0">
           <h4 className="font-display font-bold text-brand-night text-sm uppercase tracking-[0.14em]">
             Navigasi
           </h4>
-          <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-4" />
-          <ul className="space-y-2 text-xs sm:text-sm">
+          <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-3.5 sm:mb-4" />
+          <ul className="grid grid-cols-2 md:grid-cols-1 gap-x-4 gap-y-2 text-xs sm:text-sm">
             {[
               { label: 'Sejarah Sekolah', href: '/halaman/sejarah' },
               { label: 'Visi & Misi', href: '/halaman/visi-misi' },
@@ -185,12 +185,12 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
         </div>
 
         {/* Kolom 3: Portal Login */}
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-3 pt-5 md:pt-0 border-t border-slate-200/70 md:border-t-0">
           <h4 className="font-display font-bold text-brand-night text-sm uppercase tracking-[0.14em]">
             Portal Login
           </h4>
-          <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-4" />
-          <ul className="space-y-2 text-xs sm:text-sm">
+          <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-3.5 sm:mb-4" />
+          <ul className="space-y-2.5 text-xs sm:text-sm">
             {[
               { label: 'Login SIMAK DOSMAN (Guru, Siswa & BK)', href: 'https://sims.sman1-gianyar.sch.id/' },
               // Dinonaktifkan sementara sampai diperlukan kembali:
@@ -223,7 +223,7 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
         </div>
 
         {/* Kolom 4: Lokasi Sekolah (Mini Map Tersemat) */}
-        <div className="lg:col-span-3 space-y-3">
+        <div className="lg:col-span-3 space-y-3 pt-5 md:pt-0 border-t border-slate-200/70 md:border-t-0">
           <div>
             <h4 className="font-display font-bold text-brand-night text-sm uppercase tracking-[0.14em]">
               Lokasi Sekolah
@@ -256,9 +256,11 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
 
       {/* Copyright Bar */}
       <div className="relative bg-brand-night text-slate-300 border-t border-brand-gold/25 text-xs py-4">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p>© {new Date().getFullYear()} SMA Negeri 1 Gianyar — Widya Wahana Bhakti. All rights reserved.</p>
-          <p className="text-slate-400">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 text-center sm:text-left">
+          <p className="leading-relaxed">
+            © {new Date().getFullYear()} SMA Negeri 1 Gianyar — Widya Wahana Bhakti.
+          </p>
+          <p className="text-[11px] sm:text-xs text-slate-400">
             Tim IT DOSMAN • Next.js Full-Stack + MariaDB
           </p>
         </div>

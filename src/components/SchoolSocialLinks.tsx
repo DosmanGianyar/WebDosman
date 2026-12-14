@@ -119,7 +119,7 @@ export default function SchoolSocialLinks({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
       {list.map((item) => (
         <a
           key={item.id}
@@ -128,7 +128,7 @@ export default function SchoolSocialLinks({
           rel="noopener noreferrer"
           title={item.label}
           aria-label={item.label}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-all shadow-2xs ${item.lightClass}`}
+          className={`inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-xl border px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs sm:text-[11px] font-bold transition-all shadow-2xs ${item.lightClass}`}
         >
           <SocialIcon id={item.id} className="w-3.5 h-3.5 shrink-0" />
           <span>{item.shortLabel}</span>
