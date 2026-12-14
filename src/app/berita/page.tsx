@@ -27,18 +27,27 @@ export default async function BeritaListPage({
   const q = params.q || '';
   const kategori = params.kategori || 'Semua';
 
+  const isAchievementView = isAchievementCategory(kategori);
+
   const [settings, allPosts, filteredPosts] = await Promise.all([
     getSiteSettings(),
-    getPosts({ limit: 200 }),
-    getPosts({ q, category: kategori, limit: 200 }),
+    isAchievementView
+      ? Promise.resolve([])
+      : getPosts({ excludeCategory: 'Prestasi', limit: 200 }),
+    isAchievementView
+      ? getPosts({ q, categoryContains: 'Prestasi', limit: 200 })
+      : getPosts({
+          q,
+          category: kategori,
+          excludeCategory: 'Prestasi',
+          limit: 200,
+        }),
   ]);
 
-  const rawCategories = Array.from(new Set(allPosts.map((p) => p.category)));
-  if (!rawCategories.some((c) => c.toLowerCase() === 'prestasi')) {
-    rawCategories.push('Prestasi');
-  }
+  const rawCategories = Array.from(
+    new Set(allPosts.map((p) => p.category).filter((c) => !isAchievementCategory(c)))
+  );
   const categories = ['Semua', ...rawCategories];
-  const isAchievementView = isAchievementCategory(kategori);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -58,7 +67,7 @@ export default async function BeritaListPage({
               <p className="text-slate-300 text-sm">
                 {isAchievementView
                   ? 'Kumpulan artikel capaian prestasi akademik dan non-akademik peserta didik SMA Negeri 1 Gianyar.'
-                  : 'Kumpulan berita kegiatan, prestasi, dan pengumuman resmi SMA Negeri 1 Gianyar.'}
+                  : 'Kumpulan berita kegiatan sekolah, organisasi siswa, ekstrakurikuler, dan pengumuman resmi SMA Negeri 1 Gianyar.'}
               </p>
             </div>
 
@@ -82,29 +91,51 @@ export default async function BeritaListPage({
           </div>
 
           {/* Filter Kategori */}
-          <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => {
-              const active = cat === kategori;
-              const href =
-                cat === 'Semua'
-                  ? q
-                    ? `/berita?q=${encodeURIComponent(q)}`
-                    : '/berita'
-                  : `/berita?kategori=${encodeURIComponent(cat)}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
-              return (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {isAchievementView ? (
+              <Link
+                href="/berita"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:border-[#058fd3] hover:text-[#058fd3] transition-colors"
+              >
+                <Newspaper className="w-3.5 h-3.5" />
+                <span>Lihat Dosman Ter-Update</span>
+              </Link>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((cat) => {
+                    const active = cat === kategori;
+                    const href =
+                      cat === 'Semua'
+                        ? q
+                          ? `/berita?q=${encodeURIComponent(q)}`
+                          : '/berita'
+                        : `/berita?kategori=${encodeURIComponent(cat)}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+                    return (
+                      <Link
+                        key={cat}
+                        href={href}
+                        className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
+                          active
+                            ? 'bg-[#058fd3] text-white border-[#058fd3]'
+                            : 'bg-white text-slate-700 border-slate-300 hover:border-[#058fd3]'
+                        }`}
+                      >
+                        {cat}
+                      </Link>
+                    );
+                  })}
+                </div>
                 <Link
-                  key={cat}
-                  href={href}
-                  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
-                    active
-                      ? 'bg-[#058fd3] text-white border-[#058fd3]'
-                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#058fd3]'
-                  }`}
+                  href="/berita?kategori=Prestasi"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition-colors"
                 >
-                  {cat}
+                  <Trophy className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Halaman Prestasi Siswa</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
-              );
-            })}
+              </>
+            )}
           </div>
 
           {filteredPosts.length === 0 ? (
