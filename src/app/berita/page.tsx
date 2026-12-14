@@ -7,6 +7,7 @@ import SiteFooter from '@/components/SiteFooter';
 import { getMenuTree, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
+import { getPostOrgBadgeMeta } from '@/lib/postOrgStyle';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,11 +122,15 @@ export default async function BeritaListPage({
               {filteredPosts.map((post) => {
                 const coverSrc =
                   post.coverImage || DEFAULT_POST_COVER_IMAGE;
+                const orgMeta = getPostOrgBadgeMeta(post);
                 return (
                 <article
                   key={post.id}
-                  className="group bg-white rounded-xl border border-slate-200 hover:border-[#058fd3] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
+                  className={`group bg-white rounded-xl border overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col ${
+                    orgMeta ? orgMeta.cardBorderClass : 'border-slate-200 hover:border-[#058fd3]'
+                  }`}
                 >
+                  {orgMeta && <div aria-hidden="true" className={orgMeta.topBarClass} />}
                   <Link
                     href={`/berita/${post.slug}`}
                     className="relative h-64 sm:h-72 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3 flex items-center justify-center"
@@ -150,10 +155,16 @@ export default async function BeritaListPage({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {orgMeta && (
+                            <span className={orgMeta.badgeClass}>
+                              <span aria-hidden="true" className={orgMeta.dotClass} />
+                              <span>{orgMeta.shortLabel}</span>
+                            </span>
+                          )}
                           <span className="font-semibold text-[#058fd3] bg-[#058fd3]/10 px-2.5 py-0.5 rounded-full">
                             {post.category}
                           </span>
-                          {post.unit && (
+                          {post.unit && !orgMeta && (
                             <span className="font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">
                               {post.unit}
                             </span>

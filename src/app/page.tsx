@@ -14,6 +14,7 @@ import { getHomeData } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
 import { formatAgendaDateBadge, getUpcomingAgendas } from '@/lib/agendas';
 import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
+import { getPostOrgBadgeMeta } from '@/lib/postOrgStyle';
 
 export const dynamic = 'force-dynamic';
 
@@ -515,11 +516,17 @@ export default async function HomePage() {
               {posts.slice(0, 8).map((post) => {
                 const coverSrc =
                   post.coverImage || DEFAULT_POST_COVER_IMAGE;
+                const orgMeta = getPostOrgBadgeMeta(post);
                 return (
                   <article
                     key={post.id}
-                    className="group bg-white rounded-2xl border border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden flex flex-col"
+                    className={`group bg-white rounded-2xl border shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] transition-all duration-300 overflow-hidden flex flex-col ${
+                      orgMeta ? orgMeta.cardBorderClass : 'border-slate-200/85 hover:border-brand-blue/40'
+                    }`}
                   >
+                    {orgMeta && (
+                      <div aria-hidden="true" className={orgMeta.topBarClass} />
+                    )}
                     <Link
                       href={`/berita/${post.slug}`}
                       className="relative h-56 sm:h-60 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3 flex items-center justify-center"
@@ -544,10 +551,24 @@ export default async function HomePage() {
                     <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-2.5 py-0.5 rounded-full text-[11px] shrink-0">
-                            {post.category}
-                          </span>
-                          <span className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 text-right">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            {orgMeta ? (
+                              <span className={orgMeta.badgeClass}>
+                                <span aria-hidden="true" className={orgMeta.dotClass} />
+                                <span>{orgMeta.shortLabel}</span>
+                              </span>
+                            ) : (
+                              <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-2.5 py-0.5 rounded-full text-[11px] shrink-0">
+                                {post.category}
+                              </span>
+                            )}
+                            {orgMeta && post.category.toUpperCase() !== orgMeta.shortLabel && (
+                              <span className="font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full text-[10px] truncate">
+                                {post.category}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 text-right shrink-0">
                             <Calendar className="w-3 h-3 text-brand-gold-dark shrink-0" />
                             <span>{formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}</span>
                           </span>

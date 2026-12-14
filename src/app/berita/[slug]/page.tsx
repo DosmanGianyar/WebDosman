@@ -13,6 +13,7 @@ import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, is
 import { formatEventDateRange } from '@/lib/eventDate';
 import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
 import { getPostCoverImage } from '@/lib/postDefaults';
+import { getPostOrgBadgeMeta } from '@/lib/postOrgStyle';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,7 @@ export default async function BeritaDetailPage({
   }
 
   const coverImage = getPostCoverImage(post.coverImage);
+  const orgMeta = getPostOrgBadgeMeta(post);
   const isAchievement = isAchievementCategory(post.category);
   const [linkedGalleries, achievementCandidates] = await Promise.all([
     getGalleries({ postId: post.id }),
@@ -162,6 +164,12 @@ export default async function BeritaDetailPage({
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
+                {orgMeta && (
+                  <span className={orgMeta.badgeClass}>
+                    <span aria-hidden="true" className={orgMeta.dotClass} />
+                    <span>{orgMeta.fullLabel}</span>
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 font-semibold text-[#058fd3] bg-[#058fd3]/10 px-3 py-1 rounded-full">
                   <Tag className="w-3.5 h-3.5" />
                   {post.category}
