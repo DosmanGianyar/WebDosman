@@ -39,7 +39,7 @@ export default async function HomePage() {
       : settings.kepsekAudio;
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div className="min-h-screen flex flex-col bg-white overflow-x-clip">
       {/* Section 1: Topbar + Navbar */}
       <SiteHeader settings={settings} menus={menus} />
 
@@ -147,12 +147,14 @@ export default async function HomePage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {upcomingAgendas.map((agenda) => {
+                {upcomingAgendas.map((agenda, idx) => {
                   const badge = formatAgendaDateBadge(agenda.date);
                   return (
                     <div
                       key={agenda.id}
-                      className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs flex items-start gap-3.5"
+                      className={`rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs items-start gap-3.5 ${
+                        idx >= 3 ? 'hidden sm:flex' : 'flex'
+                      }`}
                     >
                       <div className="w-12 rounded-xl bg-gradient-to-b from-brand-blue-dark to-brand-night text-white text-center py-1.5 shrink-0 shadow-xs">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-brand-gold-light">
@@ -394,15 +396,18 @@ export default async function HomePage() {
                 Artikel dengan kategori <span className="font-bold text-brand-night">Prestasi</span> yang sudah diterbitkan akan otomatis tampil di sini.
               </div>
             ) : (
+              <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-                {achievementPosts.slice(0, 8).map((post) => {
+                {achievementPosts.slice(0, 8).map((post, idx) => {
                   const coverSrc =
                     post.coverImage || DEFAULT_POST_COVER_IMAGE;
                   const isCurated = Boolean(post.isCurated);
                   return (
                     <article
                       key={post.id}
-                      className={`group rounded-2xl border transition-all duration-300 overflow-hidden flex flex-col hover:-translate-y-1.5 ${
+                      className={`group rounded-2xl border transition-all duration-300 overflow-hidden flex-col hover:-translate-y-1.5 ${
+                        idx >= 3 ? 'hidden sm:flex' : 'flex'
+                      } ${
                         isCurated
                           ? 'bg-gradient-to-b from-[#FFFDF5] via-white to-white border-amber-300/95 ring-1 ring-amber-200/70 shadow-[0_14px_36px_-12px_rgba(212,175,55,0.28)] hover:shadow-[0_24px_48px_-12px_rgba(212,175,55,0.38)] hover:border-amber-400'
                           : 'bg-white border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:shadow-[0_22px_44px_-12px_rgba(212,175,55,0.22)] hover:border-brand-gold/60'
@@ -487,6 +492,18 @@ export default async function HomePage() {
                   );
                 })}
               </div>
+              {achievementPosts.length > 3 && (
+                <div className="mt-6 text-center sm:hidden">
+                  <Link
+                    href="/berita?kategori=Prestasi"
+                    className="inline-flex items-center gap-2 rounded-full bg-brand-night text-white px-5 py-2.5 text-xs font-bold shadow-sm hover:bg-brand-blue transition-colors"
+                  >
+                    <span>Lihat Semua Prestasi</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              )}
+              </>
             )}
           </div>
         </section>
@@ -532,14 +549,16 @@ export default async function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-              {posts.slice(0, 8).map((post) => {
+              {posts.slice(0, 8).map((post, idx) => {
                 const coverSrc =
                   post.coverImage || DEFAULT_POST_COVER_IMAGE;
                 const orgMeta = getPostOrgBadgeMeta(post);
                 return (
                   <article
                     key={post.id}
-                    className={`group bg-white rounded-2xl border shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] transition-all duration-300 overflow-hidden flex flex-col ${
+                    className={`group bg-white rounded-2xl border shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] transition-all duration-300 overflow-hidden flex-col ${
+                      idx >= 3 ? 'hidden sm:flex' : 'flex'
+                    } ${
                       orgMeta ? orgMeta.cardBorderClass : 'border-slate-200/85 hover:border-brand-blue/40'
                     }`}
                   >
@@ -620,6 +639,17 @@ export default async function HomePage() {
                 );
               })}
             </div>
+            {posts.length > 3 && (
+              <div className="mt-6 text-center sm:hidden">
+                <Link
+                  href="/berita"
+                  className="inline-flex items-center gap-2 rounded-full bg-brand-blue text-white px-5 py-2.5 text-xs font-bold shadow-sm hover:bg-brand-night transition-colors"
+                >
+                  <span>Lihat Semua Berita</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            )}
           </div>
         </section>
 

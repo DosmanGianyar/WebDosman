@@ -938,7 +938,9 @@ export function GallerySection({
                 key={item.id}
                 type="button"
                 onClick={() => setLightboxIdx(idx)}
-                className="group bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:-translate-y-1 hover:shadow-[0_18px_36px_-12px_rgba(1,146,220,0.20)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden text-left flex flex-col"
+                className={`group bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:-translate-y-1 hover:shadow-[0_18px_36px_-12px_rgba(1,146,220,0.20)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden text-left flex-col ${
+                  mode === 'home' && idx >= 3 ? 'hidden sm:flex' : 'flex'
+                }`}
               >
                 <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
                   <img
@@ -976,14 +978,14 @@ export function GallerySection({
           </div>
         )}
 
-        {mode === 'home' && filteredItems.length > 8 && (
-          <div className="text-center pt-2">
+        {mode === 'home' && filteredItems.length > 3 && (
+          <div className={`text-center pt-2 ${filteredItems.length > 8 ? '' : 'sm:hidden'}`}>
             <Link
               href="/galeri"
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white font-bold px-6 py-3 text-xs sm:text-sm shadow-[0_10px_25px_rgba(1,146,220,0.28)] hover:scale-[1.02] transition"
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white font-bold px-5 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm shadow-[0_10px_25px_rgba(1,146,220,0.28)] hover:scale-[1.02] transition"
             >
               <span>Jelajahi Semua {filteredItems.length} Foto di Halaman Arsip Galeri</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
           </div>
         )}

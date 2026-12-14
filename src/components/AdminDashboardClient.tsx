@@ -39,6 +39,7 @@ import {
   Building2,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
+import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
@@ -49,6 +50,11 @@ import StudentOrgAdminTab from '@/components/StudentOrgAdminTab';
 import ExtraOrgAdminTab from '@/components/ExtraOrgAdminTab';
 import SimakSyncCenterButton, { type SimakSyncCompletePayload } from '@/components/SimakSyncCenterButton';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
+import {
+  parsePostSocialLinks,
+  sanitizePostSocialLinks,
+  type PostSocialLink,
+} from '@/lib/postSocialLinks';
 import { parseStudentOrg } from '@/lib/studentOrg';
 import { parseAgendas, type SchoolAgendaItem } from '@/lib/agendas';
 import {
@@ -399,6 +405,7 @@ export default function AdminDashboardClient({
     canApprove ? 'published' : 'pending'
   );
   const [postContent, setPostContent] = useState('');
+  const [postSocialLinks, setPostSocialLinks] = useState<PostSocialLink[]>([]);
   const [editorKey, setEditorKey] = useState(0);
   const [savingPost, setSavingPost] = useState(false);
 
@@ -521,6 +528,7 @@ export default function AdminDashboardClient({
     setPostCover(DEFAULT_POST_COVER_IMAGE);
     setPostStatus(canApprove ? 'published' : 'pending');
     setPostContent('');
+    setPostSocialLinks([]);
     setEditorKey((k) => k + 1);
   };
 
@@ -544,6 +552,7 @@ export default function AdminDashboardClient({
           : 'pending'
     );
     setPostContent(p.content);
+    setPostSocialLinks(parsePostSocialLinks(p.socialLinksJson));
     setEditorKey((k) => k + 1);
   };
 
@@ -613,6 +622,7 @@ export default function AdminDashboardClient({
           coverImage: postCover,
           status: forceStudentResubmit ? 'pending' : postStatus,
           content: postContent,
+          socialLinks: sanitizePostSocialLinks(postSocialLinks),
           ...(isStudent || isPembina ? { unit: resolvedUnit } : {}),
         }),
       });
@@ -1336,7 +1346,7 @@ export default function AdminDashboardClient({
   }, [isSuperAdmin]);
 
   return (
-    <div className="min-h-screen bg-[#f4f6f9] text-slate-800">
+    <div className="min-h-screen bg-[#f4f6f9] text-slate-800 overflow-x-clip">
       {/* Top Bar */}
       <header className="bg-[#16163f] text-white sticky top-0 z-30 shadow">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-0 sm:min-h-16 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
@@ -1660,10 +1670,10 @@ export default function AdminDashboardClient({
         {/* TAB 0: MODERATION QUEUE (GURU / SUPERADMIN) */}
         {tab === 'moderation' && canApprove && (
           <div className="space-y-6">
-            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-bold text-lg text-[#16163f]">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
                     {isPembina
                       ? 'Antrean Persetujuan Siswa Binaan'
                       : 'Antrean Persetujuan Kiriman Siswa'}
@@ -1674,7 +1684,7 @@ export default function AdminDashboardClient({
                       : 'Periksa judul, ejaan, kesesuaian isi, dan kualitas foto sebelum menayangkan ke halaman publik website sekolah.'}
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                <span className="self-start sm:self-auto shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                   Menunggu Review ({pendingPosts.length})
                 </span>
               </div>
@@ -1847,7 +1857,7 @@ export default function AdminDashboardClient({
         )}
 
         {tab === 'returned' && canApprove && (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#16163f]">
@@ -1919,7 +1929,7 @@ export default function AdminDashboardClient({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <form
               onSubmit={savePost}
-              className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"
+              className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
@@ -2151,14 +2161,14 @@ export default function AdminDashboardClient({
                     ? 'Foto Dokumentasi / Cover Prestasi (otomatis WebP)'
                     : 'Gambar Cover (otomatis dikompresi WebP)'}
                 </label>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     value={postCover}
                     onChange={(e) => setPostCover(e.target.value)}
-                    className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                    className="min-w-0 flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
                   />
-                  <label className="cursor-pointer inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300">
+                  <label className="cursor-pointer inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 shrink-0">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{uploadingFiles ? '...' : 'Upload'}</span>
                     <input
@@ -2212,6 +2222,12 @@ export default function AdminDashboardClient({
                 />
               </div>
 
+              <PostSocialLinksEditor
+                links={postSocialLinks}
+                onChange={setPostSocialLinks}
+                compact
+              />
+
               <button
                 type="submit"
                 disabled={savingPost || uploadingFiles}
@@ -2238,7 +2254,7 @@ export default function AdminDashboardClient({
               </button>
             </form>
 
-            <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-bold text-base text-[#16163f]">
                   {isAchievementTab
@@ -2546,10 +2562,10 @@ export default function AdminDashboardClient({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form
               onSubmit={addGallery}
-              className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
+              className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4 h-fit"
             >
               <div>
-                <h2 className="font-bold text-lg text-[#16163f]">
+                <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
                   {isStudent ? 'Unggah Dokumentasi Kegiatan' : 'Tambah Foto Galeri'}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -2557,7 +2573,7 @@ export default function AdminDashboardClient({
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Ekskul / Album</label>
                   <select
@@ -2774,9 +2790,9 @@ export default function AdminDashboardClient({
               </button>
             </form>
 
-            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold text-lg text-[#16163f]">
+            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
                   {isStudent
                     ? `Dokumentasi Saya (${visibleGalleries.length})`
                     : `Semua Foto Galeri (${visibleGalleries.length})`}
@@ -2992,7 +3008,7 @@ export default function AdminDashboardClient({
             {canCreateInTab ? (
               <form
                 onSubmit={createUser}
-                className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit"
+                className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4 h-fit"
               >
                 <div>
                   <h2 className="font-bold text-lg text-[#16163f]">
@@ -3032,7 +3048,7 @@ export default function AdminDashboardClient({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">Role Akses</label>
                     {isGuruTab ? (
@@ -3107,9 +3123,9 @@ export default function AdminDashboardClient({
               </div>
             )}
 
-            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-bold text-lg text-[#16163f]">
+                <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
                   {isGuruTab
                     ? `Daftar Akun Pengelola Guru (${visibleGroupUsers.length}/${allGroupUsers.length})`
                     : `Daftar Akun Siswa (${visibleGroupUsers.length}/${allGroupUsers.length})`}
@@ -3313,7 +3329,7 @@ export default function AdminDashboardClient({
                   }}
                   maxLength={40}
                   placeholder="Tambah kategori baru (mis. Alumni, Komite, Lomba)..."
-                  className="flex-1 min-w-[220px] border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#058fd3]"
+                  className="flex-1 min-w-0 w-full sm:w-auto border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#058fd3]"
                 />
                 <button
                   type="button"
@@ -3329,7 +3345,7 @@ export default function AdminDashboardClient({
 
             <form
               onSubmit={saveSettings}
-              className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-5"
+              className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5"
             >
             <h2 className="font-bold text-lg text-[#16163f]">Pengaturan Beranda &amp; Identitas</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3967,7 +3983,7 @@ export default function AdminDashboardClient({
 
         {/* TAB 5: NEWSLETTER */}
         {tab === 'newsletter' && canApprove && (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm">
             <h2 className="font-bold text-lg text-[#16163f] mb-4">Daftar Email Newsletter ({subscribers.length})</h2>
             {subscribers.length === 0 ? (
               <p className="text-sm text-slate-500">Belum ada pendaftar newsletter.</p>
