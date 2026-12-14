@@ -159,6 +159,29 @@ export async function POST(req: Request) {
     }
   }
 
+  let revokeExternalIds: string[] = [];
+  if (secretAuthorized) {
+    try {
+      const rawBody = await req.json().catch(() => null);
+      if (isRecord(rawBody)) {
+        const collected: string[] = [];
+        if (rawBody.revoke_external_id !== undefined && rawBody.revoke_external_id !== null) {
+          const single = String(rawBody.revoke_external_id).trim();
+          if (single) collected.push(single);
+        }
+        if (Array.isArray(rawBody.revoke_external_ids)) {
+          for (const item of rawBody.revoke_external_ids) {
+            const val = String(item ?? '').trim();
+            if (val) collected.push(val);
+          }
+        }
+        revokeExternalIds = Array.from(new Set(collected));
+      }
+    } catch {
+      // ignore empty or non-JSON webhook body
+    }
+  }
+
   const baseUrl = String(process.env.SIMAK_API_BASE_URL || '').trim();
   const apiKey = String(process.env.SIMAK_API_KEY || '').trim();
   if (!baseUrl || !apiKey) {
@@ -305,11 +328,16 @@ export async function POST(req: Request) {
       }
 
       const nowIso = new Date().toISOString();
+      const revokeSet = new Set(revokeExternalIds);
       for (const user of store.users) {
-        if (user.externalSource === 'simak' && user.externalId && !syncedExternalKeys.has(`simak:${user.externalId}`)) {
-          if (user.isActive) {
+        if (user.externalSource === 'simak' && user.externalId) {
+          const shouldDeactivate = !syncedExternalKeys.has(`simak:${user.externalId}`);
+          const shouldRevokeSessions = shouldDeactivate || revokeSet.has(user.externalId);
+          if (shouldDeactivate && user.isActive) {
             user.isActive = false;
             deactivated++;
+          }
+          if (shouldRevokeSessions) {
             for (const s of store.sessions) {
               if (s.userId === user.id && !s.revokedAt) {
                 s.revokedAt = nowIso;
@@ -319,7 +347,7 @@ export async function POST(req: Request) {
         }
       }
       writeLocalStore(store);
-      return NextResponse.json({ created, updated, deactivated, extras: extras.length, syncedAt: payload.synced_at || new Date().toISOString() });
+      return NextResponse.json({ created, updated, deactivated, revoked: revokeExternalIds.length, extras: extras.length, syncedAt: payload.synced_at || new Date().toISOString() });
     }
 
     await prisma.$transaction(
@@ -380,6 +408,7 @@ export async function POST(req: Request) {
           where: { externalSource: 'simak', isActive: true },
           select: { id: true, externalId: true },
         });
+        const revokeSet = new Set(revokeExternalIds);
         for (const user of syncedUsers) {
           if (user.externalId && !syncedExternalKeys.has(user.externalId)) {
             await tx.adminUser.update({
@@ -391,6 +420,11 @@ export async function POST(req: Request) {
               data: { revokedAt: new Date() },
             });
             deactivated++;
+          } else if (user.externalId && revokeSet.has(user.externalId)) {
+            await tx.userSession.updateMany({
+              where: { userId: user.id, revokedAt: null },
+              data: { revokedAt: new Date() },
+            });
           }
         }
       },

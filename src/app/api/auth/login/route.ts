@@ -24,6 +24,7 @@ interface SimakVerifyResponse {
   username?: string;
   role?: string;
   is_active?: boolean;
+  is_article_admin?: boolean;
   extracurriculars?: Array<{ external_id: string; name: string; unit_type?: string; role: string }>;
   message?: string;
 }
@@ -32,6 +33,9 @@ function deriveLocalRole(verification: SimakVerifyResponse): {
   localRole: 'admin_guru' | 'kontributor_siswa';
   externalRole: string;
 } {
+  if (verification.is_article_admin) {
+    return { localRole: 'admin_guru', externalRole: 'admin_artikel' };
+  }
   const extras = Array.isArray(verification.extracurriculars) ? verification.extracurriculars : [];
   const isStaff =
     ['guru', 'pegawai', 'admin_kesiswaan', 'admin_humas'].includes(verification.role || '') ||
@@ -153,7 +157,11 @@ export async function POST(req: Request) {
       const extras = Array.isArray(verification.extracurriculars)
         ? verification.extracurriculars
         : [];
-      const unit = formatUnits(extras.map((extra) => extra.name));
+      const extraUnitNames = extras.map((extra) => extra.name);
+      if (verification.is_article_admin && !extraUnitNames.includes('Admin Artikel')) {
+        extraUnitNames.unshift('Admin Artikel');
+      }
+      const unit = formatUnits(extraUnitNames);
 
       if (verification.is_active === false || !unit) {
         recordLoginFailure(ipAddress, username);
