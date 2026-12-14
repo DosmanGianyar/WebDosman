@@ -49,8 +49,8 @@ function buildOrgPositionMap(
     const roleTitle = String(member?.roleTitle || '').trim();
     if (!name || !roleTitle) continue;
     const order = parsePositionOrder(roleTitle);
-    // Hanya jabatan struktural (prioritas 1..4) yang disinkronkan dari bagan organisasi
-    if (order < 1 || order > 4) continue;
+    // Hanya jabatan struktural (prioritas 1..5) yang disinkronkan dari bagan organisasi
+    if (order < 1 || order > 5) continue;
     const key = normalizeStaffName(name);
     if (!key) continue;
     const existing = map.get(key);

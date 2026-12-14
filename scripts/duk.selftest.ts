@@ -34,11 +34,12 @@ check('format 3c', formatRankGrade('3c'), 'III/c');
 
 console.log('\n--- parsePositionOrder ---');
 check('Kepala Sekolah', parsePositionOrder('Kepala Sekolah'), 1);
-check('Wakasek Kurikulum', parsePositionOrder('Wakil Kepala Sekolah Bidang Kurikulum'), 2);
-check('Kepala Tata Usaha', parsePositionOrder('Kepala Tata Usaha'), 3);
-check('guru tanpa jabatan', parsePositionOrder('', 'guru'), 5);
-check('pegawai tanpa jabatan', parsePositionOrder('', 'pegawai'), 6);
-check('Wali Kelas (bukan struktural)', parsePositionOrder('Wali Kelas XI IPA 1', 'guru'), 5);
+check('Analis SDM', parsePositionOrder('Analis SDM'), 2);
+check('Wakasek Kurikulum', parsePositionOrder('Wakil Kepala Sekolah Bidang Kurikulum'), 3);
+check('Kepala Tata Usaha', parsePositionOrder('Kepala Tata Usaha'), 4);
+check('guru tanpa jabatan', parsePositionOrder('', 'guru'), 6);
+check('pegawai tanpa jabatan', parsePositionOrder('', 'pegawai'), 7);
+check('Wali Kelas (bukan struktural)', parsePositionOrder('Wali Kelas XI IPA 1', 'guru'), 6);
 
 console.log('\n--- parseTmtDate ---');
 check('ISO', parseTmtDate('2010-04-01')?.getFullYear(), 2010);
@@ -49,6 +50,7 @@ console.log('\n--- compareStaffDuk ---');
 const rows = [
   { name: 'Guru Muda', category: 'guru', rankGrade: 'III/a', tmtDate: '2015-01-01', birthYear: 1985 },
   { name: 'Kepala Sekolah', category: 'guru', position: 'Kepala Sekolah', rankGrade: 'IV/b', tmtDate: '1998-01-01', birthYear: 1968 },
+  { name: 'Analis SDM', category: 'pegawai', position: 'Analis SDM', rankGrade: 'III/a', tmtDate: '2018-01-01', birthYear: 1990 },
   { name: 'Wakasek', category: 'guru', position: 'Wakil Kepala Sekolah', rankGrade: 'IV/a', tmtDate: '2002-01-01', birthYear: 1972 },
   { name: 'Guru Senior', category: 'guru', rankGrade: 'IV/a', tmtDate: '2005-01-01', birthYear: 1975 },
   { name: 'Staf TU', category: 'pegawai', position: 'Kepala Tata Usaha', rankGrade: 'III/c', tmtDate: '1999-01-01', birthYear: 1970 },
@@ -57,6 +59,7 @@ const rows = [
 const sorted = [...rows].sort(compareStaffDuk).map((r) => r.name);
 check('urutan DUK', sorted, [
   'Kepala Sekolah',
+  'Analis SDM',
   'Wakasek',
   'Guru Senior',
   'Guru Muda',

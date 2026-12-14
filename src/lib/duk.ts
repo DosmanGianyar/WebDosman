@@ -148,33 +148,36 @@ export function formatRankGrade(raw?: string | null): string {
  */
 export const POSITION_ORDER: Readonly<Record<string, number>> = {
   'kepala sekolah': 1,
-  'wakil kepala sekolah': 2,
-  'wakil kepala': 2,
-  wakasek: 2,
-  'waka kurikulum': 2,
-  'waka kesiswaan': 2,
-  'waka humas': 2,
-  'waka sarpras': 2,
-  'waka bidang': 2,
-  'kepala tata usaha': 3,
-  'kepala urusan': 3,
-  'ka tu': 3,
-  kasubag: 3,
-  'koordinator bk': 4,
-  'kepala laboratorium': 4,
-  'kepala perpustakaan': 4,
-  'kepala bengkel': 4,
-  'kepala program keahlian': 4,
-  guru: 5,
-  pembina: 5,
-  'guru bimbingan konseling': 5,
-  'tenaga administrasi': 6,
-  'staf tata usaha': 6,
-  'tenaga kependidikan': 6,
-  pustakawan: 6,
-  laboran: 6,
-  satpam: 7,
-  'tenaga kebersihan': 7,
+  'analis sdm aparatur': 2,
+  'analis sdm': 2,
+  'analisis sdm': 2,
+  'wakil kepala sekolah': 3,
+  'wakil kepala': 3,
+  wakasek: 3,
+  'waka kurikulum': 3,
+  'waka kesiswaan': 3,
+  'waka humas': 3,
+  'waka sarpras': 3,
+  'waka bidang': 3,
+  'kepala tata usaha': 4,
+  'kepala urusan': 4,
+  'ka tu': 4,
+  kasubag: 4,
+  'koordinator bk': 5,
+  'kepala laboratorium': 5,
+  'kepala perpustakaan': 5,
+  'kepala bengkel': 5,
+  'kepala program keahlian': 5,
+  guru: 6,
+  pembina: 6,
+  'guru bimbingan konseling': 6,
+  'tenaga administrasi': 7,
+  'staf tata usaha': 7,
+  'tenaga kependidikan': 7,
+  pustakawan: 7,
+  laboran: 7,
+  satpam: 8,
+  'tenaga kebersihan': 8,
 };
 
 /** Jabatan yang tidak dikenali tampil setelah jabatan yang dikenali. */
@@ -321,14 +324,22 @@ function resolveTmtMs(item: DukSortable): number | null {
  * jabatan struktural → golongan (tinggi dulu) → TMT (awal dulu) → usia → nama.
  */
 export function compareStaffDuk(a: DukSortable, b: DukSortable): number {
+  const posA = resolvePositionOrder(a);
+  const posB = resolvePositionOrder(b);
+
+  // 0. Pimpinan teratas (Kepala Sekolah = 1, Analis SDM = 2) selalu di posisi puncak
+  //    (di atas Wakasek, Guru, & Pegawai) tanpa terpengaruh kategori guru/pegawai.
+  const isTopA = posA <= 2;
+  const isTopB = posB <= 2;
+  if (isTopA !== isTopB) return isTopA ? -1 : 1;
+  if (isTopA && isTopB && posA !== posB) return posA - posB;
+
   // 1. Kategori
   const catA = a.category === 'guru' ? 0 : 1;
   const catB = b.category === 'guru' ? 0 : 1;
   if (catA !== catB) return catA - catB;
 
   // 2. Jabatan struktural
-  const posA = resolvePositionOrder(a);
-  const posB = resolvePositionOrder(b);
   if (posA !== posB) return posA - posB;
 
   // 3. Golongan — angka lebih besar (lebih tinggi) tampil lebih dulu
