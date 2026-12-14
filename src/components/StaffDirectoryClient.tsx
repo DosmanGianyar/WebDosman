@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Users, Award, BookOpen, X, ArrowRightLeft, Calendar } from 'lucide-react';
-import type { StaffCategory, StaffProfileDTO, StaffStatus } from '@/lib/staff';
+import type { StaffCategory, StaffProfileDTO, StaffStatus } from '@/lib/staffTypes';
 
 interface StaffDirectoryClientProps {
   category: StaffCategory;

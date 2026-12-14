@@ -1,48 +1,22 @@
 import { prisma } from './prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore, type LocalStaffRecord } from './localStore';
 import {
-  compareStaffDuk,
   parsePositionOrder,
   parseRankGradeOrder,
+  parseTmtDate,
   resolvePositionOrderValue,
-  type StaffCategory,
 } from './duk';
+import {
+  compareStaffProfiles,
+  type StaffCategory,
+  type StaffProfileDTO,
+  type StaffSource,
+  type StaffStatus,
+} from './staffTypes';
 import wpSeedRaw from '@/data/wp-seed.json';
 
-export type { StaffCategory };
-export type StaffStatus = 'aktif' | 'pensiun' | 'mutasi';
-export type StaffSource = 'simak' | 'manual';
-
-export interface StaffProfileDTO {
-  id: number;
-  name: string;
-  category: StaffCategory;
-  subject: string;
-  servicePeriod: string;
-  photoUrl: string;
-  status: StaffStatus;
-  source: StaffSource;
-  simakUserId: string | null;
-  simakPhotoKey: string;
-  birthYear: number | null;
-  sortOrder: number;
-  /** Pangkat / golongan ruang, mis. "Pembina (IV/a)". */
-  rankGrade: string;
-  /** Angka golongan hasil normalisasi 1..17 (0 = tidak diketahui). */
-  rankGradeOrder: number;
-  /** Status kepegawaian: PNS / PPPK / Guru Tetap / Honorer / dst. */
-  employmentStatus: string;
-  /** TMT mulai bertugas (ISO string) atau null. */
-  tmtDate: string | null;
-  /** Jabatan struktural, mis. "Kepala Sekolah". */
-  position: string;
-  /** Prioritas struktural (1 = Kepala Sekolah, 999 = tanpa jabatan). */
-  positionOrder: number;
-  retiredAt: string | null;
-  lastSyncedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+export { compareStaffProfiles };
+export type { StaffCategory, StaffProfileDTO, StaffSource, StaffStatus } from './staffTypes';
 
 interface LegacyStaffSeedItem {
   name: string;
@@ -144,29 +118,7 @@ export function parseBirthYear(value: unknown): number | null {
   return n;
 }
 
-/**
- * Komparator profil staf. Mendelegasikan ke aturan DUK terpusat:
- * kategori → jabatan struktural → golongan → TMT → usia → urutan manual → nama.
- */
-export function compareStaffProfiles(
-  a: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'> &
-    Partial<
-      Pick<
-        StaffProfileDTO,
-        'position' | 'positionOrder' | 'rankGrade' | 'rankGradeOrder' | 'tmtDate' | 'sortOrder'
-      >
-    >,
-  b: Pick<StaffProfileDTO, 'category' | 'birthYear' | 'name'> &
-    Partial<
-      Pick<
-        StaffProfileDTO,
-        'position' | 'positionOrder' | 'rankGrade' | 'rankGradeOrder' | 'tmtDate' | 'sortOrder'
-      >
-    >
-): number {
-  return compareStaffDuk(a, b);
-}
-
+// Tipe DTO & komparator tinggal di modul bebas-Node agar aman dipakai client.
 function mapPrismaRow(row: {
   id: number;
   name: string;

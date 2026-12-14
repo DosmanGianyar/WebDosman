@@ -16,7 +16,12 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
-import { compareStaffProfiles, type StaffCategory, type StaffProfileDTO, type StaffStatus } from '@/lib/staff';
+import {
+  compareStaffProfiles,
+  type StaffCategory,
+  type StaffProfileDTO,
+  type StaffStatus,
+} from '@/lib/staffTypes';
 
 interface SyncSummary {
   created: number;
