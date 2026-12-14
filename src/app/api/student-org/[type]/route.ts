@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/auth';
-import { canManageGlobalAdmin } from '@/lib/roles';
+import { canManageEditorialAndOrgs } from '@/lib/roles';
 import { matchesAnyUnit } from '@/lib/simak';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { getSiteSettings } from '@/lib/data';
@@ -24,7 +24,7 @@ export async function PUT(
     return NextResponse.json({ error: 'Tipe organisasi tidak valid' }, { status: 400 });
   }
 
-  const isGlobal = canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole);
+  const isGlobal = canManageEditorialAndOrgs(admin.role, admin.unit, admin.externalRole);
   const canEditScoped = matchesAnyUnit(admin.unit, orgType.toUpperCase());
 
   if (!isGlobal && !canEditScoped) {

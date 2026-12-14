@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
-import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
+import { canManageEditorialAndOrgs, requireAdmin } from '@/lib/auth';
 import { getMenuTree, getNavigationPages, getSiteSettings } from '@/lib/data';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 
@@ -24,7 +24,7 @@ export async function GET() {
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+  if (!canManageEditorialAndOrgs(admin.role, admin.unit, admin.externalRole)) {
     return NextResponse.json(
       { error: 'Hanya Admin yang dapat mengakses dan mengedit halaman navigasi' },
       { status: 403 }
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+  if (!canManageEditorialAndOrgs(admin.role, admin.unit, admin.externalRole)) {
     return NextResponse.json(
       { error: 'Hanya Admin yang dapat membuat halaman navigasi baru' },
       { status: 403 }

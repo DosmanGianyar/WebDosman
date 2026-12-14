@@ -7,8 +7,11 @@ import { prisma } from '@/lib/prisma';
 import {
   canApproveContent,
   canManageAchievementPosts,
+  canManageEditorialAndOrgs,
   canManageGlobalAdmin,
+  canModerateAllContent,
   canModerateScopedItem,
+  isArticleAdmin,
   isOsisUnit,
   isScopedPembina,
   isSuperAdmin,
@@ -21,8 +24,11 @@ import { matchesAnyUnit } from '@/lib/simak';
 export {
   canApproveContent,
   canManageAchievementPosts,
+  canManageEditorialAndOrgs,
   canManageGlobalAdmin,
+  canModerateAllContent,
   canModerateScopedItem,
+  isArticleAdmin,
   isOsisUnit,
   isScopedPembina,
   isSuperAdmin,

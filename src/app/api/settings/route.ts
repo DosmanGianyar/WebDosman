@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
-import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
+import { canManageEditorialAndOrgs, canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/data';
 import { parseOrgStructure, preserveSchoolOrgArchivesOnSave } from '@/lib/orgStructure';
 import { parseStudentOrg, preserveStudentOrgArchivesOnSave } from '@/lib/studentOrg';
@@ -16,7 +16,9 @@ export async function PUT(req: Request) {
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+  const isGlobal = canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole);
+  const canEditEditorial = canManageEditorialAndOrgs(admin.role, admin.unit, admin.externalRole);
+  if (!isGlobal && !canEditEditorial) {
     return NextResponse.json(
       { error: 'Hanya Pengelola Website Sekolah atau Super Admin yang dapat mengubah pengaturan website' },
       { status: 403 }
@@ -33,6 +35,18 @@ export async function PUT(req: Request) {
         continue;
       }
       updates[key] = String(value);
+    }
+
+    // Admin Artikel hanya diizinkan menyimpan Struktur Organisasi (bukan pengaturan global lainnya)
+    if (!isGlobal) {
+      const allowedKeys = new Set(['orgStructureJson', 'osisStructureJson', 'mpkStructureJson']);
+      const forbiddenKeys = Object.keys(updates).filter((k) => !allowedKeys.has(k));
+      if (forbiddenKeys.length > 0 || Object.keys(updates).length === 0) {
+        return NextResponse.json(
+          { error: 'Admin Artikel hanya diizinkan mengubah Struktur Organisasi' },
+          { status: 403 }
+        );
+      }
     }
 
     if (

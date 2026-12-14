@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { canApproveContent, hashPassword, requireAdmin } from '@/lib/auth';
+import { canManageGlobalAdmin, hashPassword, requireAdmin } from '@/lib/auth';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { buildSimakApiUrl, formatUnits } from '@/lib/simak';
 
@@ -12,7 +12,7 @@ interface SimakManager {
   nis?: string | null;
   nip?: string | null;
   email?: string | null;
-  role: 'ketua' | 'pengelola_konten' | 'pembina';
+  role: 'ketua' | 'pengelola_konten' | 'pembina' | 'admin_artikel';
   can_manage_content: boolean;
   is_active: boolean;
 }
@@ -28,6 +28,7 @@ interface SimakExtra {
 
 interface SimakPayload {
   extracurriculars: SimakExtra[];
+  article_admins?: SimakManager[];
   synced_at?: string;
 }
 
@@ -48,6 +49,7 @@ const ROLE_PRIORITY: Record<SimakManager['role'], number> = {
   pengelola_konten: 1,
   ketua: 2,
   pembina: 3,
+  admin_artikel: 4,
 };
 
 class SimakUnavailableError extends Error {}
@@ -58,7 +60,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isSimakManager(value: unknown): value is SimakManager {
   if (!isRecord(value)) return false;
-  const validRoles: SimakManager['role'][] = ['ketua', 'pengelola_konten', 'pembina'];
+  const validRoles: SimakManager['role'][] = ['ketua', 'pengelola_konten', 'pembina', 'admin_artikel'];
   const optionalIdentifiers = ['nisn', 'nis', 'nip', 'email'];
   return (
     typeof value.external_id === 'string' &&
@@ -77,6 +79,12 @@ function isSimakManager(value: unknown): value is SimakManager {
 function isSimakPayload(value: unknown): value is SimakPayload {
   if (!isRecord(value) || !Array.isArray(value.extracurriculars)) return false;
   if (value.synced_at !== undefined && typeof value.synced_at !== 'string') return false;
+
+  if (value.article_admins !== undefined) {
+    if (!Array.isArray(value.article_admins) || !value.article_admins.every(isSimakManager)) {
+      return false;
+    }
+  }
 
   return value.extracurriculars.every((extra) => {
     if (
@@ -146,7 +154,9 @@ export async function POST(req: Request) {
   if (!secretAuthorized) {
     const admin = await requireAdmin();
     if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    if (!canApproveContent(admin.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole)) {
+      return NextResponse.json({ error: 'Hanya Super Admin yang dapat menjalankan sinkronisasi SIMAK' }, { status: 403 });
+    }
   }
 
   const baseUrl = String(process.env.SIMAK_API_BASE_URL || '').trim();
@@ -207,6 +217,30 @@ export async function POST(req: Request) {
       }
     }
 
+    // Gabungkan daftar Guru Admin Artikel Web dari SIMAK (prioritas tertinggi: admin_artikel)
+    for (const articleAdmin of payload.article_admins || []) {
+      if (!articleAdmin.is_active || !articleAdmin.can_manage_content) continue;
+      const existing = managers.get(articleAdmin.external_id);
+      if (!existing) {
+        managers.set(articleAdmin.external_id, {
+          external_id: articleAdmin.external_id,
+          name: articleAdmin.name,
+          nip: articleAdmin.nip,
+          email: articleAdmin.email,
+          role: 'admin_artikel',
+          units: ['Admin Artikel'],
+        });
+      } else {
+        existing.role = 'admin_artikel';
+        existing.name = articleAdmin.name || existing.name;
+        existing.nip = existing.nip || articleAdmin.nip;
+        existing.email = existing.email || articleAdmin.email;
+        if (!existing.units.includes('Admin Artikel')) {
+          existing.units.unshift('Admin Artikel');
+        }
+      }
+    }
+
     let created = 0;
     let updated = 0;
     let deactivated = 0;
@@ -216,11 +250,11 @@ export async function POST(req: Request) {
       const syncedExternalKeys = new Set<string>();
 
       for (const manager of managers.values()) {
-        const isPembina = manager.role === 'pembina';
-        const username = isPembina
+        const isTeacher = manager.role === 'pembina' || manager.role === 'admin_artikel';
+        const username = isTeacher
           ? String(manager.nip || manager.email || '').trim()
           : String(manager.nisn || manager.nis || '').trim();
-        const combinedUnit = formatUnits(manager.units);
+        const combinedUnit = formatUnits(manager.units) || (manager.role === 'admin_artikel' ? 'Admin Artikel' : '');
         if (!username || !combinedUnit) continue;
 
         const externalKey = `simak:${manager.external_id}`;
@@ -240,7 +274,7 @@ export async function POST(req: Request) {
               username,
               name: manager.name,
               passwordHash: await hashPassword(crypto.randomBytes(24).toString('hex')),
-              role: isPembina ? 'admin_guru' : 'kontributor_siswa',
+              role: isTeacher ? 'admin_guru' : 'kontributor_siswa',
               unit: combinedUnit,
               isActive: true,
               createdAt: new Date().toISOString(),
@@ -260,7 +294,7 @@ export async function POST(req: Request) {
           target.username = username;
           target.unit = combinedUnit;
           target.isActive = true;
-          target.role = isPembina ? 'admin_guru' : 'kontributor_siswa';
+          target.role = isTeacher ? 'admin_guru' : 'kontributor_siswa';
           target.externalSource = 'simak';
           target.externalId = manager.external_id;
           target.externalRole = manager.role;
@@ -292,11 +326,11 @@ export async function POST(req: Request) {
       async (tx) => {
         const syncedExternalKeys = new Set<string>();
         for (const manager of managers.values()) {
-          const isPembina = manager.role === 'pembina';
-          const username = isPembina
+          const isTeacher = manager.role === 'pembina' || manager.role === 'admin_artikel';
+          const username = isTeacher
             ? String(manager.nip || manager.email || '').trim()
             : String(manager.nisn || manager.nis || '').trim();
-          const combinedUnit = formatUnits(manager.units);
+          const combinedUnit = formatUnits(manager.units) || (manager.role === 'admin_artikel' ? 'Admin Artikel' : '');
           if (!username || !combinedUnit) continue;
 
           syncedExternalKeys.add(manager.external_id);
@@ -307,7 +341,7 @@ export async function POST(req: Request) {
             username,
             name: manager.name,
             unit: combinedUnit,
-            role: isPembina ? 'admin_guru' : 'kontributor_siswa',
+            role: isTeacher ? 'admin_guru' : 'kontributor_siswa',
             isActive: true,
             externalSource: 'simak',
             externalId: manager.external_id,

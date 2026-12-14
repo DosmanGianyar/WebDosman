@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/auth';
-import { canManageGlobalAdmin } from '@/lib/roles';
+import { canManageEditorialAndOrgs } from '@/lib/roles';
 import { matchesAnyUnit } from '@/lib/simak';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { getExtracurricularById } from '@/lib/extracurriculars';
@@ -28,7 +28,7 @@ export async function PUT(
     return NextResponse.json({ error: 'Ekstrakurikuler tidak ditemukan' }, { status: 404 });
   }
 
-  const isGlobal = canManageGlobalAdmin(admin.role, admin.unit, admin.externalRole);
+  const isGlobal = canManageEditorialAndOrgs(admin.role, admin.unit, admin.externalRole);
   const canEditScoped = matchesAnyUnit(admin.unit, extra.name);
 
   if (!isGlobal && !canEditScoped) {

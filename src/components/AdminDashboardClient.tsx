@@ -77,7 +77,9 @@ import {
 import type { UserRole } from '@/lib/auth';
 import {
   canManageAchievementPosts,
+  canManageEditorialAndOrgs,
   canManageGlobalAdmin,
+  isArticleAdmin,
   isOsisUnit,
   isScopedPembina,
   resolvePostUnit as resolveScopedPostUnit,
@@ -221,11 +223,13 @@ export default function AdminDashboardClient({
   const isStudent = adminRole === 'kontributor_siswa';
   const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
+  const isArticleAdminUser = isArticleAdmin(adminRole, adminExternalRole);
+  const canEditEditorial = canManageEditorialAndOrgs(adminRole, adminUnit, adminExternalRole);
   const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
-  const canEditOsisScoped = !isGlobalAdmin && matchesAnyUnit(adminUnit, 'OSIS');
-  const canEditMpkScoped = !isGlobalAdmin && matchesAnyUnit(adminUnit, 'MPK');
+  const canEditOsisScoped = !canEditEditorial && matchesAnyUnit(adminUnit, 'OSIS');
+  const canEditMpkScoped = !canEditEditorial && matchesAnyUnit(adminUnit, 'MPK');
   const canEditEkstraScoped =
-    !isGlobalAdmin &&
+    !canEditEditorial &&
     parseUnits(adminUnit).some((u) => !['osis', 'mpk'].includes(u.trim().toLowerCase()));
   const basePath = isStudent ? '/kontributor' : '/admin';
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
@@ -1127,33 +1131,40 @@ export default function AdminDashboardClient({
         badgeCount: 0,
         tabs: [
           { id: 'pages' as const, label: 'Halaman Navigasi', icon: FileText },
-          { id: 'staff' as const, label: 'Guru & Pegawai', icon: Users },
+          ...(isGlobalAdmin
+            ? [{ id: 'staff' as const, label: 'Guru & Pegawai', icon: Users }]
+            : []),
           { id: 'ekstra' as const, label: 'Ekstrakurikuler', icon: Tag },
           { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
         ],
       },
-      {
-        id: 'pengguna' as const,
-        label: 'Pengguna',
-        icon: Users,
-        badgeCount: 0,
-        tabs: [
-          { id: 'users_guru' as const, label: `Akun Guru & Pembina (${guruUsers.length})`, icon: Users },
-          { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
-        ],
-      },
-      {
-        id: 'pengaturan' as const,
-        label: 'Pengaturan',
-        icon: Settings,
-        badgeCount: 0,
-        tabs: [
-          { id: 'settings' as const, label: 'Beranda & Popup', icon: Settings },
-          { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
-        ],
-      },
+      ...(isGlobalAdmin
+        ? [
+          {
+            id: 'pengguna' as const,
+            label: 'Pengguna',
+            icon: Users,
+            badgeCount: 0,
+            tabs: [
+              { id: 'users_guru' as const, label: `Akun Guru & Pembina (${guruUsers.length})`, icon: Users },
+              { id: 'users_siswa' as const, label: `Akun Siswa (${siswaUsers.length})`, icon: GraduationCap },
+            ],
+          },
+          {
+            id: 'pengaturan' as const,
+            label: 'Pengaturan',
+            icon: Settings,
+            badgeCount: 0,
+            tabs: [
+              { id: 'settings' as const, label: 'Beranda & Popup', icon: Settings },
+              { id: 'newsletter' as const, label: `Newsletter (${subscribers.length})`, icon: Mail },
+            ],
+          },
+        ]
+        : []),
     ],
     [
+      isGlobalAdmin,
       pendingTotal,
       returnedPosts.length,
       regularPosts.length,
@@ -1222,6 +1233,8 @@ export default function AdminDashboardClient({
     if (canApprove) ids.push('moderation', 'returned');
     if (isGlobalAdmin) {
       ids.push('pages', 'staff', 'ekstra', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
+    } else if (isArticleAdminUser) {
+      ids.push('pages', 'ekstra', 'struktur');
     } else {
       if (canEditOsisScoped) ids.push('my_osis');
       if (canEditMpkScoped) ids.push('my_mpk');
@@ -1229,7 +1242,7 @@ export default function AdminDashboardClient({
       if (isPembina) ids.push('users_siswa');
     }
     return ids;
-  }, [canApprove, canCreateAchievement, isGlobalAdmin, isPembina, canEditOsisScoped, canEditMpkScoped, canEditEkstraScoped]);
+  }, [canApprove, canCreateAchievement, isGlobalAdmin, isArticleAdminUser, isPembina, canEditOsisScoped, canEditMpkScoped, canEditEkstraScoped]);
 
   const switchTab = (nextTab: typeof tab) => {
     if (nextTab === 'posts' || nextTab === 'achievements') {
@@ -1477,8 +1490,17 @@ export default function AdminDashboardClient({
           </div>
         )}
 
+        {isArticleAdminUser && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-950 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <strong>Akses Admin Artikel Web (Guru):</strong> Bapak/Ibu dapat memverifikasi dan mengelola seluruh artikel, prestasi, galeri semua ekstrakurikuler, Halaman Navigasi, serta semua Struktur Organisasi (Sekolah, OSIS, MPK, dan Ekstrakurikuler). Sinkronisasi data SIMAK dan pengaturan sistem tetap khusus Super Admin.
+            </div>
+          </div>
+        )}
+
         {/* Tabs Navigation */}
-        {isGlobalAdmin ? (
+        {canEditEditorial ? (
           <nav
             aria-label="Navigasi CMS Admin"
             className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-sm space-y-2.5"
@@ -1487,7 +1509,7 @@ export default function AdminDashboardClient({
               <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
                 Menu Utama: Pilih Grup
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className={`grid grid-cols-2 ${isGlobalAdmin ? 'sm:grid-cols-4' : 'sm:grid-cols-2'} gap-2`}>
                 {adminNavGroups.map((group) => {
                   const GroupIcon = group.icon;
                   const isGroupActive = activeNavGroup.id === group.id;
@@ -2814,8 +2836,8 @@ export default function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB HALAMAN NAVIGASI (KHUSUS ADMIN) */}
-        {tab === 'pages' && isGlobalAdmin && (
+        {/* TAB HALAMAN NAVIGASI (ADMIN & ADMIN ARTIKEL) */}
+        {tab === 'pages' && canEditEditorial && (
           <NavPagesAdminTab
             uploadFile={uploadSingleFile}
             onNotify={notify}
@@ -2823,18 +2845,21 @@ export default function AdminDashboardClient({
           />
         )}
 
-        {/* TAB PROFIL GURU & PEGAWAI (KHUSUS ADMIN) */}
+        {/* TAB PROFIL GURU & PEGAWAI (KHUSUS SUPER ADMIN) */}
         {tab === 'staff' && isGlobalAdmin && (
           <StaffAdminTab key={`staff-${syncVersion}`} />
         )}
 
-        {/* TAB EKSTRAKURIKULER (KHUSUS ADMIN) */}
-        {tab === 'ekstra' && isGlobalAdmin && (
-          <ExtracurricularAdminTab key={`ekstra-${syncVersion}`} />
+        {/* TAB EKSTRAKURIKULER (ADMIN & ADMIN ARTIKEL - EDIT BAGAN SEMUA EKSTRA) */}
+        {tab === 'ekstra' && canEditEditorial && (
+          <ExtracurricularAdminTab
+            key={`ekstra-${syncVersion}`}
+            readOnlyCatalog={!isGlobalAdmin}
+          />
         )}
 
         {/* TAB STRUKTUR ORGANISASI (SEKOLAH / OSIS / MPK) */}
-        {tab === 'struktur' && isGlobalAdmin && (
+        {tab === 'struktur' && canEditEditorial && (
           <div className="space-y-5">
             <div className="bg-white rounded-2xl border border-slate-200 p-2 inline-flex flex-wrap gap-1.5 shadow-xs">
               {(

@@ -27,7 +27,11 @@ interface SyncSummary {
   totalSimak: number;
 }
 
-export default function ExtracurricularAdminTab() {
+export default function ExtracurricularAdminTab({
+  readOnlyCatalog = false,
+}: {
+  readOnlyCatalog?: boolean;
+}) {
   const [items, setItems] = useState<ExtracurricularDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -241,14 +245,16 @@ export default function ExtracurricularAdminTab() {
               <ExternalLink className="w-3.5 h-3.5" />
               Lihat Halaman Publik
             </a>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark px-4 py-2 text-xs font-bold text-white hover:bg-brand-night"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Tambah Manual
-            </button>
+            {!readOnlyCatalog && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark px-4 py-2 text-xs font-bold text-white hover:bg-brand-night"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Tambah Manual
+              </button>
+            )}
           </div>
         </div>
 
@@ -354,22 +360,26 @@ export default function ExtracurricularAdminTab() {
                     <Network className="w-3.5 h-3.5" />
                     Bagan
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(item)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item)}
-                    className="inline-flex items-center rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
-                    title="Hapus"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {!readOnlyCatalog && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        className="inline-flex items-center rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                        title="Hapus"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

@@ -30,6 +30,21 @@ export function isSuperAdmin(role?: string | null): boolean {
 }
 
 /**
+ * Guru yang ditunjuk dari SIMAK sebagai Admin Artikel Web:
+ * bisa memverifikasi/mengelola semua artikel, prestasi, galeri, halaman navigasi,
+ * serta seluruh struktur organisasi, TANPA akses sinkronisasi SIMAK & pengaturan global.
+ */
+export function isArticleAdmin(
+  role?: string | null,
+  externalRole?: string | null
+): boolean {
+  return (
+    normalizeRole(role) === 'admin_guru' &&
+    String(externalRole || '').trim().toLowerCase() === 'admin_artikel'
+  );
+}
+
+/**
  * Menentukan apakah akun admin_guru dibatasi pada unit ekstrakurikuler/OSIS binaannya (Pembina).
  */
 export function isScopedPembina(
@@ -38,6 +53,7 @@ export function isScopedPembina(
   externalRole?: string | null
 ): boolean {
   if (normalizeRole(role) !== 'admin_guru') return false;
+  if (isArticleAdmin(role, externalRole)) return false;
   if (String(externalRole || '').trim().toLowerCase() === 'pembina') return true;
   const units = parseUnits(unit);
   if (units.length === 0) return false;
@@ -45,7 +61,7 @@ export function isScopedPembina(
 }
 
 /**
- * Superadmin atau Admin Guru pengelola tingkat sekolah (non-pembina unit).
+ * Superadmin atau Admin Guru pengelola tingkat sekolah (akses penuh termasuk sinkron SIMAK & pengaturan).
  */
 export function canManageGlobalAdmin(
   role?: string | null,
@@ -53,10 +69,38 @@ export function canManageGlobalAdmin(
   externalRole?: string | null
 ): boolean {
   if (isSuperAdmin(role)) return true;
+  if (isArticleAdmin(role, externalRole)) return false;
   return (
     normalizeRole(role) === 'admin_guru' &&
     !isScopedPembina(role, unit, externalRole)
   );
+}
+
+/**
+ * Admin sekolah global ATAU Guru Admin Artikel: berwenang memoderasi semua artikel,
+ * prestasi, dan galeri lintas ekstrakurikuler/unit.
+ */
+export function canModerateAllContent(
+  role?: string | null,
+  unit?: string | null,
+  externalRole?: string | null
+): boolean {
+  return (
+    canManageGlobalAdmin(role, unit, externalRole) ||
+    isArticleAdmin(role, externalRole)
+  );
+}
+
+/**
+ * Admin sekolah global ATAU Guru Admin Artikel: berwenang mengedit Halaman Navigasi
+ * dan semua Struktur Organisasi (Sekolah, OSIS, MPK, serta seluruh Ekstrakurikuler).
+ */
+export function canManageEditorialAndOrgs(
+  role?: string | null,
+  unit?: string | null,
+  externalRole?: string | null
+): boolean {
+  return canModerateAllContent(role, unit, externalRole);
 }
 
 /**
@@ -67,14 +111,14 @@ export function isOsisUnit(unit?: string | null): boolean {
 }
 
 /**
- * Artikel kategori Prestasi hanya dapat dibuat/dikelola oleh Admin Sekolah (global) atau akun unit OSIS.
+ * Artikel kategori Prestasi hanya dapat dibuat/dikelola oleh Admin Sekolah, Admin Artikel, atau akun unit OSIS.
  */
 export function canManageAchievementPosts(
   role?: string | null,
   unit?: string | null,
   externalRole?: string | null
 ): boolean {
-  return canManageGlobalAdmin(role, unit, externalRole) || isOsisUnit(unit);
+  return canModerateAllContent(role, unit, externalRole) || isOsisUnit(unit);
 }
 
 /**
@@ -115,7 +159,7 @@ export function canModerateScopedItem(
     album?: string | null;
   }
 ): boolean {
-  if (canManageGlobalAdmin(session.role, session.unit, session.externalRole)) {
+  if (canModerateAllContent(session.role, session.unit, session.externalRole)) {
     return true;
   }
   if (isScopedPembina(session.role, session.unit, session.externalRole)) {
