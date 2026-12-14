@@ -44,6 +44,7 @@ export interface LocalPostRecord {
   externalId?: string | null;
   simakPhotoKey?: string;
   isCurated?: boolean;
+  socialLinksJson?: string;
 }
 
 export interface LocalGalleryRecord {

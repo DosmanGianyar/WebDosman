@@ -20,6 +20,7 @@ import {
 } from '@/lib/eventDate';
 import { parseUnits } from '@/lib/simak';
 import { DEFAULT_POST_COVER_IMAGE, getPostCoverImage } from '@/lib/postDefaults';
+import { serializePostSocialLinks } from '@/lib/postSocialLinks';
 
 const DELETE_CONFIRM_TEXT = 'delete artikel';
 
@@ -272,6 +273,14 @@ export async function PUT(
         nextEndDate = null;
       }
 
+      const hasSocialLinksUpdate =
+        body.socialLinks !== undefined || body.socialLinksJson !== undefined;
+      const nextSocialLinksJson = hasSocialLinksUpdate
+        ? serializePostSocialLinks(
+            body.socialLinks !== undefined ? body.socialLinks : body.socialLinksJson
+          )
+        : existing.socialLinksJson || '';
+
       const updated = {
         ...existing,
         ...(title ? { title } : {}),
@@ -281,6 +290,7 @@ export async function PUT(
         coverImage,
         status,
         unit: finalLocalUnit,
+        socialLinksJson: nextSocialLinksJson,
         reviewNote,
         reviewedBy,
         ...(reviewedAt ? { reviewedAt: reviewedAt.toISOString() } : {}),
@@ -422,6 +432,14 @@ export async function PUT(
       nextEndDate = null;
     }
 
+    const hasSocialLinksUpdate =
+      body.socialLinks !== undefined || body.socialLinksJson !== undefined;
+    const nextSocialLinksJson = hasSocialLinksUpdate
+      ? serializePostSocialLinks(
+          body.socialLinks !== undefined ? body.socialLinks : body.socialLinksJson
+        )
+      : undefined;
+
     const post = await prisma.post.update({
       where: { id: numId },
       data: {
@@ -432,6 +450,7 @@ export async function PUT(
         coverImage,
         status,
         unit: finalUnit,
+        ...(nextSocialLinksJson !== undefined ? { socialLinksJson: nextSocialLinksJson } : {}),
         reviewNote,
         reviewedBy,
         ...(reviewedAt ? { reviewedAt } : {}),

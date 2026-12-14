@@ -22,6 +22,13 @@ import {
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
+import PostSocialLinksBox from '@/components/PostSocialLinksBox';
+import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
+import {
+  parsePostSocialLinks,
+  sanitizePostSocialLinks,
+  type PostSocialLink,
+} from '@/lib/postSocialLinks';
 import { compressImageForUpload } from '@/lib/imageClient';
 import {
   buildInstagramLinkBlockHtml,
@@ -59,6 +66,7 @@ interface ContentDraft {
   excerpt: string;
   coverImage: string;
   content: string;
+  socialLinks?: PostSocialLink[];
   status: ContentStatus;
 }
 
@@ -211,6 +219,9 @@ export default function ContentEditorClient({
   );
   const [coverImage, setCoverImage] = useState(initialPost?.coverImage || DEFAULT_COVER);
   const [content, setContent] = useState(initialPost?.content ?? '');
+  const [socialLinks, setSocialLinks] = useState<PostSocialLink[]>(() =>
+    parsePostSocialLinks(initialPost?.socialLinksJson)
+  );
   const [status, setStatus] = useState<ContentStatus>(initialStatus);
   const [editorKey, setEditorKey] = useState(0);
   const [viewMode, setViewMode] = useState<PreviewMode>('edit');
@@ -229,6 +240,7 @@ export default function ContentEditorClient({
   const effectiveCategory = category === 'Lainnya' ? customCategory.trim() : category;
   const plainContent = useMemo(() => getPlainText(content), [content]);
   const previewInstagramEmbeds = useMemo(() => extractInstagramEmbedsFromHtml(content), [content]);
+  const previewSocialLinks = useMemo(() => sanitizePostSocialLinks(socialLinks), [socialLinks]);
   const previewExcerpt = excerpt.trim() || plainContent.slice(0, 175);
   const canSave = title.trim().length > 0 && plainContent.length > 0;
 
@@ -261,6 +273,7 @@ export default function ContentEditorClient({
           excerpt,
           coverImage,
           content,
+          socialLinks,
           status,
         };
         window.localStorage.setItem(storageKey, JSON.stringify(draft));
@@ -271,7 +284,7 @@ export default function ContentEditorClient({
       }
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [category, content, coverImage, customCategory, eventEndDate, eventStartDate, excerpt, hydrated, recoveryDraft, status, storageKey, title]);
+  }, [category, content, coverImage, customCategory, eventEndDate, eventStartDate, excerpt, hydrated, recoveryDraft, socialLinks, status, storageKey, title]);
 
   const dismissRecovery = () => {
     setRecoveryDraft(null);
@@ -292,6 +305,9 @@ export default function ContentEditorClient({
     setExcerpt(recoveryDraft.excerpt);
     setCoverImage(recoveryDraft.coverImage);
     setContent(recoveryDraft.content);
+    if (Array.isArray(recoveryDraft.socialLinks)) {
+      setSocialLinks(recoveryDraft.socialLinks);
+    }
     setStatus(recoveryDraft.status);
     setEditorKey((key) => key + 1);
     setRecoveryDraft(null);
@@ -414,6 +430,7 @@ export default function ContentEditorClient({
           coverImage,
           status: nextStatus,
           content,
+          socialLinks: sanitizePostSocialLinks(socialLinks),
           ...(isPembina || adminRole === 'kontributor_siswa' ? { unit } : {}),
         }),
       });
@@ -443,6 +460,7 @@ export default function ContentEditorClient({
         }).catch(() => {});
       }
       setPostId(savedPost.id);
+      setSocialLinks(parsePostSocialLinks(savedPost.socialLinksJson));
       setStatus(savedPost.status === 'published' ? 'published' : savedPost.status === 'pending' ? 'pending' : 'draft');
       setNotice(
         savedPost.status === 'published'
@@ -503,6 +521,9 @@ export default function ContentEditorClient({
         )}
         {previewInstagramEmbeds.length > 0 && (
           <InstagramEmbedList embeds={previewInstagramEmbeds} compact />
+        )}
+        {previewSocialLinks.length > 0 && (
+          <PostSocialLinksBox links={previewSocialLinks} unitName={unit || adminUnit} compact />
         )}
         <div className="border-t border-slate-100 pt-4 text-xs text-slate-500">
           Ditulis oleh {adminName}{adminUnit ? ` • ${adminUnit}` : ''}
@@ -946,6 +967,8 @@ export default function ContentEditorClient({
                 placeholder="Mulai tulis berita. Susun informasi penting di awal dan gunakan paragraf yang mudah dibaca..."
               />
             </div>
+
+            <PostSocialLinksEditor links={socialLinks} onChange={setSocialLinks} />
 
             {/* Checklist Kelengkapan & Etika Privasi */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">

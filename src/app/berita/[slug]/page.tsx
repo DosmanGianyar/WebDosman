@@ -7,6 +7,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
+import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import AchievementArticleView from '@/components/AchievementArticleView';
 import ShareArticleButtons from '@/components/ShareArticleButtons';
 import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
@@ -14,6 +15,7 @@ import { formatEventDateRange } from '@/lib/eventDate';
 import { extractInstagramEmbedsFromHtml } from '@/lib/instagram';
 import { getPostCoverImage } from '@/lib/postDefaults';
 import { getPostOrgBadgeMeta } from '@/lib/postOrgStyle';
+import { parsePostSocialLinks } from '@/lib/postSocialLinks';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,6 +90,7 @@ export default async function BeritaDetailPage({
     isAchievement ? getPosts({ categoryContains: 'Prestasi', limit: 6 }) : Promise.resolve(recentPosts),
   ]);
   const instagramEmbeds = extractInstagramEmbedsFromHtml(post.content);
+  const socialLinks = parsePostSocialLinks(post.socialLinksJson);
   const primaryRelated = achievementCandidates.filter((p) => p.slug !== post.slug);
   const related = (
     primaryRelated.length >= 4 || !isAchievement
@@ -222,6 +225,10 @@ export default async function BeritaDetailPage({
 
             {instagramEmbeds.length > 0 && (
               <InstagramEmbedList embeds={instagramEmbeds} />
+            )}
+
+            {socialLinks.length > 0 && (
+              <PostSocialLinksBox links={socialLinks} unitName={post.unit || undefined} />
             )}
 
             {linkedGalleries.length > 0 && (

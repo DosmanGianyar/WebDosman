@@ -20,6 +20,7 @@ import {
 import { parseUnits } from '@/lib/simak';
 import { getPosts, isAchievementCategory } from '@/lib/data';
 import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
+import { serializePostSocialLinks } from '@/lib/postSocialLinks';
 
 function slugify(input: string): string {
   return input
@@ -70,6 +71,9 @@ export async function POST(req: Request) {
         ? 'draft'
         : 'pending';
     const rawExcerpt = String(body.excerpt || '').trim();
+    const socialLinksJson = serializePostSocialLinks(
+      body.socialLinks !== undefined ? body.socialLinks : body.socialLinksJson
+    );
 
     if (!title || !content) {
       return NextResponse.json({ error: 'Judul dan isi berita wajib diisi' }, { status: 400 });
@@ -197,6 +201,7 @@ export async function POST(req: Request) {
         createdAt: now,
         updatedAt: now,
         unit,
+        socialLinksJson,
       };
       store.posts.unshift(post);
       writeLocalStore(store);
@@ -220,6 +225,7 @@ export async function POST(req: Request) {
         reviewedBy,
         reviewNote: '',
         unit,
+        socialLinksJson,
         eventStartDate: parsedStartDate,
         eventEndDate: parsedEndDate,
         publishedAt: new Date(publishedAtIso),

@@ -3,8 +3,15 @@
 import React, { useState } from 'react';
 import { Check, Eye, Pencil, Trash2, X, ZoomIn } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
+import PostSocialLinksBox from '@/components/PostSocialLinksBox';
+import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import type { GalleryDTO, PostDTO } from '@/lib/data';
 import { formatEventDateRange, toDateInputValue } from '@/lib/eventDate';
+import {
+  parsePostSocialLinks,
+  sanitizePostSocialLinks,
+  type PostSocialLink,
+} from '@/lib/postSocialLinks';
 
 const DELETE_CONFIRM_TEXT = 'delete artikel';
 
@@ -39,6 +46,9 @@ export default function StudentArticleReviewPanel({
   const [category, setCategory] = useState(post.category);
   const [excerpt, setExcerpt] = useState(post.excerpt || '');
   const [content, setContent] = useState(post.content || '');
+  const [socialLinks, setSocialLinks] = useState<PostSocialLink[]>(() =>
+    parsePostSocialLinks(post.socialLinksJson)
+  );
   const [coverImage, setCoverImage] = useState(post.coverImage);
   const [eventStartDate, setEventStartDate] = useState(
     toDateInputValue(post.eventStartDate || post.publishedAt)
@@ -62,6 +72,7 @@ export default function StudentArticleReviewPanel({
     category,
     excerpt,
     content,
+    socialLinks: sanitizePostSocialLinks(socialLinks),
     coverImage,
     eventStartDate: eventStartDate || null,
     eventEndDate: eventEndDate || null,
@@ -223,6 +234,13 @@ export default function StudentArticleReviewPanel({
                 className="wp-content dosman-page-content text-sm"
                 dangerouslySetInnerHTML={{ __html: content }}
               />
+              {sanitizePostSocialLinks(socialLinks).length > 0 && (
+                <PostSocialLinksBox
+                  links={sanitizePostSocialLinks(socialLinks)}
+                  unitName={post.unit}
+                  compact
+                />
+              )}
               {relatedPhotos.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-bold text-[#16163f]">
@@ -341,6 +359,7 @@ export default function StudentArticleReviewPanel({
                   Muat ulang editor
                 </button>
               </div>
+              <PostSocialLinksEditor links={socialLinks} onChange={setSocialLinks} compact />
             </div>
           )}
 

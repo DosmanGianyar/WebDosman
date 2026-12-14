@@ -71,9 +71,10 @@ model Post {
   unit           String        @default("")
   externalSource String        @default("")
   externalId     String?       @unique
-  simakPhotoKey  String        @default("")
-  isCurated      Boolean       @default(false)
-  galleries      GalleryItem[]
+  simakPhotoKey   String        @default("")
+  isCurated       Boolean       @default(false)
+  socialLinksJson String        @default("") @db.Text
+  galleries       GalleryItem[]
 
   @@index([status, publishedAt])
   @@index([status, eventStartDate, publishedAt])
