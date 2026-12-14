@@ -142,7 +142,16 @@ export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisCha
     <div className="space-y-10">
       {/* Header */}
       <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm text-center space-y-3">
-        <div className="flex justify-center">
+        <OrgPeriodHistoryBar
+          currentLabel={data.period}
+          archives={archives.map((a) => ({ id: a.id, label: a.period }))}
+          selectedId={selectedArchive ? selectedArchive.id : 'current'}
+          onSelect={(id) => {
+            setSelected(null);
+            setSelectedPeriodId(id);
+          }}
+        />
+        <div className="flex justify-center pt-1">
           <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -161,15 +170,6 @@ export default function PembinaOsisChart({ data, staffPhotoMap }: PembinaOsisCha
         <p className="text-xs sm:text-sm font-semibold text-brand-blue-dark">
           Pimpinan, Pengarah &amp; Pembina Seksi Bidang OSIS • Widya Wahana Bhakti
         </p>
-        <OrgPeriodHistoryBar
-          currentLabel={data.period}
-          archives={archives.map((a) => ({ id: a.id, label: a.period }))}
-          selectedId={selectedArchive ? selectedArchive.id : 'current'}
-          onSelect={(id) => {
-            setSelected(null);
-            setSelectedPeriodId(id);
-          }}
-        />
         <div className="pt-1 flex flex-wrap justify-center gap-2">
           <Link
             href="/halaman/pengurus-osis"
