@@ -3293,6 +3293,7 @@ export default function AdminDashboardClient({
                 { key: 'address', label: 'Alamat' },
                 { key: 'serviceHours', label: 'Jam Layanan TU (Footer)' },
                 { key: 'kepsekName', label: 'Nama Kepala Sekolah' },
+                { key: 'kepsekTitle', label: 'Judul Sambutan Kepala Sekolah' },
               ].map((f) => (
                 <div key={f.key}>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">{f.label}</label>
