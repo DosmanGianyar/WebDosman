@@ -1,16 +1,15 @@
-'use client';
-
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import {
   MapPin,
   Phone,
   Mail,
-  Send,
-  CheckCircle2,
   ExternalLink,
   Lock,
   Clock,
+  Smartphone,
+  ShieldCheck,
+  Vote,
 } from 'lucide-react';
 import type { SiteSettingsMap } from '@/lib/data';
 import SchoolSocialLinks, { SCHOOL_MAPS_URL } from '@/components/SchoolSocialLinks';
@@ -20,35 +19,22 @@ interface SiteFooterProps {
 }
 
 export default function SiteFooter({ settings }: SiteFooterProps) {
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const [feedback, setFeedback] = useState('');
+  const phoneDisplay = settings.phone || '(0361) 943034';
+  const phoneHref = `tel:${phoneDisplay.replace(/[^+\d]/g, '')}`;
+  const emailDisplay = settings.email || 'sman1.gianyar1963@gmail.com';
+  const emailHref = `mailto:${emailDisplay.trim()}`;
 
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setStatus('loading');
-    setFeedback('');
-    try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus('error');
-        setFeedback(data.error || 'Gagal berlangganan');
-      } else {
-        setStatus('success');
-        setFeedback('Terima kasih! Email Anda telah terdaftar.');
-        setEmail('');
-      }
-    } catch {
-      setStatus('error');
-      setFeedback('Terjadi kesalahan jaringan.');
-    }
-  };
+  const navLinks = [
+    { label: 'Sejarah Sekolah', href: '/halaman/sejarah' },
+    { label: 'Visi & Misi', href: '/halaman/visi-misi' },
+    { label: 'Profil Guru & Pegawai', href: '/halaman/profil-guru-pegawai' },
+    { label: 'Ekstrakurikuler', href: '/halaman/ekstrakulikuler' },
+    { label: 'Dosman Ter-Update', href: '/berita' },
+    { label: 'Prestasi Siswa', href: '/berita?kategori=Prestasi' },
+    { label: 'Galeri Dokumentasi', href: '/galeri' },
+    { label: 'Pusat Unduhan & SPMB', href: '/unduhan' },
+    { label: 'Sebaran Lulusan PTN', href: '/sebaran-ptn' },
+  ];
 
   return (
     <footer className="relative bg-gradient-to-b from-[#F4F9FF] via-[#F8FBFF] to-white text-slate-700 border-t border-slate-200/80 overflow-hidden">
@@ -58,8 +44,8 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
       />
 
       {/* Main Footer Grid */}
-      <div className="relative max-w-7xl mx-auto px-4 py-8 sm:py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-7 lg:gap-7">
-        {/* Kolom 1: Identitas, Kontak & Newsletter Ringkas */}
+      <div className="relative max-w-7xl mx-auto px-4 py-9 sm:py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-7 lg:gap-8">
+        {/* Kolom 1: Identitas, Kontak Interaktif & Media Sosial */}
         <div className="lg:col-span-4 space-y-4">
           <div className="flex items-center gap-3">
             <img
@@ -86,18 +72,28 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
               '"Tak kenal maka tak sayang, tiada gading yang tak retak, jikalau retak jadikanlah ukiran." Kunjungi kami di berbagai sosial media dan dapatkan informasi yang teraktual dari kegiatan Dosman.'}
           </p>
 
-          <div className="space-y-1.5 text-xs text-slate-600">
-            <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-brand-blue shrink-0" />
+          <div className="space-y-2 text-xs text-slate-600">
+            <div className="flex items-start gap-2">
+              <MapPin className="w-4 h-4 text-brand-blue shrink-0 mt-0.5" />
               <span>{settings.address || 'Jl. Ratna Tegal Tugu, Gianyar, Bali'}</span>
             </div>
             <div className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-brand-blue shrink-0" />
-              <span>{settings.phone || '(0361) 943034'}</span>
+              <a
+                href={phoneHref}
+                className="hover:text-brand-blue transition-colors underline-offset-2 hover:underline"
+              >
+                {phoneDisplay}
+              </a>
             </div>
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-brand-blue shrink-0" />
-              <span>{settings.email || 'sman1.gianyar1963@gmail.com'}</span>
+              <a
+                href={emailHref}
+                className="hover:text-brand-blue transition-colors underline-offset-2 hover:underline break-all"
+              >
+                {emailDisplay}
+              </a>
             </div>
             <div className="flex items-start gap-2 pt-0.5">
               <Clock className="w-4 h-4 text-brand-gold-dark shrink-0 mt-0.5" />
@@ -108,69 +104,22 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-200/80 space-y-2">
+          <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-brand-night">
               Media Sosial Resmi
             </p>
             <SchoolSocialLinks variant="light" includeMaps={false} />
           </div>
-
-          <div className="pt-2 border-t border-slate-200/80 space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-brand-night">
-              Buletin Info Sekolah
-            </p>
-            <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Alamat Email Anda..."
-                className="flex-1 min-w-0 px-3 py-2.5 sm:py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-brand-blue"
-              />
-              <button
-                type="submit"
-                disabled={status === 'loading'}
-                className="inline-flex items-center justify-center gap-1.5 bg-brand-blue hover:bg-brand-night text-white text-xs font-bold px-3.5 py-2.5 sm:py-2 rounded-xl transition-colors disabled:opacity-60 shrink-0"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>{status === 'loading' ? '...' : 'Langganan'}</span>
-              </button>
-            </form>
-            {feedback && (
-              <p
-                className={`text-xs flex items-center gap-1 ${
-                  status === 'success' ? 'text-emerald-700' : 'text-red-600'
-                }`}
-              >
-                {status === 'success' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                <span>{feedback}</span>
-              </p>
-            )}
-          </div>
         </div>
 
-        {/* Kolom 2: Navigasi */}
+        {/* Kolom 2: Navigasi Utama */}
         <div className="lg:col-span-2 pt-5 md:pt-0 border-t border-slate-200/70 md:border-t-0">
           <h4 className="font-display font-bold text-brand-night text-sm uppercase tracking-[0.14em]">
             Navigasi
           </h4>
           <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-3.5 sm:mb-4" />
           <ul className="grid grid-cols-2 md:grid-cols-1 gap-x-4 gap-y-2 text-xs sm:text-sm">
-            {[
-              { label: 'Sejarah Sekolah', href: '/halaman/sejarah' },
-              { label: 'Visi & Misi', href: '/halaman/visi-misi' },
-              { label: 'Sarana Sekolah', href: '/halaman/sarana' },
-              { label: 'Laboratorium & Prasarana', href: '/halaman/prasarana' },
-              { label: 'Prestasi Siswa', href: '/berita?kategori=Prestasi' },
-              { label: 'Galeri Dokumentasi', href: '/galeri' },
-              { label: 'Pusat Unduhan & SPMB', href: '/unduhan' },
-              { label: 'Sebaran Lulusan PTN', href: '/sebaran-ptn' },
-              // Dinonaktifkan sementara sampai diperlukan kembali:
-              // { label: 'Kurikulum & Intrakulikuler', href: '/halaman/intrakulikuler' },
-              // { label: 'Tata Tertib & Kesiswaan', href: '/halaman/tata-tertib' },
-              // { label: 'SPMB / PPDB Dosman', href: '/halaman/sistem-penerimaan-murid-baru' },
-            ].map((item) => (
+            {navLinks.map((item) => (
               <li key={item.label}>
                 <Link
                   href={item.href}
@@ -184,39 +133,58 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
           </ul>
         </div>
 
-        {/* Kolom 3: Portal Login */}
+        {/* Kolom 3: Aplikasi & Portal Digital */}
         <div className="lg:col-span-3 pt-5 md:pt-0 border-t border-slate-200/70 md:border-t-0">
           <h4 className="font-display font-bold text-brand-night text-sm uppercase tracking-[0.14em]">
-            Portal Login
+            Aplikasi &amp; Portal
           </h4>
           <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-3.5 sm:mb-4" />
           <ul className="space-y-2.5 text-xs sm:text-sm">
-            {[
-              { label: 'Login SIMAK DOSMAN (Guru, Siswa & BK)', href: 'https://sims.sman1-gianyar.sch.id/' },
-              // Dinonaktifkan sementara sampai diperlukan kembali:
-              // { label: 'Login Guru (e-Learning)', href: 'https://lms.sman1-gianyar.sch.id/' },
-              // { label: 'Login Perpustakaan (e-Pustaka)', href: 'https://pustaka.sman1-gianyar.sch.id/' },
-              // { label: 'Login Bendahara / e-Rapor', href: 'http://36.93.15.146:8240/' },
-            ].map((item) => (
-              <li key={item.label}>
-                <a
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-brand-blue transition-colors inline-flex items-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-brand-blue shrink-0" />
-                  <span>{item.label}</span>
-                </a>
-              </li>
-            ))}
-            <li className="pt-2">
+            <li>
+              <Link
+                href="/aplikasi/simak-dosman"
+                className="hover:text-brand-blue transition-colors inline-flex items-center gap-2"
+              >
+                <Smartphone className="w-4 h-4 text-brand-blue shrink-0" />
+                <span>Aplikasi SIMAK DOSMAN</span>
+              </Link>
+            </li>
+            <li>
+              <a
+                href="https://sims.sman1-gianyar.sch.id/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-brand-blue transition-colors inline-flex items-center gap-2"
+              >
+                <ExternalLink className="w-4 h-4 text-brand-blue shrink-0" />
+                <span>Login SIMAK (Guru, Siswa &amp; BK)</span>
+              </a>
+            </li>
+            <li>
+              <Link
+                href="/aplikasi/exam-dosman"
+                className="hover:text-brand-blue transition-colors inline-flex items-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-brand-blue shrink-0" />
+                <span>EXAM DOSMAN (Ujian Sekolah)</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/aplikasi/evoting-osis"
+                className="hover:text-brand-blue transition-colors inline-flex items-center gap-2"
+              >
+                <Vote className="w-4 h-4 text-brand-blue shrink-0" />
+                <span>E-Voting OSIS DOSMAN</span>
+              </Link>
+            </li>
+            <li className="pt-2.5">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 font-semibold text-brand-night hover:text-brand-blue transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:border-brand-blue hover:text-brand-blue px-3.5 py-2.5 text-xs font-bold text-brand-night shadow-2xs transition-all"
               >
                 <Lock className="w-3.5 h-3.5 text-brand-gold-dark shrink-0" />
-                <span>Login Portal Website (Admin &amp; Siswa)</span>
+                <span>Login Portal Website (Admin &amp; Pengelola)</span>
               </Link>
             </li>
           </ul>
@@ -231,7 +199,7 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-4" />
           </div>
 
-          <div className="rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-white h-40 w-full">
+          <div className="rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-white h-48 w-full">
             <iframe
               title="Lokasi SMA Negeri 1 Gianyar"
               src="https://maps.google.com/maps?q=SMA%20Negeri%201%20Gianyar&t=m&z=15&output=embed&iwloc=near"
