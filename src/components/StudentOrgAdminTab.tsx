@@ -883,28 +883,78 @@ export default function StudentOrgAdminTab({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input
-                  type="text"
-                  value={div.coordinatorRole}
-                  onChange={(e) => updateDivision(dIdx, { coordinatorRole: e.target.value })}
-                  placeholder="Jabatan Koordinator"
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  value={div.coordinatorName}
-                  onChange={(e) => updateDivision(dIdx, { coordinatorName: e.target.value })}
-                  placeholder="Nama Koordinator"
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  value={div.coordinatorClass}
-                  onChange={(e) => updateDivision(dIdx, { coordinatorClass: e.target.value })}
-                  placeholder="Kelas Koordinator"
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                />
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+                    {div.coordinatorPhoto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={div.coordinatorPhoto}
+                        alt={div.coordinatorName || 'Koordinator'}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-[11px] font-bold text-slate-400">
+                        {(div.coordinatorName || 'K').slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                      <Upload className="w-3 h-3" />
+                      <span>{div.coordinatorPhoto ? 'Ganti' : 'Foto'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          try {
+                            const url = await uploadPhoto(f);
+                            updateDivision(dIdx, { coordinatorPhoto: url });
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Gagal upload foto');
+                          } finally {
+                            e.target.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                    {div.coordinatorPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => updateDivision(dIdx, { coordinatorPhoto: '' })}
+                        className="text-[10px] font-semibold text-rose-600 hover:underline text-left"
+                      >
+                        Hapus foto
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0">
+                  <input
+                    type="text"
+                    value={div.coordinatorRole}
+                    onChange={(e) => updateDivision(dIdx, { coordinatorRole: e.target.value })}
+                    placeholder="Jabatan Koordinator"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={div.coordinatorName}
+                    onChange={(e) => updateDivision(dIdx, { coordinatorName: e.target.value })}
+                    placeholder="Nama Koordinator"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={div.coordinatorClass}
+                    onChange={(e) => updateDivision(dIdx, { coordinatorClass: e.target.value })}
+                    placeholder="Kelas Koordinator"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
               </div>
 
               {/* Anggota */}
