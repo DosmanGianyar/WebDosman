@@ -212,9 +212,9 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
         onClick={openModal}
         disabled={running}
         title="Pilih dan sinkronkan data dari SIMAK"
-        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white transition-colors disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-white transition-colors disabled:opacity-60 shrink-0 whitespace-nowrap"
       >
-        <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${running ? 'animate-spin' : ''}`} />
         <span>{running ? 'Menyinkronkan...' : 'Sinkron SIMAK'}</span>
       </button>
 
@@ -224,7 +224,7 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
           onClick={() => !running && setModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800"
+            className="w-full max-w-xl max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-[#16163f] text-white flex items-center justify-between gap-3">
