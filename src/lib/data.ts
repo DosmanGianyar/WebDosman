@@ -83,6 +83,7 @@ export const SPECIAL_PAGE_SLUGS = new Set([
   'struktur-organisasi',
   'profil-guru',
   'profil-pegawai',
+  'profil-guru-pegawai',
   'ekstrakulikuler',
   'ekstrakurikuler',
   'pembina-osis',

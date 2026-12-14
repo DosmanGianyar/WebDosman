@@ -5,7 +5,7 @@ import { Search, Users, Award, BookOpen, X, ArrowRightLeft, Calendar } from 'luc
 import type { StaffCategory, StaffProfileDTO, StaffStatus } from '@/lib/staffTypes';
 
 interface StaffDirectoryClientProps {
-  category: StaffCategory;
+  category: StaffCategory | 'all';
   title: string;
   items: StaffProfileDTO[];
 }
@@ -117,8 +117,10 @@ export default function StaffDirectoryClient({
   }, [activeTab, tabHydrated]);
   const [search, setSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | StaffCategory>('all');
   const [lightboxItem, setLightboxItem] = useState<StaffProfileDTO | null>(null);
 
+  const isUnified = category === 'all';
   const isGuru = category === 'guru';
 
   const activeItems = useMemo(() => items.filter((i) => i.status === 'aktif'), [items]);
@@ -132,9 +134,23 @@ export default function StaffDirectoryClient({
         ? retiredItems
         : mutatedItems;
 
+  const guruCount = useMemo(
+    () => currentTabItems.filter((i) => i.category === 'guru').length,
+    [currentTabItems]
+  );
+  const pegawaiCount = useMemo(
+    () => currentTabItems.filter((i) => i.category === 'pegawai').length,
+    [currentTabItems]
+  );
+
+  const categoryFilteredItems = useMemo(() => {
+    if (!isUnified || categoryFilter === 'all') return currentTabItems;
+    return currentTabItems.filter((i) => i.category === categoryFilter);
+  }, [currentTabItems, isUnified, categoryFilter]);
+
   const subjectOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const item of currentTabItems) {
+    for (const item of categoryFilteredItems) {
       if (!item.subject) continue;
       for (const part of item.subject.split(/[,;]+/)) {
         const clean = part.trim();
@@ -142,11 +158,11 @@ export default function StaffDirectoryClient({
       }
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
-  }, [currentTabItems]);
+  }, [categoryFilteredItems]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return currentTabItems.filter((item) => {
+    return categoryFilteredItems.filter((item) => {
       if (selectedSubject) {
         const hasSubject = item.subject
           .split(/[,;]+/)
@@ -157,10 +173,11 @@ export default function StaffDirectoryClient({
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
-        item.subject.toLowerCase().includes(q)
+        item.subject.toLowerCase().includes(q) ||
+        (item.position || '').toLowerCase().includes(q)
       );
     });
-  }, [currentTabItems, search, selectedSubject]);
+  }, [categoryFilteredItems, search, selectedSubject]);
 
   return (
     <div className="space-y-6">
@@ -189,7 +206,7 @@ export default function StaffDirectoryClient({
               }`}
             >
               <Users className="w-4 h-4 text-brand-blue-dark" />
-              <span>{isGuru ? 'Guru Aktif' : 'Pegawai Aktif'}</span>
+              <span>{isUnified ? 'Aktif' : isGuru ? 'Guru Aktif' : 'Pegawai Aktif'}</span>
               <span className="rounded-full bg-brand-blue/10 text-brand-blue-dark px-2 py-0.5 text-[11px] font-bold">
                 {activeItems.length}
               </span>
@@ -237,18 +254,65 @@ export default function StaffDirectoryClient({
 
         <p className="text-sm text-slate-600">
           {activeTab === 'aktif'
-            ? isGuru
-              ? 'Daftar tenaga pendidik aktif SMA Negeri 1 Gianyar beserta mata pelajaran yang diampu.'
-              : 'Daftar tenaga kependidikan dan pegawai aktif SMA Negeri 1 Gianyar.'
-            : activeTab === 'pensiun'
-              ? isGuru
-                ? 'Penghargaan dan apresiasi bagi Bapak/Ibu Guru SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
-                : 'Penghargaan dan apresiasi bagi pegawai SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
+            ? isUnified
+              ? 'Daftar tenaga pendidik (guru) dan tenaga kependidikan (pegawai) aktif SMA Negeri 1 Gianyar yang tersusun berdasarkan Daftar Urut Kepangkatan (DUK).'
               : isGuru
-                ? 'Daftar Bapak/Ibu Guru yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'
-                : 'Daftar pegawai yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'}
+                ? 'Daftar tenaga pendidik aktif SMA Negeri 1 Gianyar beserta mata pelajaran yang diampu.'
+                : 'Daftar tenaga kependidikan dan pegawai aktif SMA Negeri 1 Gianyar.'
+            : activeTab === 'pensiun'
+              ? isUnified
+                ? 'Penghargaan dan apresiasi bagi Bapak/Ibu Guru dan Pegawai SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
+                : isGuru
+                  ? 'Penghargaan dan apresiasi bagi Bapak/Ibu Guru SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
+                  : 'Penghargaan dan apresiasi bagi pegawai SMA Negeri 1 Gianyar yang telah memasuki masa purna tugas.'
+              : isUnified
+                ? 'Daftar Bapak/Ibu Guru dan Pegawai yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'
+                : isGuru
+                  ? 'Daftar Bapak/Ibu Guru yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'
+                  : 'Daftar pegawai yang pernah mengabdi di SMA Negeri 1 Gianyar dan telah berpindah tugas (mutasi).'}
         </p>
       </div>
+
+      {/* Filter Kategori (hanya pada tampilan gabungan Guru & Pegawai) */}
+      {isUnified && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { key: 'all', label: 'Semua', count: currentTabItems.length },
+              { key: 'guru', label: 'Guru', count: guruCount },
+              { key: 'pegawai', label: 'Pegawai', count: pegawaiCount },
+            ] as const
+          ).map((opt) => {
+            const selected = categoryFilter === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => {
+                  setCategoryFilter(opt.key);
+                  setSelectedSubject('');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold border transition-all ${
+                  selected
+                    ? 'bg-brand-night text-white border-brand-night shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-brand-blue/50 hover:text-brand-night'
+                }`}
+              >
+                <span>{opt.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    selected
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {opt.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -259,9 +323,11 @@ export default function StaffDirectoryClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
-              isGuru
-                ? 'Cari nama guru atau mata pelajaran...'
-                : 'Cari nama pegawai atau bidang tugas...'
+              isUnified
+                ? 'Cari nama guru/pegawai, jabatan, mata pelajaran, atau bidang tugas...'
+                : isGuru
+                  ? 'Cari nama guru atau mata pelajaran...'
+                  : 'Cari nama pegawai atau bidang tugas...'
             }
             className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-blue focus:bg-white focus:outline-none transition-colors"
           />
@@ -271,11 +337,21 @@ export default function StaffDirectoryClient({
           <select
             value={selectedSubject}
             onChange={(e) => setSelectedSubject(e.target.value)}
-            aria-label={isGuru ? 'Filter mata pelajaran' : 'Filter bidang tugas'}
+            aria-label={
+              isUnified
+                ? 'Filter mata pelajaran atau bidang tugas'
+                : isGuru
+                  ? 'Filter mata pelajaran'
+                  : 'Filter bidang tugas'
+            }
             className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-700 focus:border-brand-blue focus:bg-white focus:outline-none sm:w-64"
           >
             <option value="">
-              {isGuru ? 'Semua Mata Pelajaran' : 'Semua Bidang Tugas'}
+              {isUnified
+                ? 'Semua Mapel / Bidang Tugas'
+                : isGuru
+                  ? 'Semua Mata Pelajaran'
+                  : 'Semua Bidang Tugas'}
             </option>
             {subjectOptions.map((subj) => (
               <option key={subj} value={subj}>
@@ -291,9 +367,9 @@ export default function StaffDirectoryClient({
         <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 py-14 px-6 text-center space-y-2">
           <p className="text-sm font-semibold text-slate-700">
             {activeTab === 'pensiun' && retiredItems.length === 0
-              ? `Belum ada data ${isGuru ? 'guru' : 'pegawai'} purna tugas.`
+              ? `Belum ada data ${isUnified ? 'guru & pegawai' : isGuru ? 'guru' : 'pegawai'} purna tugas.`
               : activeTab === 'mutasi' && mutatedItems.length === 0
-                ? `Belum ada data ${isGuru ? 'guru' : 'pegawai'} mutasi / pindah tugas.`
+                ? `Belum ada data ${isUnified ? 'guru & pegawai' : isGuru ? 'guru' : 'pegawai'} mutasi / pindah tugas.`
                 : 'Tidak ada data yang cocok dengan pencarian Anda.'}
           </p>
           {(search || selectedSubject) && (
@@ -349,15 +425,28 @@ export default function StaffDirectoryClient({
                   </div>
                 ) : (
                   <p className="text-xs text-slate-400 text-center">
-                    {isGuru ? 'Tenaga Pendidik' : 'Tenaga Kependidikan'}
+                    {person.category === 'guru' ? 'Tenaga Pendidik' : 'Tenaga Kependidikan'}
                   </p>
                 )}
 
-                {person.position && (
-                  <span className="rounded-full bg-brand-blue/10 text-brand-blue-dark px-2.5 py-0.5 text-[11px] font-semibold">
-                    {person.position}
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  {person.position && (
+                    <span className="rounded-full bg-brand-blue/10 text-brand-blue-dark px-2.5 py-0.5 text-[11px] font-semibold">
+                      {person.position}
+                    </span>
+                  )}
+                  {isUnified && categoryFilter === 'all' && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        person.category === 'guru'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200/80'
+                      }`}
+                    >
+                      {person.category === 'guru' ? 'Guru' : 'Pegawai'}
+                    </span>
+                  )}
+                </div>
 
                 {person.servicePeriod && (
                   <div className="inline-flex items-center justify-center gap-1 rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-[11px] font-medium mt-0.5">

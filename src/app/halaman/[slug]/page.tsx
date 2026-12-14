@@ -36,12 +36,15 @@ export async function generateMetadata({
     return { title: 'Halaman Tidak Ditemukan — SMA Negeri 1 Gianyar' };
   }
   const page = await getPageBySlug(slug);
-  const titleText =
-    page?.title ||
-    slug
-      .split('-')
-      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
-      .join(' ');
+  const isStaffSlug =
+    slug === 'profil-guru' || slug === 'profil-pegawai' || slug === 'profil-guru-pegawai';
+  const titleText = isStaffSlug
+    ? 'Profil Guru & Pegawai'
+    : page?.title ||
+      slug
+        .split('-')
+        .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+        .join(' ');
   const plainText = (page?.content || '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -81,6 +84,7 @@ export default async function StaticPageView({
     'struktur-organisasi',
     'profil-guru',
     'profil-pegawai',
+    'profil-guru-pegawai',
     'ekstrakulikuler',
     'ekstrakurikuler',
     'pembina-osis',
@@ -189,11 +193,10 @@ export default async function StaticPageView({
     );
   }
 
-  if (slug === 'profil-guru' || slug === 'profil-pegawai') {
-    const category = slug === 'profil-pegawai' ? 'pegawai' : 'guru';
-    const items = await getStaffProfiles({ category });
+  if (slug === 'profil-guru' || slug === 'profil-pegawai' || slug === 'profil-guru-pegawai') {
+    const items = await getStaffProfiles();
     const menus = getMenuTree(settings.navMenuJson);
-    const title = category === 'guru' ? 'Profil Guru' : 'Profil Pegawai';
+    const title = 'Profil Guru & Pegawai';
 
     return (
       <div className="min-h-screen flex flex-col bg-[#FBFDFF]">
@@ -216,7 +219,7 @@ export default async function StaticPageView({
                 </span>
               </div>
 
-              <StaffDirectoryClient category={category} title={title} items={items} />
+              <StaffDirectoryClient category="all" title={title} items={items} />
             </div>
           </div>
         </main>

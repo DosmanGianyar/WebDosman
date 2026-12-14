@@ -4,8 +4,9 @@ import { requireAdmin } from '@/lib/auth';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { buildSimakApiUrl } from '@/lib/simak';
-import { ensureLegacyStaffSeeded, findBestUnlinkedMatch, parseBirthYear, type StaffCategory } from '@/lib/staff';
-import { parsePositionOrder, parseRankGradeOrder, parseTmtDate } from '@/lib/duk';
+import { ensureLegacyStaffSeeded, findBestUnlinkedMatch, normalizeStaffName, parseBirthYear, type StaffCategory } from '@/lib/staff';
+import { parsePositionOrder, parseRankGradeOrder, parseTmtDate, resolvePositionOrderValue } from '@/lib/duk';
+import { parseOrgStructure } from '@/lib/orgStructure';
 
 interface SimakStaffItem {
   external_id: string;
@@ -31,6 +32,73 @@ interface SimakStaffPayload {
 
 const MAX_ATTEMPTS = 3;
 const TIMEOUT_MS = 15_000;
+
+/**
+ * Bangun peta nama ternormalisasi → jabatan struktural (Kepala Sekolah, Wakasek,
+ * Kepala TU, Koordinator BK, dll.) dari pengaturan Struktur Organisasi web.
+ */
+function buildOrgPositionMap(
+  orgStructureJson?: string | null
+): Map<string, { position: string; positionOrder: number }> {
+  const map = new Map<string, { position: string; positionOrder: number }>();
+  const org = parseOrgStructure(orgStructureJson);
+  const members = [org.principal, ...org.vicePrincipals, ...org.supportUnits];
+
+  for (const member of members) {
+    const name = String(member?.name || '').trim();
+    const roleTitle = String(member?.roleTitle || '').trim();
+    if (!name || !roleTitle) continue;
+    const order = parsePositionOrder(roleTitle);
+    // Hanya jabatan struktural (prioritas 1..4) yang disinkronkan dari bagan organisasi
+    if (order < 1 || order > 4) continue;
+    const key = normalizeStaffName(name);
+    if (!key) continue;
+    const existing = map.get(key);
+    if (!existing || order < existing.positionOrder) {
+      map.set(key, { position: roleTitle, positionOrder: order });
+    }
+  }
+  return map;
+}
+
+/**
+ * Pilih jabatan dengan prioritas struktural tertinggi (angka kecil = lebih tinggi).
+ * Urutan evaluasi: Struktur Organisasi → SIMAK → Jabatan tersimpan di web
+ * (jabatan tersimpan hanya menang bila prioritas strukturalnya lebih tinggi,
+ *  sehingga jabatan manual seperti Wakasek / Ka. Lab tidak pernah tertimpa "Guru Mapel").
+ */
+function resolveMergedPosition(params: {
+  orgMatch?: { position: string; positionOrder: number } | null;
+  simakPosition: string;
+  existingPosition?: string | null;
+  existingPositionOrder?: number | null;
+  category: StaffCategory;
+}): { position: string; positionOrder: number } {
+  const { orgMatch, simakPosition, existingPosition, existingPositionOrder, category } = params;
+  const simakOrder = parsePositionOrder(simakPosition, category);
+
+  let bestPosition = simakPosition;
+  let bestOrder = simakOrder;
+
+  if (orgMatch && orgMatch.positionOrder < bestOrder) {
+    bestPosition = orgMatch.position;
+    bestOrder = orgMatch.positionOrder;
+  }
+
+  const existingText = String(existingPosition || '').trim();
+  if (existingText) {
+    const existingOrder = resolvePositionOrderValue(existingText, existingPositionOrder, category);
+    if (existingOrder < bestOrder) {
+      bestPosition = existingText;
+      bestOrder = existingOrder;
+    } else if (!bestPosition) {
+      bestPosition = existingText;
+      bestOrder = existingOrder;
+    }
+  }
+
+  return { position: bestPosition, positionOrder: bestOrder };
+}
 
 function isValidStaffPayload(value: unknown): value is SimakStaffPayload {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -133,6 +201,7 @@ export async function POST() {
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const list = [...(store.staffProfiles || [])];
+      const orgPosMap = buildOrgPositionMap(store.settings?.orgStructureJson);
       const nowIso = syncedAt.toISOString();
 
       for (const item of simakList) {
@@ -147,12 +216,20 @@ export async function POST() {
         const employmentStatus = String(item.employment_status || '').trim();
         const tmtDate = parseTmtDate(item.tmt_date);
         const positionText = String(item.position || '').trim();
-        const positionOrder = parsePositionOrder(positionText, item.category);
+        const orgMatch = orgPosMap.get(normalizeStaffName(item.name)) || null;
 
         let target = list.find((s) => s.simakUserId === extId) || null;
         if (!target) {
           target = findBestUnlinkedMatch(list, item.name, item.category);
         }
+
+        const mergedPos = resolveMergedPosition({
+          orgMatch,
+          simakPosition: positionText,
+          existingPosition: target?.position,
+          existingPositionOrder: target?.positionOrder,
+          category: item.category,
+        });
 
         // Foto dikelola manual dari web — sinkron SIMAK tidak pernah menimpa foto
         if (target) {
@@ -165,8 +242,8 @@ export async function POST() {
           target.rankGradeOrder = rankGradeOrder || target.rankGradeOrder || 0;
           target.employmentStatus = employmentStatus || target.employmentStatus || '';
           target.tmtDate = tmtDate ? tmtDate.toISOString() : target.tmtDate ?? null;
-          target.position = positionText || target.position || '';
-          target.positionOrder = positionOrder;
+          target.position = mergedPos.position;
+          target.positionOrder = mergedPos.positionOrder;
           target.status = 'aktif';
           target.retiredAt = null;
           target.source = 'simak';
@@ -194,8 +271,8 @@ export async function POST() {
             rankGradeOrder,
             employmentStatus,
             tmtDate: tmtDate ? tmtDate.toISOString() : null,
-            position: positionText,
-            positionOrder,
+            position: mergedPos.position,
+            positionOrder: mergedPos.positionOrder,
             retiredAt: null,
             lastSyncedAt: nowIso,
             createdAt: nowIso,
@@ -232,7 +309,11 @@ export async function POST() {
     }
 
     // Production MySQL mode
-    const existingAll = await prisma.staffProfile.findMany();
+    const [existingAll, orgSetting] = await Promise.all([
+      prisma.staffProfile.findMany(),
+      prisma.siteSetting.findUnique({ where: { key: 'orgStructureJson' } }),
+    ]);
+    const orgPosMap = buildOrgPositionMap(orgSetting?.value);
     const bySimakId = new Map<string, (typeof existingAll)[number]>();
     for (const row of existingAll) {
       if (row.simakUserId) bySimakId.set(row.simakUserId, row);
@@ -251,7 +332,7 @@ export async function POST() {
       const employmentStatus = String(item.employment_status || '').trim();
       const tmtDate = parseTmtDate(item.tmt_date);
       const positionText = String(item.position || '').trim();
-      const positionOrder = parsePositionOrder(positionText, item.category);
+      const orgMatch = orgPosMap.get(normalizeStaffName(item.name)) || null;
 
       let existing = bySimakId.get(extId) || null;
       if (!existing) {
@@ -262,6 +343,14 @@ export async function POST() {
           if (idx >= 0) unlinkedPool.splice(idx, 1);
         }
       }
+
+      const mergedPos = resolveMergedPosition({
+        orgMatch,
+        simakPosition: positionText,
+        existingPosition: existing?.position,
+        existingPositionOrder: existing?.positionOrder,
+        category: item.category,
+      });
 
       // Foto dikelola manual dari web — sinkron SIMAK tidak pernah menimpa foto
       if (existing) {
@@ -277,8 +366,8 @@ export async function POST() {
             rankGradeOrder: rankGradeOrder || existing.rankGradeOrder,
             employmentStatus: employmentStatus || existing.employmentStatus,
             tmtDate: tmtDate || existing.tmtDate,
-            position: positionText || existing.position,
-            positionOrder,
+            position: mergedPos.position,
+            positionOrder: mergedPos.positionOrder,
             status: 'aktif',
             retiredAt: null,
             source: 'simak',
@@ -301,8 +390,8 @@ export async function POST() {
             rankGradeOrder,
             employmentStatus,
             tmtDate,
-            position: positionText,
-            positionOrder,
+            position: mergedPos.position,
+            positionOrder: mergedPos.positionOrder,
             status: 'aktif',
             source: 'simak',
             simakUserId: extId,
