@@ -274,9 +274,9 @@ export default function StaffAdminTab() {
               Tarik otomatis nama, mata pelajaran/bidang, jabatan, pangkat/golongan, TMT, dan status aktif/pensiun dari SIMAK. Foto profil sepenuhnya diunggah &amp; dikelola manual dari web sehingga tidak pernah tertimpa saat sinkron. Guru/pegawai asal SIMAK yang sudah tidak ada di SIMAK akan otomatis masuk ke tab <strong>Purna Tugas / Pensiun</strong>.
             </p>
             <p className="text-[11px] text-slate-500 max-w-2xl rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
-              <strong>Urutan tampil (DUK):</strong> Jabatan struktural (Kepala Sekolah → Wakil Kepala
-              Sekolah → Kepala Tata Usaha → Kepala Lab/Perpustakaan → Guru → Tenaga Administrasi) →
-              Pangkat/Golongan tertinggi → TMT paling awal → usia → nama.
+              <strong>Urutan tampil (DUK):</strong> Jabatan struktural (Kepala Sekolah → Analis SDM →
+              Wakil Kepala Sekolah → Kepala Tata Usaha → Kepala Lab/Perpustakaan → Guru → Tenaga
+              Administrasi) → Pangkat/Golongan tertinggi → TMT paling awal → usia → nama.
             </p>
           </div>
 
@@ -288,16 +288,7 @@ export default function StaffAdminTab() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              Profil Guru
-            </a>
-            <a
-              href="/halaman/profil-pegawai"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Profil Pegawai
+              Profil Guru &amp; Pegawai
             </a>
             <button
               type="button"

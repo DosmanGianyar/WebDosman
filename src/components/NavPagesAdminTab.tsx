@@ -44,15 +44,21 @@ const SPECIAL_PAGE_INFO: Record<
   },
   'profil-guru': {
     badge: 'Direktori',
-    title: 'Profil Guru',
+    title: 'Profil Guru & Pegawai',
     description:
-      'Halaman Profil Guru dikelola melalui tab "Guru & Pegawai" (mendukung sinkronisasi SIMAK, urutan tahun lahir NIP, serta tab Aktif / Pensiun / Mutasi).',
+      'Halaman gabungan Profil Guru & Pegawai dikelola melalui tab "Guru & Pegawai" (mendukung sinkronisasi SIMAK, urutan DUK, filter Guru/Pegawai, serta tab Aktif / Pensiun / Mutasi).',
   },
   'profil-pegawai': {
     badge: 'Direktori',
-    title: 'Profil Pegawai',
+    title: 'Profil Guru & Pegawai',
     description:
-      'Halaman Profil Pegawai dikelola melalui tab "Guru & Pegawai" (mendukung sinkronisasi SIMAK dan unggah foto manual).',
+      'Tautan ini menampilkan halaman gabungan Profil Guru & Pegawai yang dikelola melalui tab "Guru & Pegawai".',
+  },
+  'profil-guru-pegawai': {
+    badge: 'Direktori',
+    title: 'Profil Guru & Pegawai',
+    description:
+      'Halaman gabungan Profil Guru & Pegawai dikelola melalui tab "Guru & Pegawai" (mendukung sinkronisasi SIMAK, urutan DUK, dan unggah foto manual).',
   },
   ekstrakulikuler: {
     badge: 'Direktori',
