@@ -16,8 +16,10 @@ import {
 import { compressImageForUpload } from '@/lib/imageClient';
 import {
   activateArchivedStudentOrgPeriod,
+  addHistoricalStudentOrgArchive,
   startNewStudentOrgPeriod,
   suggestNextPeriodLabel,
+  suggestPreviousPeriodLabel,
   type ExecutiveTier,
   type StudentOrgData,
   type StudentOrgDivision,
@@ -44,6 +46,10 @@ export default function StudentOrgAdminTab({
   const [showNewPeriodPanel, setShowNewPeriodPanel] = useState(false);
   const [newPeriodInput, setNewPeriodInput] = useState(() =>
     suggestNextPeriodLabel(initialData.period)
+  );
+  const [showPastArchivePanel, setShowPastArchivePanel] = useState(false);
+  const [pastArchiveInput, setPastArchiveInput] = useState(() =>
+    suggestPreviousPeriodLabel(initialData.period)
   );
   const [keepAdvisorsOnNewPeriod, setKeepAdvisorsOnNewPeriod] = useState(true);
   const [keepTemplatesOnNewPeriod, setKeepTemplatesOnNewPeriod] = useState(true);
@@ -227,6 +233,31 @@ export default function StudentOrgAdminTab({
     }
   }
 
+  async function handleAddPastArchive() {
+    const rawPast = pastArchiveInput.trim();
+    if (!rawPast) {
+      setError('Masukkan label masa bakti arsip terlebih dahulu (contoh: Masa Bakti 2025/2026).');
+      return;
+    }
+    if (rawPast.toLowerCase() === data.period.trim().toLowerCase()) {
+      setError('Label arsip harus berbeda dari masa bakti aktif saat ini.');
+      return;
+    }
+    const { nextOrg, archiveId } = addHistoricalStudentOrgArchive(data, rawPast, {
+      keepAdvisors: keepAdvisorsOnNewPeriod,
+      keepDivisionTemplates: keepTemplatesOnNewPeriod,
+    });
+    const ok = await persistOrgData(
+      nextOrg,
+      `Arsip "${rawPast}" berhasil ditambahkan tanpa mengubah kepengurusan aktif (${data.period}). Anda sekarang mengedit arsip tersebut.`
+    );
+    if (ok) {
+      setEditingArchiveId(archiveId);
+      setShowPastArchivePanel(false);
+      setPastArchiveInput(suggestPreviousPeriodLabel(rawPast));
+    }
+  }
+
   async function handleActivateArchive(archiveId: string, label: string) {
     if (
       !confirm(
@@ -393,18 +424,93 @@ export default function StudentOrgAdminTab({
               Pergantian kepengurusan otomatis menyimpan struktur lama ke arsip permanen; halaman publik default menampilkan kepengurusan terakhir.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setNewPeriodInput(suggestNextPeriodLabel(data.period));
-              setShowNewPeriodPanel((v) => !v);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-bold text-amber-900 transition-colors"
-          >
-            <Archive className="w-3.5 h-3.5" />
-            <span>Mulai Masa Bakti Baru (Arsipkan Lama)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPastArchiveInput(suggestPreviousPeriodLabel(data.period));
+                setShowPastArchivePanel((v) => !v);
+                setShowNewPeriodPanel(false);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 px-3.5 py-2 text-xs font-bold text-sky-900 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tambah Arsip Tahun Lalu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNewPeriodInput(suggestNextPeriodLabel(data.period));
+                setShowNewPeriodPanel((v) => !v);
+                setShowPastArchivePanel(false);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-bold text-amber-900 transition-colors"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>Mulai Masa Bakti Baru</span>
+            </button>
+          </div>
         </div>
+
+        {showPastArchivePanel && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-3">
+            <div className="text-xs font-bold text-sky-950">
+              Tambah Arsip Tahun Kepengurusan Sebelumnya (Tanpa Mengubah Tahun Aktif &ldquo;{data.period}&rdquo;)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Label Masa Bakti Arsip
+                </label>
+                <input
+                  type="text"
+                  value={pastArchiveInput}
+                  onChange={(e) => setPastArchiveInput(e.target.value)}
+                  placeholder="Contoh: Masa Bakti 2025/2026"
+                  className="w-full rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-semibold"
+                />
+              </div>
+              <div className="space-y-1.5 text-xs text-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={keepAdvisorsOnNewPeriod}
+                    onChange={(e) => setKeepAdvisorsOnNewPeriod(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Salin daftar Guru Pembina sebagai awal</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={keepTemplatesOnNewPeriod}
+                    onChange={(e) => setKeepTemplatesOnNewPeriod(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Salin kerangka jabatan &amp; sekbid/komisi (nama siswa dikosongkan)</span>
+                </label>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleAddPastArchive}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue-dark hover:bg-brand-night text-white px-4 py-2 text-xs font-bold disabled:opacity-60"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{saving ? 'Menyimpan...' : 'Buat Arsip & Mulai Isi Pengurus'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPastArchivePanel(false)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
 
         {showNewPeriodPanel && (
           <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
@@ -509,10 +615,10 @@ export default function StudentOrgAdminTab({
                       type="button"
                       disabled={saving}
                       onClick={() => handleActivateArchive(arch.id, arch.period)}
-                      title="Jadikan masa bakti ini sebagai kepengurusan aktif"
+                      title="Jadikan masa bakti ini sebagai tahun berjalan default di halaman publik"
                       className="px-2.5 py-1.5 text-[11px] font-bold text-brand-blue-dark hover:bg-sky-100 border-l border-slate-200 disabled:opacity-50"
                     >
-                      Jadikan Aktif
+                      Jadikan Default Aktif
                     </button>
                   </div>
                 );

@@ -83,6 +83,23 @@ export function extractPeriodSortKey(period: string): number {
   return Math.max(...matches.map((m) => Number(m) || 0));
 }
 
+export function suggestPreviousPeriodLabel(currentPeriod: string, prefix = 'Masa Bakti'): string {
+  const clean = String(currentPeriod || '').trim();
+  const rangeMatch = clean.match(/(\d{4})\s*[-/]\s*(\d{4})/);
+  if (rangeMatch) {
+    const startYear = Number(rangeMatch[1]) - 1;
+    const endYear = Number(rangeMatch[2]) - 1;
+    return `${prefix} ${startYear}/${endYear}`;
+  }
+  const singleMatch = clean.match(/(\d{4})/);
+  if (singleMatch) {
+    const prevStart = Number(singleMatch[1]) - 1;
+    return `${prefix} ${prevStart}/${prevStart + 1}`;
+  }
+  const year = new Date().getFullYear() - 1;
+  return `${prefix} ${year}/${year + 1}`;
+}
+
 export function suggestNextPeriodLabel(currentPeriod: string, prefix = 'Masa Bakti'): string {
   const clean = String(currentPeriod || '').trim();
   const rangeMatch = clean.match(/(\d{4})\s*[-/]\s*(\d{4})/);
@@ -244,6 +261,65 @@ export function activateArchivedStudentOrgPeriod(
       ? structuredClone(target.workPrograms)
       : [],
     archives: nextArchives,
+  };
+}
+
+export function addHistoricalStudentOrgArchive(
+  current: StudentOrgData,
+  archivePeriodRaw: string,
+  options?: { keepAdvisors?: boolean; keepDivisionTemplates?: boolean }
+): { nextOrg: StudentOrgData; archiveId: string } {
+  const keepAdvisors = options?.keepAdvisors !== false;
+  const keepDivisionTemplates = options?.keepDivisionTemplates !== false;
+  const periodLabel =
+    normalizePeriodLabel(archivePeriodRaw) || suggestPreviousPeriodLabel(current.period);
+  const archiveId = makePeriodSlugId(periodLabel);
+
+  const newEntry: StudentOrgPeriodArchive = {
+    id: archiveId,
+    period: periodLabel,
+    archivedAt: new Date().toISOString(),
+    title: current.title,
+    subtitle: current.subtitle,
+    description: current.description,
+    logoUrl: current.logoUrl,
+    advisors: keepAdvisors ? structuredClone(current.advisors) : [],
+    executives: current.executives.map((ex, idx) => ({
+      id: `${current.orgType}-arch-exec-${Date.now()}-${idx + 1}`,
+      roleTitle: ex.roleTitle,
+      name: '',
+      className: '',
+      photoUrl: '',
+      tier: ex.tier,
+    })),
+    divisions: keepDivisionTemplates
+      ? current.divisions.map((div, idx) => ({
+          id: `${current.orgType}-arch-div-${Date.now()}-${idx + 1}`,
+          name: div.name,
+          focus: div.focus,
+          advisorName: keepAdvisors ? div.advisorName || '' : '',
+          coordinatorName: '',
+          coordinatorRole: div.coordinatorRole,
+          coordinatorClass: '',
+          coordinatorPhoto: '',
+          members: [],
+        }))
+      : [],
+    rosterMembers: [],
+    workPrograms: [],
+  };
+
+  const existingArchives = Array.isArray(current.archives) ? [...current.archives] : [];
+  const nextArchives = upsertStudentOrgArchive(existingArchives, newEntry).filter(
+    (a) => a.period.trim().toLowerCase() !== current.period.trim().toLowerCase()
+  );
+
+  return {
+    nextOrg: {
+      ...current,
+      archives: nextArchives,
+    },
+    archiveId,
   };
 }
 
