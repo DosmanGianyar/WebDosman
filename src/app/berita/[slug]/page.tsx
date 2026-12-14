@@ -2,7 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Calendar, Tag, Award } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, Tag, Award } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import PostGalleryGrid from '@/components/PostGalleryGrid';
@@ -85,10 +85,19 @@ export default async function BeritaDetailPage({
   const coverImage = getPostCoverImage(post.coverImage);
   const orgMeta = getPostOrgBadgeMeta(post);
   const isAchievement = isAchievementCategory(post.category);
-  const [linkedGalleries, achievementCandidates] = await Promise.all([
+  const [linkedGalleries, streamPosts] = await Promise.all([
     getGalleries({ postId: post.id }),
-    isAchievement ? getPosts({ categoryContains: 'Prestasi', limit: 6 }) : Promise.resolve(recentPosts),
+    isAchievement
+      ? getPosts({ categoryContains: 'Prestasi', limit: 300 })
+      : getPosts({ excludeCategory: 'Prestasi', limit: 300 }),
   ]);
+  const currentStreamIdx = streamPosts.findIndex((p) => p.slug === post.slug);
+  const prevStreamPost = currentStreamIdx > 0 ? streamPosts[currentStreamIdx - 1] : null;
+  const nextStreamPost =
+    currentStreamIdx >= 0 && currentStreamIdx < streamPosts.length - 1
+      ? streamPosts[currentStreamIdx + 1]
+      : null;
+  const achievementCandidates = isAchievement ? streamPosts.slice(0, 6) : recentPosts;
   const instagramEmbeds = extractInstagramEmbedsFromHtml(post.content);
   const socialLinks = parsePostSocialLinks(post.socialLinksJson);
   const primaryRelated = achievementCandidates.filter((p) => p.slug !== post.slug);
@@ -241,6 +250,55 @@ export default async function BeritaDetailPage({
               </span>
               <ShareArticleButtons title={post.title} category={post.category} />
             </div>
+
+            {(prevStreamPost || nextStreamPost) && (
+              <nav
+                aria-label={isAchievement ? 'Navigasi prestasi sebelumnya dan selanjutnya' : 'Navigasi artikel sebelumnya dan selanjutnya'}
+                className="pt-5 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3"
+              >
+                {prevStreamPost ? (
+                  <Link
+                    href={`/berita/${prevStreamPost.slug}`}
+                    className="group flex items-center gap-3 rounded-2xl bg-slate-50/70 hover:bg-white border border-slate-200/90 hover:border-[#058fd3]/50 hover:shadow-md p-3.5 transition-all"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-[#058fd3]/10 text-[#058fd3] group-hover:bg-[#058fd3] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                      <ArrowLeft className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                        {isAchievement ? 'Prestasi Sebelumnya' : 'Artikel Sebelumnya'}
+                      </div>
+                      <div className="text-xs sm:text-sm font-bold text-[#16163f] group-hover:text-[#058fd3] line-clamp-2 leading-snug transition-colors">
+                        {prevStreamPost.title}
+                      </div>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="hidden sm:block" />
+                )}
+
+                {nextStreamPost ? (
+                  <Link
+                    href={`/berita/${nextStreamPost.slug}`}
+                    className="group flex items-center justify-end gap-3 rounded-2xl bg-slate-50/70 hover:bg-white border border-slate-200/90 hover:border-[#058fd3]/50 hover:shadow-md p-3.5 transition-all text-right"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                        {isAchievement ? 'Prestasi Selanjutnya' : 'Artikel Selanjutnya'}
+                      </div>
+                      <div className="text-xs sm:text-sm font-bold text-[#16163f] group-hover:text-[#058fd3] line-clamp-2 leading-snug transition-colors">
+                        {nextStreamPost.title}
+                      </div>
+                    </div>
+                    <span className="w-9 h-9 rounded-xl bg-[#058fd3]/10 text-[#058fd3] group-hover:bg-[#058fd3] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                      <ArrowRight className="w-4 h-4" />
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="hidden sm:block" />
+                )}
+              </nav>
+            )}
           </article>
 
           <aside className="lg:col-span-4 space-y-6">
