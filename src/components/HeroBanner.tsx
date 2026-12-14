@@ -79,8 +79,8 @@ export default function HeroBanner({ settings }: HeroBannerProps) {
           <span />
         </div>
 
-        <div className="animate-fade-up [animation-delay:300ms]">
-          <h1 className="font-display font-extrabold text-royal-gradient animate-shimmer leading-none tracking-[0.04em] text-[clamp(2.2rem,min(9vw,11vh),6.5rem)] drop-shadow-[0_2px_10px_rgba(1,146,220,0.10)]">
+        <div className="w-full max-w-full animate-fade-up [animation-delay:300ms]">
+          <h1 className="font-display font-extrabold text-royal-gradient animate-shimmer leading-none tracking-[0.04em] whitespace-nowrap text-[clamp(1.65rem,min(8.2vw,11vh),6.5rem)] drop-shadow-[0_2px_10px_rgba(1,146,220,0.10)]">
             <span className="sr-only">SMA Negeri 1 Gianyar — </span>
             SMAN 1 GIANYAR
           </h1>
