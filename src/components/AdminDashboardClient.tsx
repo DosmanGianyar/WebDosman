@@ -42,6 +42,7 @@ import {
 import RichTextEditor from '@/components/RichTextEditor';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import GalleryApprovalTab from '@/components/GalleryApprovalTab';
+import AdminGalleryFoldersList from '@/components/AdminGalleryFoldersList';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
@@ -2776,88 +2777,13 @@ export default function AdminDashboardClient({
               </button>
             </form>
 
-            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
-                  {isStudent
-                    ? `Dokumentasi Saya (${visibleGalleries.length})`
-                    : `Semua Foto Galeri (${visibleGalleries.length})`}
-                </h2>
-                <Link
-                  href="/galeri"
-                  target="_blank"
-                  className="text-xs font-semibold text-[#058fd3] hover:underline"
-                >
-                  Lihat Halaman Arsip Publik →
-                </Link>
-              </div>
-
-              {visibleGalleries.length === 0 ? (
-                <p className="text-sm text-slate-500 py-10 text-center">
-                  Belum ada foto dokumentasi. Unggah foto melalui formulir di samping.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {visibleGalleries.map((g) => {
-                    const lockedForStudent = isStudent && g.status === 'published';
-                    return (
-                      <div key={g.id} className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 flex flex-col justify-between">
-                        <div>
-                          <img src={g.imageUrl} alt={g.title} className="w-full h-36 object-cover" />
-                          <div className="p-3 space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-bold text-[#058fd3]">
-                                {g.album} • {g.year}
-                              </span>
-                              <StatusBadge status={g.status} />
-                            </div>
-                            <div className="text-xs font-semibold text-[#16163f] line-clamp-1">{g.title}</div>
-                            {g.postTitle && (
-                              <div className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#058fd3] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full max-w-full">
-                                <Link2 className="w-3 h-3 shrink-0" />
-                                <span className="truncate">Tertaut: {g.postTitle}</span>
-                              </div>
-                            )}
-                            {g.authorName && (
-                              <div className="text-[11px] text-slate-400">oleh {g.authorName}</div>
-                            )}
-                          </div>
-                        </div>
-
-                        {g.status === 'rejected' && g.reviewNote && (
-                          <div className="mx-3 mb-2 rounded-lg bg-red-50 border border-red-200 p-2 text-[11px] text-red-800">
-                            <strong>Revisi:</strong> {g.reviewNote}
-                          </div>
-                        )}
-
-                        {!lockedForStudent && (
-                          <div className="px-3 pb-3 flex items-center justify-end gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setEditingGallery(g)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#058fd3] hover:text-[#16163f]"
-                              title="Edit detail & foto"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteGallery(g.id)}
-                              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-red-600"
-                              title="Hapus"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Hapus</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <AdminGalleryFoldersList
+              galleries={visibleGalleries}
+              isStudent={isStudent}
+              onEdit={(g) => setEditingGallery(g)}
+              onDelete={deleteGallery}
+              onZoomImage={(url, title) => setPreviewImage({ url, title })}
+            />
           </div>
         )}
 
