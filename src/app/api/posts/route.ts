@@ -11,6 +11,7 @@ import {
   normalizeRole,
   requireAdmin,
 } from '@/lib/auth';
+import { canModerateAllContent, isPostCategoryAllowed } from '@/lib/roles';
 import {
   getTodayDateInput,
   isValidEventDateInput,
@@ -57,7 +58,21 @@ export async function POST(req: Request) {
     const body = await req.json();
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
-    const category = String(body.category || 'Berita').trim();
+    const defaultCategory = canModerateAllContent(admin.role, admin.unit, admin.externalRole)
+      ? 'Berita'
+      : isOsisUnit(admin.unit)
+        ? 'OSIS'
+        : 'Kegiatan Ekstra';
+    const category = String(body.category || defaultCategory).trim();
+    const catCheck = isPostCategoryAllowed({
+      role: admin.role,
+      unit: admin.unit,
+      externalRole: admin.externalRole,
+      category,
+    });
+    if (!catCheck.ok) {
+      return NextResponse.json({ error: catCheck.error }, { status: 403 });
+    }
     const coverImage = String(
       body.coverImage || DEFAULT_POST_COVER_IMAGE
     ).trim();

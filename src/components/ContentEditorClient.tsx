@@ -38,7 +38,14 @@ import {
 } from '@/lib/instagram';
 import type { PostDTO } from '@/lib/data';
 import type { UserRole } from '@/lib/auth';
-import { canManageAchievementPosts, canManageGlobalAdmin, isOsisUnit, isScopedPembina } from '@/lib/roles';
+import {
+  canManageAchievementPosts,
+  canManageGlobalAdmin,
+  canModerateAllContent,
+  getAllowedPostCategories,
+  isOsisUnit,
+  isScopedPembina,
+} from '@/lib/roles';
 import { parseUnits } from '@/lib/simak';
 import {
   DEFAULT_POST_CATEGORIES,
@@ -106,7 +113,7 @@ const CONTENT_TEMPLATES: Array<{
   {
     id: 'kegiatan',
     label: 'Liputan Kegiatan Ekstra / OSIS',
-    suggestedCategory: 'Kegiatan Siswa',
+    suggestedCategory: 'Kegiatan Ekstra',
     html: `<p><strong>Gianyar</strong> — <em>[Nama Ekstrakurikuler / OSIS]</em> SMA Negeri 1 Gianyar melaksanakan kegiatan <em>[Nama Kegiatan]</em> yang bertempat di <em>[Lokasi Kegiatan]</em>.</p>
 <h3>Ringkasan Pelaksanaan</h3>
 <p>Kegiatan ini diikuti oleh <em>[jumlah/peserta]</em> dengan tujuan <em>[tujuan utama kegiatan]</em>. Rangkaian acara berlangsung lancar, mulai dari pembukaan, sesi utama, hingga dokumentasi bersama.</p>
@@ -161,6 +168,7 @@ export default function ContentEditorClient({
   const canApprove = adminRole === 'superadmin' || adminRole === 'admin_guru';
   const isPembina = isScopedPembina(adminRole, adminUnit, adminExternalRole);
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
+  const hasFullCategoryAccess = canModerateAllContent(adminRole, adminUnit, adminExternalRole);
   const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
   const unitOptions = useMemo(() => parseUnits(adminUnit), [adminUnit]);
   const basePath = canApprove ? '/admin' : '/kontributor';
@@ -171,13 +179,23 @@ export default function ContentEditorClient({
       initialCategories && initialCategories.length > 0
         ? sanitizeCategoryList(initialCategories)
         : [...DEFAULT_POST_CATEGORIES];
-    return canCreateAchievement ? base : base.filter((c) => !isAchievementCategory(c));
+    return getAllowedPostCategories({
+      role: adminRole,
+      unit: adminUnit,
+      externalRole: adminExternalRole,
+      allCategories: base,
+      includeAchievement: canCreateAchievement,
+    });
   });
-  const requestedDefault =
-    defaultCategory && (canCreateAchievement || !isAchievementCategory(defaultCategory))
-      ? defaultCategory
-      : undefined;
-  const initialCategory = initialPost?.category ?? requestedDefault ?? 'Berita';
+  const matchedInitialPostCategory = initialPost
+    ? categories.find((c) => c.toLowerCase() === initialPost.category.trim().toLowerCase())
+    : undefined;
+  const matchedRequestedDefault = defaultCategory
+    ? categories.find((c) => c.toLowerCase() === defaultCategory.trim().toLowerCase())
+    : undefined;
+  const initialCategory = hasFullCategoryAccess
+    ? initialPost?.category ?? defaultCategory ?? 'Berita'
+    : matchedInitialPostCategory ?? matchedRequestedDefault ?? categories[0] ?? 'Kegiatan Ekstra';
   const [unit, setUnit] = useState(() => {
     if (initialPost?.unit) return initialPost.unit;
     if (isAchievementCategory(initialCategory)) {
@@ -195,18 +213,18 @@ export default function ContentEditorClient({
   const [postId, setPostId] = useState<number | null>(initialPost?.id ?? null);
   const [title, setTitle] = useState(initialPost?.title ?? '');
   const [category, setCategory] = useState(() => {
-    const baseList =
-      initialCategories && initialCategories.length > 0
-        ? initialCategories
-        : DEFAULT_POST_CATEGORIES;
-    return baseList.includes(initialCategory) ? initialCategory : 'Lainnya';
+    if (!hasFullCategoryAccess) {
+      return (
+        categories.find((c) => c.toLowerCase() === initialCategory.trim().toLowerCase()) ||
+        categories[0] ||
+        'Kegiatan Ekstra'
+      );
+    }
+    return categories.includes(initialCategory) ? initialCategory : 'Lainnya';
   });
   const [customCategory, setCustomCategory] = useState(() => {
-    const baseList =
-      initialCategories && initialCategories.length > 0
-        ? initialCategories
-        : DEFAULT_POST_CATEGORIES;
-    return initialPost && !baseList.includes(initialPost.category) ? initialPost.category : '';
+    if (!hasFullCategoryAccess) return '';
+    return initialPost && !categories.includes(initialPost.category) ? initialPost.category : '';
   });
   const [excerpt, setExcerpt] = useState(initialPost?.excerpt ?? '');
   const [eventStartDate, setEventStartDate] = useState(
@@ -298,8 +316,18 @@ export default function ContentEditorClient({
   const restoreRecovery = () => {
     if (!recoveryDraft) return;
     setTitle(recoveryDraft.title);
-    setCategory(recoveryDraft.category);
-    setCustomCategory(recoveryDraft.customCategory || '');
+    if (hasFullCategoryAccess) {
+      setCategory(recoveryDraft.category);
+      setCustomCategory(recoveryDraft.customCategory || '');
+    } else {
+      const candidate =
+        recoveryDraft.category === 'Lainnya' ? recoveryDraft.customCategory : recoveryDraft.category;
+      const matched = categories.find(
+        (c) => c.toLowerCase() === String(candidate || '').trim().toLowerCase()
+      );
+      setCategory(matched || categories[0] || 'Kegiatan Ekstra');
+      setCustomCategory('');
+    }
     if (recoveryDraft.eventStartDate) setEventStartDate(recoveryDraft.eventStartDate);
     if (recoveryDraft.eventEndDate !== undefined) setEventEndDate(recoveryDraft.eventEndDate || '');
     setExcerpt(recoveryDraft.excerpt);
@@ -399,7 +427,16 @@ export default function ContentEditorClient({
       return;
     }
     if (!canCreateAchievement && isAchievementCategory(effectiveCategory)) {
-      setError('Artikel kategori Prestasi hanya dapat dibuat oleh Admin Sekolah atau OSIS.');
+      setError('Prestasi siswa wajib dilaporkan melalui aplikasi SIMAK DOSMAN.');
+      return;
+    }
+    if (
+      !hasFullCategoryAccess &&
+      !categories.some((c) => c.toLowerCase() === effectiveCategory.toLowerCase())
+    ) {
+      setError(
+        `Kategori tidak diizinkan. Gunakan: ${categories.join(', ')}. Untuk prestasi siswa, laporkan melalui aplikasi SIMAK DOSMAN.`
+      );
       return;
     }
     if (!eventStartDate) {
@@ -677,9 +714,9 @@ export default function ContentEditorClient({
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
                     >
                       {categories.map((item) => <option key={item}>{item}</option>)}
-                      <option value="Lainnya">Kategori lainnya...</option>
+                      {hasFullCategoryAccess && <option value="Lainnya">Kategori lainnya...</option>}
                     </select>
-                    {(category === 'Lainnya' || customCategory) && (
+                    {hasFullCategoryAccess && (category === 'Lainnya' || customCategory) && (
                       <input
                         value={customCategory}
                         onChange={(event) => setCustomCategory(event.target.value)}
@@ -687,6 +724,11 @@ export default function ContentEditorClient({
                         placeholder="Nama kategori"
                         className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#058fd3]"
                       />
+                    )}
+                    {!hasFullCategoryAccess && (
+                      <p className="mt-1.5 rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 text-[11px] leading-snug text-slate-600">
+                        Akun ekstrakurikuler hanya menggunakan kategori <strong>Kegiatan Ekstra</strong> atau <strong>Kegiatan Sekolah</strong>. Pelaporan Prestasi dilakukan siswa melalui aplikasi <strong>SIMAK DOSMAN</strong>.
+                      </p>
                     )}
                   </div>
                   <div>
@@ -847,10 +889,13 @@ export default function ContentEditorClient({
                     <Sparkles className="h-3.5 w-3.5 text-[#058fd3]" />
                     <span>Template Cepat:</span>
                   </span>
-                  {(canCreateAchievement
-                    ? CONTENT_TEMPLATES
-                    : CONTENT_TEMPLATES.filter((tpl) => tpl.id !== 'prestasi')
-                  ).map((tpl) => (
+                  {CONTENT_TEMPLATES.filter((tpl) => {
+                    if (tpl.id === 'prestasi' && !canCreateAchievement) return false;
+                    if (!hasFullCategoryAccess && tpl.id === 'pengumuman') {
+                      return categories.some((c) => c.toLowerCase() === 'pengumuman');
+                    }
+                    return true;
+                  }).map((tpl) => (
                     <button
                       key={tpl.id}
                       type="button"

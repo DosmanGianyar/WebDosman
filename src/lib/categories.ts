@@ -17,6 +17,23 @@ export const DEFAULT_POST_CATEGORIES: string[] = [
   'Sarpras & Lingkungan',
 ];
 
+export const EXTRA_ALLOWED_CATEGORIES: string[] = [
+  'Kegiatan Ekstra',
+  'Kegiatan Sekolah',
+];
+
+export const OSIS_ALLOWED_CATEGORIES: string[] = [
+  'OSIS',
+  'Kegiatan Sekolah',
+  'Kegiatan Ekstra',
+];
+
+export function isCategoryInList(category: string, list: string[]): boolean {
+  const target = String(category || '').trim().toLowerCase();
+  if (!target) return false;
+  return list.some((item) => item.trim().toLowerCase() === target);
+}
+
 export function isAchievementCategory(category?: string | null): boolean {
   return String(category || '').toLowerCase().includes('prestasi');
 }

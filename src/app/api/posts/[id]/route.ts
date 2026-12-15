@@ -12,6 +12,7 @@ import {
   requireAdmin,
   resolvePostUnit,
 } from '@/lib/auth';
+import { isPostCategoryAllowed } from '@/lib/roles';
 import { isAchievementCategory } from '@/lib/data';
 import {
   isValidEventDateInput,
@@ -193,7 +194,22 @@ export async function PUT(
 
       const title = String(body.title || '').trim();
       const content = String(body.content || '').trim();
-      const category = String(body.category || existing.category || 'Berita').trim();
+      const categoryExplicit = body.category !== undefined && String(body.category).trim().length > 0;
+      const category = categoryExplicit ? String(body.category).trim() : existing.category || 'Berita';
+      const categoryChanged =
+        categoryExplicit &&
+        category.toLowerCase() !== String(existing.category || '').trim().toLowerCase();
+      if (categoryChanged || (!isApprover && categoryExplicit)) {
+        const catCheck = isPostCategoryAllowed({
+          role: admin.role,
+          unit: admin.unit,
+          externalRole: admin.externalRole,
+          category,
+        });
+        if (!catCheck.ok) {
+          return NextResponse.json({ error: catCheck.error }, { status: 403 });
+        }
+      }
       const finalLocalUnit = requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '';
       if (isAchievementCategory(category) || isAchievementCategory(existing.category)) {
         if (!canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)) {
@@ -357,7 +373,22 @@ export async function PUT(
 
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
-    const category = String(body.category || existing.category || 'Berita').trim();
+    const categoryExplicit = body.category !== undefined && String(body.category).trim().length > 0;
+    const category = categoryExplicit ? String(body.category).trim() : existing.category || 'Berita';
+    const categoryChanged =
+      categoryExplicit &&
+      category.toLowerCase() !== String(existing.category || '').trim().toLowerCase();
+    if (categoryChanged || (!isApprover && categoryExplicit)) {
+      const catCheck = isPostCategoryAllowed({
+        role: admin.role,
+        unit: admin.unit,
+        externalRole: admin.externalRole,
+        category,
+      });
+      if (!catCheck.ok) {
+        return NextResponse.json({ error: catCheck.error }, { status: 403 });
+      }
+    }
     if (isAchievementCategory(category) || isAchievementCategory(existing.category)) {
       if (!canManageAchievementPosts(admin.role, admin.unit, admin.externalRole)) {
         return NextResponse.json(

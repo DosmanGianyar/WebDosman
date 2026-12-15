@@ -88,6 +88,7 @@ import {
   canManageAchievementPosts,
   canManageEditorialAndOrgs,
   canManageGlobalAdmin,
+  getAllowedPostCategories,
   isArticleAdmin,
   isOsisUnit,
   isScopedPembina,
@@ -377,10 +378,16 @@ export default function AdminDashboardClient({
     return list;
   }, [users, galleries]);
 
+  const defaultRegularCategory = canEditEditorial
+    ? 'Berita'
+    : isOsisUnit(adminUnit)
+      ? 'OSIS'
+      : 'Kegiatan Ekstra';
+
   // Post Form State
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [postTitle, setPostTitle] = useState('');
-  const [postCategory, setPostCategory] = useState('Berita');
+  const [postCategory, setPostCategory] = useState(defaultRegularCategory);
   const [showInlineAddCategory, setShowInlineAddCategory] = useState(false);
   const [inlineCategoryInput, setInlineCategoryInput] = useState('');
   const [newCategoryInput, setNewCategoryInput] = useState('');
@@ -392,14 +399,24 @@ export default function AdminDashboardClient({
   );
 
   const postCategoryOptions = useMemo(() => {
-    const base = managedCategories.filter((c) => !isAchievementCategory(c));
-    const list = [...base];
+    const list = getAllowedPostCategories({
+      role: adminRole,
+      unit: adminUnit,
+      externalRole: adminExternalRole,
+      allCategories: managedCategories,
+      includeAchievement: false,
+    });
     const current = postCategory.trim();
-    if (current && !isAchievementCategory(current) && !list.some((c) => c.toLowerCase() === current.toLowerCase())) {
-      list.push(current);
+    if (
+      canEditEditorial &&
+      current &&
+      !isAchievementCategory(current) &&
+      !list.some((c) => c.toLowerCase() === current.toLowerCase())
+    ) {
+      return [...list, current];
     }
     return list;
-  }, [managedCategories, postCategory]);
+  }, [managedCategories, postCategory, adminRole, adminUnit, adminExternalRole, canEditEditorial]);
   const [postUnit, setPostUnit] = useState(() => parseUnits(adminUnit)[0] || '');
   const [postEventStartDate, setPostEventStartDate] = useState(() => getTodayDateInput());
   const [postEventEndDate, setPostEventEndDate] = useState('');
@@ -522,7 +539,7 @@ export default function AdminDashboardClient({
     const forAchievement = targetTab === 'achievements' && canCreateAchievement;
     setEditingPostId(null);
     setPostTitle('');
-    setPostCategory(forAchievement ? 'Prestasi' : 'Berita');
+    setPostCategory(forAchievement ? 'Prestasi' : postCategoryOptions[0] || defaultRegularCategory);
     setPostUnit(forAchievement ? osisUnits[0] || studentUnits[0] || '' : studentUnits[0] || '');
     setPostEventStartDate(getTodayDateInput());
     setPostEventEndDate('');
@@ -535,10 +552,19 @@ export default function AdminDashboardClient({
 
   const startEditPost = (p: PostDTO) => {
     const isAch = isAchievementCategory(p.category) && canCreateAchievement;
+    const matchedCategory = postCategoryOptions.find(
+      (c) => c.toLowerCase() === String(p.category || '').trim().toLowerCase()
+    );
     setTab(isAch ? 'achievements' : 'posts');
     setEditingPostId(p.id);
     setPostTitle(p.title);
-    setPostCategory(isAch ? 'Prestasi' : p.category);
+    setPostCategory(
+      isAch
+        ? 'Prestasi'
+        : canEditEditorial
+          ? p.category
+          : matchedCategory || postCategoryOptions[0] || defaultRegularCategory
+    );
     setPostUnit(p.unit || (isAch ? osisUnits[0] : studentUnits[0]) || '');
     setPostEventStartDate(
       toDateInputValue(p.eventStartDate || p.publishedAt) || getTodayDateInput()
@@ -2009,6 +2035,11 @@ export default function AdminDashboardClient({
                           </option>
                         ))}
                       </select>
+                      {!canEditEditorial && (
+                        <p className="mt-1.5 rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 text-[11px] leading-snug text-slate-600">
+                          Kategori dibatasi untuk menjaga kerapian publikasi. Laporan prestasi / juara lomba silakan diajukan siswa melalui aplikasi <strong>SIMAK DOSMAN</strong>.
+                        </p>
+                      )}
                       {isGlobalAdmin && !showInlineAddCategory && (
                         <button
                           type="button"
@@ -3952,7 +3983,13 @@ export default function AdminDashboardClient({
         <StudentArticleReviewPanel
           post={reviewingPost}
           galleries={galleries}
-          categories={managedCategories}
+          categories={getAllowedPostCategories({
+            role: adminRole,
+            unit: adminUnit,
+            externalRole: adminExternalRole,
+            allCategories: managedCategories,
+            includeAchievement: canCreateAchievement,
+          })}
           onClose={() => setReviewingPost(null)}
           onSaved={(updated, message) => {
             setPosts((prev) =>

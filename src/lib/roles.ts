@@ -1,4 +1,10 @@
 import { matchesAnyUnit, parseUnits } from '@/lib/simak';
+import {
+  EXTRA_ALLOWED_CATEGORIES,
+  OSIS_ALLOWED_CATEGORIES,
+  isAchievementCategory,
+  isCategoryInList,
+} from '@/lib/categories';
 
 export type UserRole = 'superadmin' | 'admin_guru' | 'kontributor_siswa';
 
@@ -168,4 +174,63 @@ export function canModerateScopedItem(
     return Boolean(itemUnit) && matchesAnyUnit(session.unit, itemUnit);
   }
   return false;
+}
+
+/** Daftar kategori konten yang boleh dipilih di UI sesuai peran dan unit akun. */
+export function getAllowedPostCategories(params: {
+  role?: string | null;
+  unit?: string | null;
+  externalRole?: string | null;
+  allCategories: string[];
+  includeAchievement?: boolean;
+}): string[] {
+  const { role, unit, externalRole, allCategories, includeAchievement } = params;
+  if (canModerateAllContent(role, unit, externalRole)) {
+    return includeAchievement === false
+      ? allCategories.filter((c) => !isAchievementCategory(c))
+      : allCategories;
+  }
+  if (isOsisUnit(unit)) {
+    return includeAchievement ? [...OSIS_ALLOWED_CATEGORIES, 'Prestasi'] : [...OSIS_ALLOWED_CATEGORIES];
+  }
+  return [...EXTRA_ALLOWED_CATEGORIES];
+}
+
+/** Validasi backend apakah kategori konten diizinkan untuk peran & unit pembuat/pengubah konten. */
+export function isPostCategoryAllowed(params: {
+  role?: string | null;
+  unit?: string | null;
+  externalRole?: string | null;
+  category: string;
+}): { ok: true } | { ok: false; error: string } {
+  const { role, unit, externalRole, category } = params;
+  if (canModerateAllContent(role, unit, externalRole)) {
+    return { ok: true };
+  }
+  if (isAchievementCategory(category)) {
+    if (isOsisUnit(unit)) return { ok: true };
+    return {
+      ok: false,
+      error:
+        'Prestasi siswa wajib dilaporkan melalui aplikasi SIMAK DOSMAN (artikel kategori Prestasi hanya dapat dikelola Admin Sekolah atau OSIS).',
+    };
+  }
+  if (isOsisUnit(unit)) {
+    if (isCategoryInList(category, OSIS_ALLOWED_CATEGORIES)) {
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      error:
+        'Akun OSIS hanya dapat menggunakan kategori OSIS, Kegiatan Sekolah, Kegiatan Ekstra, atau Prestasi.',
+    };
+  }
+  if (isCategoryInList(category, EXTRA_ALLOWED_CATEGORIES)) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    error:
+      'Konten ekstrakurikuler hanya dapat menggunakan kategori Kegiatan Ekstra atau Kegiatan Sekolah. Untuk prestasi siswa, silakan laporkan melalui aplikasi SIMAK DOSMAN.',
+  };
 }
