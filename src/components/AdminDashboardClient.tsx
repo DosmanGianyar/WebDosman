@@ -699,6 +699,9 @@ export default function AdminDashboardClient({
         return;
       }
       setPosts((prev) => prev.filter((p) => p.id !== id));
+      if (editingPostId === id) {
+        resetPostForm(tab);
+      }
       setDeleteTarget(null);
       setDeleteConfirmText('');
       setReviewingPost((current) => (current?.id === id ? null : current));
@@ -716,7 +719,11 @@ export default function AdminDashboardClient({
       setDeleteTarget(target);
       return;
     }
-    if (!confirm('Yakin ingin menghapus berita ini?')) return;
+    const target = posts.find((p) => p.id === id);
+    const label = target?.title ? `"${target.title}"` : 'ini';
+    if (!confirm(`Yakin ingin menghapus artikel ${label} secara permanen? Artikel yang dihapus tidak dapat dikembalikan.`)) {
+      return;
+    }
     await performDeletePost(id);
   };
 
@@ -2247,30 +2254,46 @@ export default function AdminDashboardClient({
                 compact
               />
 
-              <button
-                type="submit"
-                disabled={savingPost || uploadingFiles}
-                className="w-full py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
-              >
-                {isStudent ? <Send className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>
-                  {savingPost
-                    ? 'Menyimpan...'
-                    : editingPostId
-                      ? isStudent
-                        ? 'Kirim Ulang untuk Persetujuan'
-                        : isAchievementTab
-                          ? 'Perbarui Prestasi'
-                          : 'Perbarui Konten'
-                      : isStudent
-                        ? isAchievementTab
-                          ? 'Ajukan Prestasi ke Pembina OSIS'
-                          : 'Ajukan Konten ke Admin Guru'
-                        : isAchievementTab
-                          ? 'Simpan / Terbitkan Prestasi'
-                          : 'Simpan / Terbitkan'}
-                </span>
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="submit"
+                  disabled={savingPost || uploadingFiles}
+                  className="flex-1 py-2.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                >
+                  {isStudent ? <Send className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>
+                    {savingPost
+                      ? 'Menyimpan...'
+                      : editingPostId
+                        ? isStudent
+                          ? 'Kirim Ulang untuk Persetujuan'
+                          : isAchievementTab
+                            ? 'Perbarui Prestasi'
+                            : 'Perbarui Konten'
+                        : isStudent
+                          ? isAchievementTab
+                            ? 'Ajukan Prestasi ke Pembina OSIS'
+                            : 'Ajukan Konten ke Admin Guru'
+                          : isAchievementTab
+                            ? 'Simpan / Terbitkan Prestasi'
+                            : 'Simpan / Terbitkan'}
+                  </span>
+                </button>
+                {isStudent &&
+                  editingPostId &&
+                  posts.find((item) => item.id === editingPostId)?.status !== 'published' && (
+                    <button
+                      type="button"
+                      disabled={savingPost}
+                      onClick={() => void deletePost(editingPostId)}
+                      className="sm:w-auto px-4 py-2.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
+                      title="Hapus permanen artikel ini jika batal dikirim"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Hapus Artikel</span>
+                    </button>
+                  )}
+              </div>
             </form>
 
             <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
@@ -2556,14 +2579,25 @@ export default function AdminDashboardClient({
                             </div>
                             <ExpandableReviewNote reviewedBy={p.reviewedBy} note={p.reviewNote} />
                             {isStudent && (
-                              <button
-                                type="button"
-                                onClick={() => startEditPost(p)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit &amp; Ajukan Ulang</span>
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => startEditPost(p)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>Edit &amp; Ajukan Ulang</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void deletePost(p.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-red-300 bg-white hover:bg-red-50 text-red-700 font-bold"
+                                  title="Hapus artikel ini jika tidak jadi dikirim"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>Hapus Artikel</span>
+                                </button>
+                              </div>
                             )}
                           </div>
                         )}

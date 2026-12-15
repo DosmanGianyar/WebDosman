@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   Smartphone,
   Sparkles,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
@@ -251,6 +252,7 @@ export default function ContentEditorClient({
   const [viewMode, setViewMode] = useState<PreviewMode>('edit');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>('desktop');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -1063,9 +1065,55 @@ export default function ContentEditorClient({
             </div>
 
             <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
-              <Link href={basePath} className="text-center text-sm font-semibold text-slate-500 hover:text-[#058fd3]">
-                {canApprove ? 'Batal dan kembali ke CMS' : 'Batal dan kembali ke Portal'}
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                <Link href={basePath} className="text-center text-sm font-semibold text-slate-500 hover:text-[#058fd3]">
+                  {canApprove ? 'Batal dan kembali ke CMS' : 'Batal dan kembali ke Portal'}
+                </Link>
+                {!canApprove && postId && initialPost?.status !== 'published' && (
+                  <button
+                    type="button"
+                    disabled={deleting || saving || uploading}
+                    onClick={async () => {
+                      if (
+                        !confirm(
+                          'Yakin ingin menghapus artikel ini secara permanen? Artikel yang dihapus tidak dapat dikembalikan.'
+                        )
+                      ) {
+                        return;
+                      }
+                      setDeleting(true);
+                      setError('');
+                      try {
+                        const res = await fetch(`/api/posts/${postId}`, {
+                          method: 'DELETE',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({}),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                          setError(data.error || 'Gagal menghapus artikel.');
+                          return;
+                        }
+                        try {
+                          window.localStorage.removeItem(storageKey);
+                        } catch {
+                          // ignore storage error
+                        }
+                        router.push(basePath);
+                        router.refresh();
+                      } catch {
+                        setError('Gagal menghapus artikel. Coba lagi.');
+                      } finally {
+                        setDeleting(false);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deleting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    {deleting ? 'Menghapus...' : 'Hapus artikel'}
+                  </button>
+                )}
+              </div>
               <div className="flex flex-wrap justify-end gap-2">
                 {canApprove && (
                   <button
