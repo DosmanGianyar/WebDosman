@@ -37,9 +37,11 @@ import {
   FileText,
   Trophy,
   Building2,
+  Camera,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
+import GalleryApprovalTab from '@/components/GalleryApprovalTab';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
@@ -241,7 +243,7 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'returned' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'gallery_moderation' | 'returned' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [postSearch, setPostSearch] = useState('');
   const [achievementSearch, setAchievementSearch] = useState('');
@@ -426,8 +428,6 @@ export default function AdminDashboardClient({
   const [uploadingFiles, setUploadingFiles] = useState(false);
 
   // Moderation Notes State
-  const [rejectTargetKey, setRejectTargetKey] = useState<string | null>(null);
-  const [rejectNote, setRejectNote] = useState('');
   const [moderatingKey, setModeratingKey] = useState<string | null>(null);
   const [returnPostId, setReturnPostId] = useState<number | null>(null);
   const [returnPostNote, setReturnPostNote] = useState('');
@@ -778,8 +778,6 @@ export default function AdminDashboardClient({
         alert(data.error || 'Gagal memproses moderasi berita');
       } else {
         setPosts((prev) => prev.map((p) => (p.id === post.id ? data.post : p)));
-        setRejectTargetKey(null);
-        setRejectNote('');
         notify(
           status === 'published'
             ? 'Artikel berhasil dipublikasikan (Tayang)'
@@ -810,12 +808,54 @@ export default function AdminDashboardClient({
         alert(data.error || 'Gagal memproses moderasi foto');
       } else {
         setGalleries((prev) => prev.map((g) => (g.id === item.id ? data.item : g)));
-        setRejectTargetKey(null);
-        setRejectNote('');
         notify(status === 'published' ? 'Foto disetujui & tayang di galeri' : 'Foto dikembalikan untuk revisi');
       }
     } finally {
       setModeratingKey(null);
+    }
+  };
+
+  const bulkApproveGalleries = async (items: GalleryDTO[]) => {
+    if (items.length === 0) return;
+    const updatedMap = new Map<number, GalleryDTO>();
+    let failedCount = 0;
+
+    for (let i = 0; i < items.length; i += 4) {
+      const batch = items.slice(i, i + 4);
+      const results = await Promise.all(
+        batch.map(async (item) => {
+          try {
+            const res = await fetch(`/api/gallery/${item.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'published', reviewNote: '' }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.item) {
+              return data.item as GalleryDTO;
+            }
+          } catch {
+            // handled via failedCount below
+          }
+          return null;
+        })
+      );
+      for (const updated of results) {
+        if (updated) {
+          updatedMap.set(updated.id, updated);
+        } else {
+          failedCount += 1;
+        }
+      }
+    }
+
+    if (updatedMap.size > 0) {
+      setGalleries((prev) => prev.map((g) => updatedMap.get(g.id) ?? g));
+    }
+    if (failedCount > 0) {
+      alert(`${updatedMap.size} foto berhasil disetujui, namun ${failedCount} foto gagal diproses.`);
+    } else {
+      notify(`${updatedMap.size} foto galeri disetujui & tayang ke publik`);
     }
   };
 
@@ -1109,8 +1149,13 @@ export default function AdminDashboardClient({
         tabs: [
           {
             id: 'moderation' as const,
-            label: `Antrean Persetujuan (${pendingTotal})`,
+            label: `Persetujuan Artikel (${pendingPosts.length})`,
             icon: ShieldCheck,
+          },
+          {
+            id: 'gallery_moderation' as const,
+            label: `Persetujuan Galeri (${pendingGalleries.length})`,
+            icon: Camera,
           },
           {
             id: 'returned' as const,
@@ -1176,6 +1221,8 @@ export default function AdminDashboardClient({
     [
       isGlobalAdmin,
       pendingTotal,
+      pendingPosts.length,
+      pendingGalleries.length,
       returnedPosts.length,
       regularPosts.length,
       achievementPosts.length,
@@ -1198,8 +1245,13 @@ export default function AdminDashboardClient({
       ? [
         {
           id: 'moderation' as const,
-          label: `Antrean Persetujuan (${pendingTotal})`,
+          label: `Persetujuan Artikel (${pendingPosts.length})`,
           icon: ShieldCheck,
+        },
+        {
+          id: 'gallery_moderation' as const,
+          label: `Persetujuan Galeri (${pendingGalleries.length})`,
+          icon: Camera,
         },
         {
           id: 'returned' as const,
@@ -1240,7 +1292,7 @@ export default function AdminDashboardClient({
   const allowedTabIds = useMemo(() => {
     const ids: Array<typeof tab> = ['posts', 'gallery'];
     if (canCreateAchievement) ids.push('achievements');
-    if (canApprove) ids.push('moderation', 'returned');
+    if (canApprove) ids.push('moderation', 'gallery_moderation', 'returned');
     if (isGlobalAdmin) {
       ids.push('pages', 'staff', 'ekstra', 'struktur', 'users_guru', 'users_siswa', 'settings', 'newsletter');
     } else if (isArticleAdminUser) {
@@ -1599,7 +1651,9 @@ export default function AdminDashboardClient({
                 {activeNavGroup.tabs.map((item) => {
                   const Icon = item.icon;
                   const active = tab === item.id;
-                  const highlightPending = item.id === 'moderation' && pendingTotal > 0;
+                  const highlightPending =
+                    (item.id === 'moderation' && pendingPosts.length > 0) ||
+                    (item.id === 'gallery_moderation' && pendingGalleries.length > 0);
                   const isAch = item.id === 'achievements';
                   return (
                     <button
@@ -1644,7 +1698,9 @@ export default function AdminDashboardClient({
               {tabsList.map((item) => {
                 const Icon = item.icon;
                 const active = tab === item.id;
-                const highlightPending = item.id === 'moderation' && pendingTotal > 0;
+                const highlightPending =
+                  (item.id === 'moderation' && pendingPosts.length > 0) ||
+                  (item.id === 'gallery_moderation' && pendingGalleries.length > 0);
                 return (
                   <button
                     key={item.id}
@@ -1667,7 +1723,7 @@ export default function AdminDashboardClient({
           </div>
         )}
 
-        {/* TAB 0: MODERATION QUEUE (GURU / SUPERADMIN) */}
+        {/* TAB 0: MODERATION QUEUE ARTIKEL (GURU / SUPERADMIN) */}
         {tab === 'moderation' && canApprove && (
           <div className="space-y-6">
             <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
@@ -1675,13 +1731,13 @@ export default function AdminDashboardClient({
                 <div className="min-w-0">
                   <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
                     {isPembina
-                      ? 'Antrean Persetujuan Siswa Binaan'
-                      : 'Antrean Persetujuan Kiriman Siswa'}
+                      ? 'Persetujuan Artikel Siswa Binaan'
+                      : 'Persetujuan Artikel Kiriman Siswa'}
                   </h2>
                   <p className="text-xs text-slate-500">
                     {isPembina
-                      ? `Menampilkan seluruh kiriman siswa dari unit binaan: ${studentUnits.join(', ') || '-'}.`
-                      : 'Periksa judul, ejaan, kesesuaian isi, dan kualitas foto sebelum menayangkan ke halaman publik website sekolah.'}
+                      ? `Menampilkan seluruh kiriman artikel siswa dari unit binaan: ${studentUnits.join(', ') || '-'}.`
+                      : 'Periksa judul, ejaan, kesesuaian isi, dan foto cover artikel sebelum menayangkan ke halaman publik website sekolah.'}
                   </p>
                 </div>
                 <span className="self-start sm:self-auto shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
@@ -1689,171 +1745,101 @@ export default function AdminDashboardClient({
                 </span>
               </div>
 
-              {pendingTotal === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center space-y-2">
+              {pendingPosts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center space-y-2.5">
                   <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
                   <p className="font-semibold text-sm text-[#16163f]">
-                    Semua kiriman siswa sudah diperiksa
+                    Semua artikel siswa sudah diperiksa
                   </p>
                   <p className="text-xs text-slate-500">
-                    Belum ada berita atau foto dokumentasi baru yang menunggu persetujuan.
+                    Belum ada artikel atau berita baru yang menunggu persetujuan.
                   </p>
+                  {pendingGalleries.length > 0 && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => switchTab('gallery_moderation')}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 hover:bg-[#058fd3] text-[#015F91] hover:text-white border border-sky-200 px-4 py-1.5 text-xs font-bold transition-colors"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>
+                          Ada {pendingGalleries.length} foto galeri menunggu persetujuan → Buka Persetujuan Galeri
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-6">
                   {/* Pending Posts */}
-                  {pendingPosts.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="text-sm font-bold text-[#16163f] uppercase tracking-wider">
-                        Menunggu Review ({pendingPosts.length})
-                      </h3>
-                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-                        {pendingPosts.map((p) => {
-                          return (
-                            <div key={p.id} className="p-4 bg-white space-y-3">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <div className="flex items-start gap-3 min-w-0">
-                                  <img
-                                    src={p.coverImage}
-                                    alt={p.title}
-                                    className="w-20 h-14 rounded-lg object-cover bg-slate-100 shrink-0"
-                                  />
-                                  <div className="min-w-0 space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span className="text-xs font-bold text-[#058fd3]">{p.category}</span>
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
-                                        <Calendar className="w-3 h-3 text-[#058fd3]" />
-                                        {formatEventDateRange(p.eventStartDate, p.eventEndDate, p.publishedAt)}
-                                      </span>
-                                      <StatusBadge status={p.status} />
-                                    </div>
-                                    <div className="font-bold text-sm text-[#16163f]">{p.title}</div>
-                                    <div className="text-xs text-slate-500">
-                                      Pengirim: <strong>{p.authorName || 'Kontributor'}</strong>
-                                      {p.unit ? <> • Unit: <strong>{p.unit}</strong></> : null}
-                                    </div>
-                                    <p className="text-xs text-slate-600 line-clamp-2">{p.excerpt}</p>
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => setReviewingPost(p)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16163f] hover:bg-[#058fd3] text-white text-xs font-bold transition-colors"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                    <span>Review &amp; Edit</span>
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Pending Gallery */}
-                  {pendingGalleries.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="text-sm font-bold text-[#16163f] uppercase tracking-wider">
-                        Foto Dokumentasi Galeri ({pendingGalleries.length})
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {pendingGalleries.map((g) => {
-                          const key = `gal-${g.id}`;
-                          const rejecting = rejectTargetKey === key;
-                          return (
-                            <div
-                              key={g.id}
-                              className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 flex flex-col justify-between"
-                            >
-                              <div>
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-bold text-[#16163f] uppercase tracking-wider">
+                      Menunggu Review ({pendingPosts.length})
+                    </h3>
+                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                      {pendingPosts.map((p) => {
+                        return (
+                          <div key={p.id} className="p-4 bg-white space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div className="flex items-start gap-3 min-w-0">
                                 <img
-                                  src={g.imageUrl}
-                                  alt={g.title}
-                                  className="w-full h-44 object-cover bg-slate-200"
+                                  src={p.coverImage}
+                                  alt={p.title}
+                                  className="w-20 h-14 rounded-lg object-cover bg-slate-100 shrink-0"
                                 />
-                                <div className="p-3.5 space-y-1.5">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[11px] font-bold text-[#058fd3]">
-                                      {g.album} • {g.year}
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-bold text-[#058fd3]">{p.category}</span>
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                                      <Calendar className="w-3 h-3 text-[#058fd3]" />
+                                      {formatEventDateRange(p.eventStartDate, p.eventEndDate, p.publishedAt)}
                                     </span>
-                                    <StatusBadge status={g.status} />
+                                    <StatusBadge status={p.status} />
                                   </div>
-                                  <div className="text-sm font-bold text-[#16163f]">{g.title}</div>
-                                  {g.postTitle && (
-                                    <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[#058fd3]">
-                                      <Link2 className="w-3 h-3 shrink-0" />
-                                      <span className="truncate">Tertaut: {g.postTitle}</span>
-                                    </div>
-                                  )}
+                                  <div className="font-bold text-sm text-[#16163f]">{p.title}</div>
                                   <div className="text-xs text-slate-500">
-                                    Pengunggah: <strong>{g.authorName || 'Kontributor'}</strong>
+                                    Pengirim: <strong>{p.authorName || 'Kontributor'}</strong>
+                                    {p.unit ? <> • Unit: <strong>{p.unit}</strong></> : null}
                                   </div>
+                                  <p className="text-xs text-slate-600 line-clamp-2">{p.excerpt}</p>
                                 </div>
                               </div>
 
-                              <div className="p-3.5 pt-0 space-y-2">
-                                <div className="flex gap-2">
-                                  <button
-                                    type="button"
-                                    disabled={moderatingKey === key}
-                                    onClick={() => moderateGallery(g, 'published')}
-                                    className="flex-1 inline-flex items-center justify-center gap-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50"
-                                  >
-                                    <Check className="w-3.5 h-3.5" />
-                                    <span>Setujui</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectTargetKey(rejecting ? null : key);
-                                      setRejectNote('');
-                                    }}
-                                    className="px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold"
-                                  >
-                                    Revisi
-                                  </button>
-                                </div>
-
-                                {rejecting && (
-                                  <div className="space-y-2 pt-1">
-                                    <input
-                                      type="text"
-                                      value={rejectNote}
-                                      onChange={(e) => setRejectNote(e.target.value)}
-                                      placeholder="Alasan revisi foto..."
-                                      className="w-full border border-red-200 rounded-lg px-2.5 py-1.5 text-xs bg-white"
-                                    />
-                                    <button
-                                      type="button"
-                                      disabled={moderatingKey === key}
-                                      onClick={() =>
-                                        moderateGallery(
-                                          g,
-                                          'rejected',
-                                          rejectNote.trim() || 'Foto kurang jelas / perlu perbaikan keterangan.'
-                                        )
-                                      }
-                                      className="w-full py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
-                                    >
-                                      Kembalikan ke Siswa
-                                    </button>
-                                  </div>
-                                )}
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setReviewingPost(p)}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16163f] hover:bg-[#058fd3] text-white text-xs font-bold transition-colors"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Review &amp; Edit</span>
+                                </button>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
+        )}
+
+        {/* TAB 0B: PERSETUJUAN GALERI FOTO (TERPISAH DARI ARTIKEL) */}
+        {tab === 'gallery_moderation' && canApprove && (
+          <GalleryApprovalTab
+            galleries={visibleGalleries}
+            isPembina={isPembina}
+            studentUnits={studentUnits}
+            moderatingKey={moderatingKey}
+            onModerate={moderateGallery}
+            onBulkApprove={bulkApproveGalleries}
+            onEdit={(g) => setEditingGallery(g)}
+            onDelete={deleteGallery}
+            onZoomImage={(url, title) => setPreviewImage({ url, title })}
+          />
         )}
 
         {tab === 'returned' && canApprove && (
