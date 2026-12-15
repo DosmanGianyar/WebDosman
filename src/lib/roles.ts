@@ -2,8 +2,10 @@ import { matchesAnyUnit, parseUnits } from '@/lib/simak';
 import {
   EXTRA_ALLOWED_CATEGORIES,
   OSIS_ALLOWED_CATEGORIES,
+  PEMBINA_ALLOWED_CATEGORIES,
   isAchievementCategory,
   isCategoryInList,
+  normalizePostCategory,
 } from '@/lib/categories';
 
 export type UserRole = 'superadmin' | 'admin_guru' | 'kontributor_siswa';
@@ -117,6 +119,16 @@ export function isOsisUnit(unit?: string | null): boolean {
 }
 
 /**
+ * Memeriksa apakah daftar unit mencakup organisasi OSIS atau MPK.
+ */
+export function isOsisOrMpkUnit(unit?: string | null): boolean {
+  return parseUnits(unit).some((u) => {
+    const lower = u.toLowerCase();
+    return lower.includes('osis') || lower.includes('mpk');
+  });
+}
+
+/**
  * Artikel kategori Prestasi hanya dapat dibuat/dikelola oleh Admin Sekolah, Admin Artikel, atau akun unit OSIS.
  */
 export function canManageAchievementPosts(
@@ -190,8 +202,13 @@ export function getAllowedPostCategories(params: {
       ? allCategories.filter((c) => !isAchievementCategory(c))
       : allCategories;
   }
-  if (isOsisUnit(unit)) {
-    return includeAchievement ? [...OSIS_ALLOWED_CATEGORIES, 'Prestasi'] : [...OSIS_ALLOWED_CATEGORIES];
+  if (isOsisOrMpkUnit(unit)) {
+    return includeAchievement && isOsisUnit(unit)
+      ? [...OSIS_ALLOWED_CATEGORIES, 'Prestasi']
+      : [...OSIS_ALLOWED_CATEGORIES];
+  }
+  if (isScopedPembina(role, unit, externalRole)) {
+    return [...PEMBINA_ALLOWED_CATEGORIES];
   }
   return [...EXTRA_ALLOWED_CATEGORIES];
 }
@@ -203,7 +220,8 @@ export function isPostCategoryAllowed(params: {
   externalRole?: string | null;
   category: string;
 }): { ok: true } | { ok: false; error: string } {
-  const { role, unit, externalRole, category } = params;
+  const { role, unit, externalRole } = params;
+  const category = normalizePostCategory(params.category);
   if (canModerateAllContent(role, unit, externalRole)) {
     return { ok: true };
   }
@@ -215,14 +233,25 @@ export function isPostCategoryAllowed(params: {
         'Prestasi siswa wajib dilaporkan melalui aplikasi SIMAK DOSMAN (artikel kategori Prestasi hanya dapat dikelola Admin Sekolah atau OSIS).',
     };
   }
-  if (isOsisUnit(unit)) {
+  if (isOsisOrMpkUnit(unit)) {
     if (isCategoryInList(category, OSIS_ALLOWED_CATEGORIES)) {
       return { ok: true };
     }
     return {
       ok: false,
+      error: isOsisUnit(unit)
+        ? 'Akun OSIS hanya dapat menggunakan kategori OSIS, Kegiatan Sekolah, Ekstrakurikuler, atau Prestasi.'
+        : 'Akun MPK hanya dapat menggunakan kategori OSIS, Kegiatan Sekolah, atau Ekstrakurikuler.',
+    };
+  }
+  if (isScopedPembina(role, unit, externalRole)) {
+    if (isCategoryInList(category, PEMBINA_ALLOWED_CATEGORIES)) {
+      return { ok: true };
+    }
+    return {
+      ok: false,
       error:
-        'Akun OSIS hanya dapat menggunakan kategori OSIS, Kegiatan Sekolah, Kegiatan Ekstra, atau Prestasi.',
+        'Pembina ekstrakurikuler hanya dapat menggunakan kategori Ekstrakurikuler atau Kegiatan Sekolah. Untuk prestasi siswa, silakan laporkan melalui aplikasi SIMAK DOSMAN.',
     };
   }
   if (isCategoryInList(category, EXTRA_ALLOWED_CATEGORIES)) {
@@ -231,6 +260,6 @@ export function isPostCategoryAllowed(params: {
   return {
     ok: false,
     error:
-      'Konten ekstrakurikuler hanya dapat menggunakan kategori Kegiatan Ekstra atau Kegiatan Sekolah. Untuk prestasi siswa, silakan laporkan melalui aplikasi SIMAK DOSMAN.',
+      'Konten pengelola ekstrakurikuler hanya menggunakan kategori Ekstrakurikuler. Kategori Kegiatan Sekolah khusus untuk Guru, Admin, OSIS, dan MPK.',
   };
 }

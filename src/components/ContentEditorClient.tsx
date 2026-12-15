@@ -43,6 +43,7 @@ import {
   canManageGlobalAdmin,
   canModerateAllContent,
   getAllowedPostCategories,
+  isOsisOrMpkUnit,
   isOsisUnit,
   isScopedPembina,
 } from '@/lib/roles';
@@ -51,6 +52,7 @@ import {
   DEFAULT_POST_CATEGORIES,
   POST_CATEGORIES_SETTING_KEY,
   isAchievementCategory,
+  normalizePostCategory,
   sanitizeCategoryList,
 } from '@/lib/categories';
 import {
@@ -112,8 +114,8 @@ const CONTENT_TEMPLATES: Array<{
   },
   {
     id: 'kegiatan',
-    label: 'Liputan Kegiatan Ekstra / OSIS',
-    suggestedCategory: 'Kegiatan Ekstra',
+    label: 'Liputan Ekstrakurikuler / OSIS',
+    suggestedCategory: 'Ekstrakurikuler',
     html: `<p><strong>Gianyar</strong> — <em>[Nama Ekstrakurikuler / OSIS]</em> SMA Negeri 1 Gianyar melaksanakan kegiatan <em>[Nama Kegiatan]</em> yang bertempat di <em>[Lokasi Kegiatan]</em>.</p>
 <h3>Ringkasan Pelaksanaan</h3>
 <p>Kegiatan ini diikuti oleh <em>[jumlah/peserta]</em> dengan tujuan <em>[tujuan utama kegiatan]</em>. Rangkaian acara berlangsung lancar, mulai dari pembukaan, sesi utama, hingga dokumentasi bersama.</p>
@@ -188,14 +190,18 @@ export default function ContentEditorClient({
     });
   });
   const matchedInitialPostCategory = initialPost
-    ? categories.find((c) => c.toLowerCase() === initialPost.category.trim().toLowerCase())
+    ? categories.find(
+        (c) => c.toLowerCase() === normalizePostCategory(initialPost.category).toLowerCase()
+      )
     : undefined;
   const matchedRequestedDefault = defaultCategory
-    ? categories.find((c) => c.toLowerCase() === defaultCategory.trim().toLowerCase())
+    ? categories.find(
+        (c) => c.toLowerCase() === normalizePostCategory(defaultCategory).toLowerCase()
+      )
     : undefined;
   const initialCategory = hasFullCategoryAccess
-    ? initialPost?.category ?? defaultCategory ?? 'Berita'
-    : matchedInitialPostCategory ?? matchedRequestedDefault ?? categories[0] ?? 'Kegiatan Ekstra';
+    ? normalizePostCategory(initialPost?.category ?? defaultCategory) || 'Berita'
+    : matchedInitialPostCategory ?? matchedRequestedDefault ?? categories[0] ?? 'Ekstrakurikuler';
   const [unit, setUnit] = useState(() => {
     if (initialPost?.unit) return initialPost.unit;
     if (isAchievementCategory(initialCategory)) {
@@ -217,7 +223,7 @@ export default function ContentEditorClient({
       return (
         categories.find((c) => c.toLowerCase() === initialCategory.trim().toLowerCase()) ||
         categories[0] ||
-        'Kegiatan Ekstra'
+        'Ekstrakurikuler'
       );
     }
     return categories.includes(initialCategory) ? initialCategory : 'Lainnya';
@@ -323,9 +329,9 @@ export default function ContentEditorClient({
       const candidate =
         recoveryDraft.category === 'Lainnya' ? recoveryDraft.customCategory : recoveryDraft.category;
       const matched = categories.find(
-        (c) => c.toLowerCase() === String(candidate || '').trim().toLowerCase()
+        (c) => c.toLowerCase() === normalizePostCategory(candidate).toLowerCase()
       );
-      setCategory(matched || categories[0] || 'Kegiatan Ekstra');
+      setCategory(matched || categories[0] || 'Ekstrakurikuler');
       setCustomCategory('');
     }
     if (recoveryDraft.eventStartDate) setEventStartDate(recoveryDraft.eventStartDate);
@@ -727,7 +733,24 @@ export default function ContentEditorClient({
                     )}
                     {!hasFullCategoryAccess && (
                       <p className="mt-1.5 rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 text-[11px] leading-snug text-slate-600">
-                        Akun ekstrakurikuler hanya menggunakan kategori <strong>Kegiatan Ekstra</strong> atau <strong>Kegiatan Sekolah</strong>. Pelaporan Prestasi dilakukan siswa melalui aplikasi <strong>SIMAK DOSMAN</strong>.
+                        {isOsisOrMpkUnit(adminUnit) ? (
+                          <>
+                            Akun OSIS/MPK dapat menggunakan kategori <strong>OSIS</strong>,{' '}
+                            <strong>Kegiatan Sekolah</strong>, atau <strong>Ekstrakurikuler</strong>.
+                          </>
+                        ) : isPembina ? (
+                          <>
+                            Pembina dapat menggunakan kategori <strong>Ekstrakurikuler</strong> atau{' '}
+                            <strong>Kegiatan Sekolah</strong>. Pelaporan Prestasi dilakukan siswa melalui{' '}
+                            <strong>SIMAK DOSMAN</strong>.
+                          </>
+                        ) : (
+                          <>
+                            Pengelola ekstrakurikuler menggunakan kategori{' '}
+                            <strong>Ekstrakurikuler</strong>. Kategori <strong>Kegiatan Sekolah</strong>{' '}
+                            khusus untuk Guru, Admin, OSIS, dan MPK.
+                          </>
+                        )}
                       </p>
                     )}
                   </div>

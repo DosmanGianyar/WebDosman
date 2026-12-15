@@ -4,7 +4,7 @@ export const DEFAULT_POST_CATEGORIES: string[] = [
   'Berita',
   'Pengumuman',
   'Kegiatan Sekolah',
-  'Kegiatan Ekstra',
+  'Ekstrakurikuler',
   'OSIS',
   'Prestasi',
   'Kurikulum',
@@ -17,21 +17,32 @@ export const DEFAULT_POST_CATEGORIES: string[] = [
   'Sarpras & Lingkungan',
 ];
 
-export const EXTRA_ALLOWED_CATEGORIES: string[] = [
-  'Kegiatan Ekstra',
+export const EXTRA_ALLOWED_CATEGORIES: string[] = ['Ekstrakurikuler'];
+
+export const PEMBINA_ALLOWED_CATEGORIES: string[] = [
+  'Ekstrakurikuler',
   'Kegiatan Sekolah',
 ];
 
 export const OSIS_ALLOWED_CATEGORIES: string[] = [
   'OSIS',
   'Kegiatan Sekolah',
-  'Kegiatan Ekstra',
+  'Ekstrakurikuler',
 ];
 
+export function normalizePostCategory(category?: string | null): string {
+  const val = String(category || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!val) return '';
+  if (/^kegiatan\s+ekstra(kurikuler)?$/i.test(val)) {
+    return 'Ekstrakurikuler';
+  }
+  return val;
+}
+
 export function isCategoryInList(category: string, list: string[]): boolean {
-  const target = String(category || '').trim().toLowerCase();
+  const target = normalizePostCategory(category).toLowerCase();
   if (!target) return false;
-  return list.some((item) => item.trim().toLowerCase() === target);
+  return list.some((item) => normalizePostCategory(item).toLowerCase() === target);
 }
 
 export function isAchievementCategory(category?: string | null): boolean {
@@ -42,7 +53,7 @@ export function sanitizeCategoryList(list: string[]): string[] {
   const seen = new Set<string>();
   const cleaned: string[] = [];
   for (const raw of list) {
-    const val = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    const val = normalizePostCategory(raw);
     if (!val) continue;
     const key = val.toLowerCase();
     if (seen.has(key)) continue;

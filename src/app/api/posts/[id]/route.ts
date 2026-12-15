@@ -13,6 +13,7 @@ import {
   resolvePostUnit,
 } from '@/lib/auth';
 import { isPostCategoryAllowed } from '@/lib/roles';
+import { normalizePostCategory } from '@/lib/categories';
 import { isAchievementCategory } from '@/lib/data';
 import {
   isValidEventDateInput,
@@ -195,7 +196,9 @@ export async function PUT(
       const title = String(body.title || '').trim();
       const content = String(body.content || '').trim();
       const categoryExplicit = body.category !== undefined && String(body.category).trim().length > 0;
-      const category = categoryExplicit ? String(body.category).trim() : existing.category || 'Berita';
+      const category = categoryExplicit
+        ? normalizePostCategory(body.category)
+        : normalizePostCategory(existing.category) || 'Berita';
       const categoryChanged =
         categoryExplicit &&
         category.toLowerCase() !== String(existing.category || '').trim().toLowerCase();
@@ -374,7 +377,9 @@ export async function PUT(
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
     const categoryExplicit = body.category !== undefined && String(body.category).trim().length > 0;
-    const category = categoryExplicit ? String(body.category).trim() : existing.category || 'Berita';
+    const category = categoryExplicit
+      ? normalizePostCategory(body.category)
+      : normalizePostCategory(existing.category) || 'Berita';
     const categoryChanged =
       categoryExplicit &&
       category.toLowerCase() !== String(existing.category || '').trim().toLowerCase();

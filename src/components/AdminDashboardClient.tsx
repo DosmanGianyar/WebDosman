@@ -90,6 +90,7 @@ import {
   canManageGlobalAdmin,
   getAllowedPostCategories,
   isArticleAdmin,
+  isOsisOrMpkUnit,
   isOsisUnit,
   isScopedPembina,
   resolvePostUnit as resolveScopedPostUnit,
@@ -380,9 +381,9 @@ export default function AdminDashboardClient({
 
   const defaultRegularCategory = canEditEditorial
     ? 'Berita'
-    : isOsisUnit(adminUnit)
+    : isOsisOrMpkUnit(adminUnit)
       ? 'OSIS'
-      : 'Kegiatan Ekstra';
+      : 'Ekstrakurikuler';
 
   // Post Form State
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
