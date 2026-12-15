@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RefreshCw, CheckCircle2, AlertCircle, Clock, X, Play, MinusCircle } from 'lucide-react';
+import { RefreshCw, CheckCircle2, AlertCircle, Clock, X, Play, MinusCircle, ShieldCheck } from 'lucide-react';
 
 export interface SimakSyncCompletePayload {
   osisSerialized?: string;
@@ -25,6 +25,7 @@ interface SyncModuleConfig {
   id: 'accounts' | 'staff' | 'extracurriculars' | 'achievements' | 'osis' | 'mpk';
   label: string;
   description: string;
+  safetyNote: string;
   endpoint: string;
   body?: Record<string, unknown>;
   summarize: (data: Record<string, unknown>) => string;
@@ -36,6 +37,8 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     id: 'accounts',
     label: 'Akun Pengelola, Pembina & Ketua',
     description: 'Menyinkronkan akun login pengelola konten ekstra, OSIS, MPK, dan pembina',
+    safetyNote:
+      'Akun manual web & Super Admin aman. Akun asal SIMAK yang nonaktif di SIMAK akan dinonaktifkan otomatis.',
     endpoint: '/api/sync/simak',
     summarize: (d) =>
       `${Number(d.extras || 0)} unit • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.deactivated || 0)} nonaktif`,
@@ -44,6 +47,8 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     id: 'staff',
     label: 'Profil Guru & Pegawai',
     description: 'Menyinkronkan nama, mapel/bidang, urutan tahun lahir NIP, & status pensiun (foto manual aman)',
+    safetyNote:
+      'Foto manual & jabatan struktural lebih tinggi aman. Guru asal SIMAK yang tidak ada di SIMAK dipindah ke status pensiun (tidak dihapus).',
     endpoint: '/api/sync/simak-staff',
     summarize: (d) =>
       `${Number(d.totalSimak || 0)} data • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.retired || 0)} pensiun`,
@@ -52,6 +57,8 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     id: 'extracurriculars',
     label: 'Ekstrakurikuler & Logo',
     description: 'Menyinkronkan daftar ekstrakurikuler aktif, logo, pembina, & ketua ekstra',
+    safetyNote:
+      'Bagan kepengurusan ekstra tidak disentuh. Nama/pembina/ketua & logo baru dari SIMAK akan diperbarui.',
     endpoint: '/api/sync/simak-extracurriculars',
     summarize: (d) =>
       `${Number(d.totalSimak || 0)} ekstra • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.logosUpdated || 0)} logo baru`,
@@ -61,6 +68,8 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     label: 'Prestasi Siswa (Foto Dokumentasi)',
     description:
       'Menyinkronkan capaian prestasi terverifikasi & foto dari SIMAK • Otomatis tiap jam via Cron (jika tidak ada data baru dilewati) + bisa manual di sini',
+    safetyNote:
+      'Foto cover pilihan admin & artikel manual aman. Teks artikel prestasi hasil sinkron SIMAK akan disegarkan mengikuti SIMAK.',
     endpoint: '/api/sync/simak-achievements',
     summarize: (d) =>
       `${Number(d.totalSimak || 0)} prestasi • ${Number(d.created || 0)} baru • ${Number(d.updated || 0)} diperbarui • ${Number(d.skipped || 0)} dilewati • ${Number(d.photosUpdated || 0)} foto`,
@@ -69,6 +78,8 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     id: 'osis',
     label: 'Pengurus & Bagan OSIS',
     description: 'Menyinkronkan pembina, BPH, & seksi bidang OSIS (foto manual aman)',
+    safetyNote:
+      'Foto manual pengurus aman & masa bakti lama otomatis diarsipkan. Susunan nama/sekbid masa bakti aktif mengikuti SIMAK.',
     endpoint: '/api/sync/simak-student-org',
     body: { orgType: 'osis' },
     summarize: (d) => {
@@ -80,6 +91,8 @@ const SIMAK_SYNC_MODULES: SyncModuleConfig[] = [
     id: 'mpk',
     label: 'Pengurus & Bagan MPK',
     description: 'Menyinkronkan pembina, BPH, & komisi MPK (foto manual aman)',
+    safetyNote:
+      'Foto manual pengurus aman & masa bakti lama otomatis diarsipkan. Susunan nama/komisi masa bakti aktif mengikuti SIMAK.',
     endpoint: '/api/sync/simak-student-org',
     body: { orgType: 'mpk' },
     summarize: (d) => {
@@ -98,14 +111,13 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
   const [modalOpen, setModalOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const [hasRun, setHasRun] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    () => new Set(SIMAK_SYNC_MODULES.map((m) => m.id))
-  );
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [states, setStates] = useState<Record<string, ModuleState>>({});
 
   function openModal() {
     setHasRun(false);
     setStates({});
+    setSelectedIds(new Set());
     setModalOpen(true);
   }
 
@@ -276,6 +288,15 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
             </div>
 
             <div className="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto">
+              {!hasRun && selectedIds.size === 0 && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 flex items-start gap-2 text-[11.5px] text-sky-900">
+                  <ShieldCheck className="w-4 h-4 text-[#058fd3] shrink-0 mt-0.5" />
+                  <span>
+                    Demi keamanan data, semua modul tidak dicentang secara default. Pilih hanya modul yang ingin disinkronkan.
+                  </span>
+                </div>
+              )}
+
               {SIMAK_SYNC_MODULES.map((mod) => {
                 const checked = selectedIds.has(mod.id);
                 const st = states[mod.id];
@@ -336,6 +357,11 @@ export default function SimakSyncCenterButton({ onComplete }: SimakSyncCenterBut
                       >
                         {st?.detail || mod.description}
                       </div>
+                      {(status === 'idle' || status === 'queued') && (
+                        <div className="text-[10.5px] leading-snug text-amber-800/90 bg-amber-50/70 border border-amber-200/70 rounded-lg px-2 py-1 mt-1">
+                          {mod.safetyNote}
+                        </div>
+                      )}
                     </div>
                   </label>
                 );

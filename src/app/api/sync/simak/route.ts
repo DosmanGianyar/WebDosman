@@ -264,6 +264,16 @@ export async function POST(req: Request) {
       }
     }
 
+    if (managers.size === 0) {
+      return NextResponse.json(
+        {
+          error:
+            'SIMAK mengembalikan 0 data pengelola/pembina aktif. Sinkronisasi dibatalkan demi keamanan agar akun yang sudah ada tidak otomatis dinonaktifkan.',
+        },
+        { status: 422 }
+      );
+    }
+
     let created = 0;
     let updated = 0;
     let deactivated = 0;
