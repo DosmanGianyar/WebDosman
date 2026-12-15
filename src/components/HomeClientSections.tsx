@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft,
@@ -31,9 +31,12 @@ import {
   Music,
   Calendar,
   Camera,
+  FolderOpen,
+  Images,
   Vote,
 } from 'lucide-react';
 import type { AppShortcutDTO, GalleryDTO, SiteSettingsMap, StatSlide } from '@/lib/data';
+import { groupGalleriesIntoFolders, type GalleryFolder } from '@/lib/galleryFolders';
 
 interface AppVisualMeta {
   Icon: React.ComponentType<{ className?: string }>;
@@ -733,7 +736,10 @@ export function GallerySection({
 
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(initialYear);
   const [selectedAlbum, setSelectedAlbum] = useState<string>('Semua');
-  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [activeFolder, setActiveFolder] = useState<GalleryFolder | null>(null);
+  const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
+
+  const allFolders = useMemo(() => groupGalleriesIntoFolders(galleries), [galleries]);
 
   const yearTabs: Array<{ value: number | 'all'; label: string; count: number }> = [
     ...Array.from(new Set([currentYear, ...availableYears]))
@@ -741,12 +747,12 @@ export function GallerySection({
       .map((y) => ({
         value: y,
         label: y === currentYear ? `${y} • Tahun Ini` : String(y),
-        count: galleries.filter((g) => g.year === y).length,
+        count: allFolders.filter((f) => f.year === y).length,
       })),
     {
       value: 'all',
       label: 'Semua Tahun',
-      count: galleries.length,
+      count: allFolders.length,
     },
   ];
 
@@ -763,33 +769,39 @@ export function GallerySection({
       ? yearFiltered
       : yearFiltered.filter((g) => g.album === effectiveAlbum);
 
-  const visibleItems = mode === 'home' ? filteredItems.slice(0, 8) : filteredItems;
-  const activeLightbox =
-    lightboxIdx !== null && visibleItems[lightboxIdx] ? visibleItems[lightboxIdx] : null;
+  const filteredFolders = useMemo(
+    () => groupGalleriesIntoFolders(filteredItems),
+    [filteredItems]
+  );
+
+  const visibleFolders = mode === 'home' ? filteredFolders.slice(0, 8) : filteredFolders;
+  const folderPhotos = activeFolder?.photos ?? [];
+  const safePhotoIdx =
+    folderPhotos.length > 0 ? Math.min(activePhotoIdx, folderPhotos.length - 1) : 0;
+  const activePhoto = folderPhotos[safePhotoIdx] ?? null;
 
   useEffect(() => {
-    if (lightboxIdx === null) return;
+    if (!activeFolder) return;
+    const total = activeFolder.photos.length;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxIdx(null);
+      if (e.key === 'Escape') setActiveFolder(null);
+      if (total <= 1) return;
       if (e.key === 'ArrowLeft') {
-        setLightboxIdx((prev) =>
-          prev === null ? null : prev === 0 ? visibleItems.length - 1 : prev - 1
-        );
+        setActivePhotoIdx((prev) => (prev === 0 ? total - 1 : prev - 1));
       }
       if (e.key === 'ArrowRight') {
-        setLightboxIdx((prev) =>
-          prev === null ? null : (prev + 1) % visibleItems.length
-        );
+        setActivePhotoIdx((prev) => (prev + 1) % total);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightboxIdx, visibleItems.length]);
+  }, [activeFolder]);
 
   const handleSelectYear = (y: number | 'all') => {
     setSelectedYear(y);
     setSelectedAlbum('Semua');
-    setLightboxIdx(null);
+    setActiveFolder(null);
+    setActivePhotoIdx(0);
   };
 
   return (
@@ -868,8 +880,11 @@ export function GallerySection({
             </div>
 
             <span className="text-xs font-medium text-slate-500">
-              Menampilkan {visibleItems.length}
-              {filteredItems.length > visibleItems.length ? ` dari ${filteredItems.length}` : ''} foto
+              Menampilkan {visibleFolders.length}
+              {filteredFolders.length > visibleFolders.length
+                ? ` dari ${filteredFolders.length}`
+                : ''}{' '}
+              album ({filteredItems.length} foto)
             </span>
           </div>
 
@@ -884,7 +899,8 @@ export function GallerySection({
                     type="button"
                     onClick={() => {
                       setSelectedAlbum(album);
-                      setLightboxIdx(null);
+                      setActiveFolder(null);
+                      setActivePhotoIdx(0);
                     }}
                     className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
                       active
@@ -908,8 +924,8 @@ export function GallerySection({
           )}
         </div>
 
-        {/* Grid Foto */}
-        {visibleItems.length === 0 ? (
+        {/* Grid Folder Foto */}
+        {visibleFolders.length === 0 ? (
           <div className="rounded-3xl bg-white border border-slate-200/85 p-12 text-center space-y-3 shadow-sm">
             <div className="w-12 h-12 rounded-2xl bg-brand-blue/10 text-brand-blue mx-auto flex items-center justify-center">
               <Camera className="w-6 h-6" />
@@ -933,96 +949,183 @@ export function GallerySection({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {visibleItems.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setLightboxIdx(idx)}
-                className={`group bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:-translate-y-1 hover:shadow-[0_18px_36px_-12px_rgba(1,146,220,0.20)] hover:border-brand-blue/40 transition-all duration-300 overflow-hidden text-left flex-col ${
-                  mode === 'home' && idx >= 3 ? 'hidden sm:flex' : 'flex'
-                }`}
-              >
-                <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-brand-night/65 via-transparent to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
+            {visibleFolders.map((folder, idx) => {
+              const extraPreviews = folder.photos.slice(1, 3);
+              return (
+                <button
+                  key={folder.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveFolder(folder);
+                    setActivePhotoIdx(0);
+                  }}
+                  className={`group relative pt-3 text-left flex-col ${
+                    mode === 'home' && idx >= 3 ? 'hidden sm:flex' : 'flex'
+                  }`}
+                >
+                  {/* Tab Folder Kiri Atas */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 top-0.5 z-0 inline-flex items-center gap-1 rounded-t-xl border border-b-0 border-sky-200/90 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-brand-blue-dark shadow-2xs"
+                  >
+                    <FolderOpen className="w-3 h-3 text-brand-blue" />
+                    <span>{folder.photos.length}</span>
+                  </span>
 
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[10.5px] font-bold text-brand-blue-dark border border-brand-blue/20 shadow-sm">
-                      {item.album}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-brand-night/75 backdrop-blur-sm text-[10.5px] font-bold text-brand-gold-light border border-white/15">
-                      {item.year}
-                    </span>
-                  </div>
+                  {/* Layer Tumpukan Lembar Belakang Saat Isi Folder > 1 */}
+                  {folder.photos.length > 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-3 top-1.5 z-0 h-5 rounded-t-xl border border-sky-200/80 bg-sky-100/90 transition-transform duration-300 group-hover:-translate-y-0.5"
+                    />
+                  )}
 
-                  <div className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/90 text-brand-night flex items-center justify-center opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition-all shadow">
-                    <ZoomIn className="w-4 h-4" />
-                  </div>
-                </div>
+                  <div className="relative z-10 flex-1 w-full bg-white rounded-2xl border border-slate-200/90 shadow-sm group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_-12px_rgba(1,146,220,0.20)] group-hover:border-brand-blue/40 transition-all duration-300 overflow-hidden flex flex-col">
+                    <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
+                      <img
+                        src={folder.coverPhoto.imageUrl}
+                        alt={folder.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-brand-night/70 via-transparent to-transparent opacity-85 group-hover:opacity-95 transition-opacity" />
 
-                <div className="p-3.5 space-y-1">
-                  <h3 className="font-bold text-sm text-brand-night line-clamp-1 group-hover:text-brand-blue transition-colors">
-                    {item.title}
-                  </h3>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span>{item.postSlug ? 'Tertaut Artikel' : `Dokumentasi ${item.album}`}</span>
-                    <span className="font-semibold text-brand-blue-dark">Lihat Foto →</span>
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                        <span className="max-w-[66%] truncate px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[10.5px] font-bold text-brand-blue-dark border border-brand-blue/20 shadow-sm">
+                          {folder.album}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-brand-night/75 backdrop-blur-sm text-[10.5px] font-bold text-brand-gold-light border border-white/15 shrink-0">
+                          {folder.year}
+                        </span>
+                      </div>
+
+                      <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-black/65 backdrop-blur-xs px-2.5 py-1 text-[10.5px] font-bold text-white border border-white/15">
+                          <Images className="w-3 h-3 text-brand-gold-light" />
+                          <span>{folder.photos.length} Foto</span>
+                        </span>
+
+                        <div className="flex items-center gap-1.5">
+                          {extraPreviews.length > 0 && (
+                            <div className="flex -space-x-2">
+                              {extraPreviews.map((p) => (
+                                <img
+                                  key={p.id}
+                                  src={p.imageUrl}
+                                  alt=""
+                                  aria-hidden="true"
+                                  className="w-6 h-6 rounded-md object-cover border border-white/90 shadow-xs bg-slate-200"
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <span className="w-7 h-7 rounded-full bg-white/90 text-brand-night flex items-center justify-center opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition-all shadow">
+                            <ZoomIn className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                      <h3 className="font-bold text-sm text-brand-night line-clamp-2 min-h-[2.5rem] leading-snug group-hover:text-brand-blue transition-colors">
+                        {folder.title}
+                      </h3>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                        <span className="truncate pr-2">
+                          {folder.postSlug ? 'Tertaut Artikel' : `Album ${folder.album}`}
+                        </span>
+                        <span className="font-semibold text-brand-blue-dark shrink-0">
+                          {folder.photos.length > 1 ? 'Buka Folder →' : 'Lihat Foto →'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         )}
 
-        {mode === 'home' && filteredItems.length > 3 && (
-          <div className={`text-center pt-2 ${filteredItems.length > 8 ? '' : 'sm:hidden'}`}>
+        {mode === 'home' && filteredFolders.length > 3 && (
+          <div className={`text-center pt-2 ${filteredFolders.length > 8 ? '' : 'sm:hidden'}`}>
             <Link
               href="/galeri"
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white font-bold px-5 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm shadow-[0_10px_25px_rgba(1,146,220,0.28)] hover:scale-[1.02] transition"
             >
-              <span>Jelajahi Semua {filteredItems.length} Foto di Halaman Arsip Galeri</span>
+              <span>
+                Jelajahi Semua {filteredFolders.length} Album ({filteredItems.length} Foto) di Halaman Arsip Galeri
+              </span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
           </div>
         )}
       </div>
 
-      {/* Lightbox Modal + Navigasi Prev/Next */}
-      {activeLightbox && lightboxIdx !== null && (
+      {/* Modal Folder & Lightbox Foto */}
+      {activeFolder && activePhoto && (
         <div
-          className="fixed inset-0 z-50 bg-brand-night/85 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setLightboxIdx(null)}
+          className="fixed inset-0 z-50 bg-brand-night/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setActiveFolder(null)}
         >
           <div
-            className="relative max-w-4xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200"
+            className="relative max-w-4xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200 flex flex-col max-h-[92vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setLightboxIdx(null)}
-              className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full bg-black/65 text-white hover:bg-red-600 transition-colors"
-              aria-label="Tutup"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {/* Header Modal */}
+            <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-brand-blue-dark bg-brand-blue/10 px-2.5 py-0.5 rounded-full">
+                    {activeFolder.album}
+                  </span>
+                  <span className="text-[11px] font-bold text-brand-gold-dark">
+                    Tahun {activeFolder.year}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                    <Images className="w-3 h-3 text-brand-blue" />
+                    <span>{activeFolder.photos.length} Foto</span>
+                  </span>
+                </div>
+                <h4 className="font-bold text-brand-night text-sm sm:text-base leading-snug">
+                  {activeFolder.title}
+                </h4>
+              </div>
 
-            <div className="relative bg-slate-950 flex items-center justify-center">
+              <div className="flex items-center gap-2 shrink-0">
+                {activeFolder.postSlug && (
+                  <Link
+                    href={`/berita/${activeFolder.postSlug}`}
+                    onClick={() => setActiveFolder(null)}
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-brand-blue/10 text-brand-blue-dark border border-brand-blue/25 hover:bg-brand-blue hover:text-white px-3.5 py-1.5 text-xs font-bold transition-colors"
+                  >
+                    <span>Baca Artikel Terkait</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveFolder(null)}
+                  className="p-2 rounded-full bg-slate-100 text-slate-700 hover:bg-red-600 hover:text-white transition-colors"
+                  aria-label="Tutup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Viewer Foto Aktif */}
+            <div className="relative bg-slate-950 flex items-center justify-center flex-1 min-h-[240px]">
               <img
-                src={activeLightbox.imageUrl}
-                alt={activeLightbox.title}
-                className="w-full max-h-[75vh] object-contain"
+                src={activePhoto.imageUrl}
+                alt={activePhoto.title}
+                className="w-full max-h-[58vh] object-contain"
               />
-              {visibleItems.length > 1 && (
+              {folderPhotos.length > 1 && (
                 <>
                   <button
                     type="button"
                     onClick={() =>
-                      setLightboxIdx((prev) =>
-                        prev === null ? 0 : prev === 0 ? visibleItems.length - 1 : prev - 1
+                      setActivePhotoIdx((prev) =>
+                        prev === 0 ? folderPhotos.length - 1 : prev - 1
                       )
                     }
                     aria-label="Foto sebelumnya"
@@ -1033,9 +1136,7 @@ export function GallerySection({
                   <button
                     type="button"
                     onClick={() =>
-                      setLightboxIdx((prev) =>
-                        prev === null ? 0 : (prev + 1) % visibleItems.length
-                      )
+                      setActivePhotoIdx((prev) => (prev + 1) % folderPhotos.length)
                     }
                     aria-label="Foto berikutnya"
                     className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-brand-night hover:bg-brand-blue hover:text-white shadow-lg flex items-center justify-center transition"
@@ -1046,34 +1147,60 @@ export function GallerySection({
               )}
             </div>
 
-            <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border-t border-slate-100">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-brand-blue-dark bg-brand-blue/10 px-2.5 py-0.5 rounded-full">
-                    {activeLightbox.album}
-                  </span>
-                  <span className="text-[11px] font-bold text-brand-gold-dark">
-                    Tahun {activeLightbox.year}
-                  </span>
-                </div>
-                <h4 className="font-bold text-brand-night text-base">{activeLightbox.title}</h4>
+            {/* Info Foto Aktif + Tautan Artikel Mobile */}
+            <div className="px-4 sm:px-5 py-2.5 bg-white border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="text-slate-600 font-medium truncate max-w-full sm:max-w-[70%]">
+                {activePhoto.title !== activeFolder.title ? activePhoto.title : activeFolder.title}
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {activeLightbox.postSlug && (
+              <div className="flex items-center gap-3 ml-auto">
+                {activeFolder.postSlug && (
                   <Link
-                    href={`/berita/${activeLightbox.postSlug}`}
-                    onClick={() => setLightboxIdx(null)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-brand-blue/10 text-brand-blue-dark border border-brand-blue/25 hover:bg-brand-blue hover:text-white px-3.5 py-1.5 text-xs font-bold transition-colors"
+                    href={`/berita/${activeFolder.postSlug}`}
+                    onClick={() => setActiveFolder(null)}
+                    className="sm:hidden inline-flex items-center gap-1 text-brand-blue-dark font-bold"
                   >
-                    <span>Baca Artikel Terkait</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Baca Artikel</span>
+                    <ArrowRight className="w-3 h-3" />
                   </Link>
                 )}
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                  Foto {lightboxIdx + 1} dari {visibleItems.length}
+                <span className="font-semibold text-slate-500 tabular-nums">
+                  Foto {safePhotoIdx + 1} dari {folderPhotos.length}
                 </span>
               </div>
             </div>
+
+            {/* Strip Thumbnail Isi Folder */}
+            {folderPhotos.length > 1 && (
+              <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-100 overflow-x-auto">
+                <div className="flex items-center gap-2 min-w-max">
+                  {folderPhotos.map((photo, idx) => {
+                    const selected = idx === safePhotoIdx;
+                    return (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => setActivePhotoIdx(idx)}
+                        className={`relative w-16 h-12 sm:w-20 sm:h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                          selected
+                            ? 'border-[#058fd3] ring-2 ring-[#058fd3]/30 scale-[1.03]'
+                            : 'border-slate-200 opacity-75 hover:opacity-100'
+                        }`}
+                        title={photo.title}
+                      >
+                        <img
+                          src={photo.imageUrl}
+                          alt={photo.title}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/70 text-white text-[9px] font-bold">
+                          {idx + 1}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
