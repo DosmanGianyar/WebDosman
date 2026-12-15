@@ -756,13 +756,31 @@ export function GallerySection({
     },
   ];
 
-  const yearFiltered =
-    selectedYear === 'all'
-      ? galleries
-      : galleries.filter((g) => g.year === selectedYear);
+  const yearFiltered = useMemo(
+    () =>
+      selectedYear === 'all'
+        ? galleries
+        : galleries.filter((g) => g.year === selectedYear),
+    [galleries, selectedYear]
+  );
 
-  const albumOptions = ['Semua', ...Array.from(new Set(yearFiltered.map((g) => g.album)))];
-  const effectiveAlbum = albumOptions.includes(selectedAlbum) ? selectedAlbum : 'Semua';
+  const yearFilteredFolders = useMemo(
+    () => groupGalleriesIntoFolders(yearFiltered),
+    [yearFiltered]
+  );
+
+  const albumFolderCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const folder of yearFilteredFolders) {
+      counts.set(folder.album, (counts.get(folder.album) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0], 'id'));
+  }, [yearFilteredFolders]);
+
+  const effectiveAlbum =
+    selectedAlbum === 'Semua' || albumFolderCounts.some(([a]) => a === selectedAlbum)
+      ? selectedAlbum
+      : 'Semua';
 
   const filteredItems =
     effectiveAlbum === 'Semua'
@@ -770,8 +788,11 @@ export function GallerySection({
       : yearFiltered.filter((g) => g.album === effectiveAlbum);
 
   const filteredFolders = useMemo(
-    () => groupGalleriesIntoFolders(filteredItems),
-    [filteredItems]
+    () =>
+      effectiveAlbum === 'Semua'
+        ? yearFilteredFolders
+        : yearFilteredFolders.filter((f) => f.album === effectiveAlbum),
+    [yearFilteredFolders, effectiveAlbum]
   );
 
   const visibleFolders = mode === 'home' ? filteredFolders.slice(0, 8) : filteredFolders;
@@ -888,30 +909,46 @@ export function GallerySection({
             </span>
           </div>
 
-          {albumOptions.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-              <span className="text-xs font-semibold text-slate-500 mr-1">Ekskul / Kategori:</span>
-              {albumOptions.map((album) => {
-                const active = effectiveAlbum === album;
-                return (
-                  <button
-                    key={album}
-                    type="button"
-                    onClick={() => {
-                      setSelectedAlbum(album);
-                      setActiveFolder(null);
-                      setActivePhotoIdx(0);
-                    }}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                      active
-                        ? 'bg-brand-gold/20 text-brand-night border-brand-gold-dark/50'
-                        : 'bg-white text-slate-600 border-slate-200 hover:border-brand-blue/35 hover:text-brand-blue-dark'
-                    }`}
-                  >
-                    {album}
-                  </button>
-                );
-              })}
+          {albumFolderCounts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
+              <label
+                htmlFor="gallery-album-filter"
+                className="text-xs font-semibold text-slate-500 shrink-0"
+              >
+                Ekskul / Kategori:
+              </label>
+              <select
+                id="gallery-album-filter"
+                value={effectiveAlbum}
+                onChange={(e) => {
+                  setSelectedAlbum(e.target.value);
+                  setActiveFolder(null);
+                  setActivePhotoIdx(0);
+                }}
+                className="min-w-[220px] max-w-full sm:max-w-xs rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-night shadow-2xs focus:outline-none focus:border-brand-blue"
+              >
+                <option value="Semua">
+                  Semua Ekskul / Kategori ({yearFilteredFolders.length} album)
+                </option>
+                {albumFolderCounts.map(([album, count]) => (
+                  <option key={album} value={album}>
+                    {album} ({count})
+                  </option>
+                ))}
+              </select>
+              {effectiveAlbum !== 'Semua' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAlbum('Semua');
+                    setActiveFolder(null);
+                    setActivePhotoIdx(0);
+                  }}
+                  className="text-xs font-semibold text-brand-blue-dark hover:underline"
+                >
+                  Reset
+                </button>
+              )}
             </div>
           )}
 

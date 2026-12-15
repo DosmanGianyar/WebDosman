@@ -237,33 +237,37 @@ export default function AdminGalleryFoldersList({
             )}
 
             {albumOptions.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
-                <span className="text-[11px] font-semibold text-slate-500 mr-1">Ekskul:</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedAlbum('Semua')}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
-                    effectiveAlbum === 'Semua'
-                      ? 'bg-amber-100 text-[#16163f] border-amber-300'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300'
-                  }`}
+              <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200/70">
+                <label
+                  htmlFor="admin-gallery-album-filter"
+                  className="text-[11px] font-semibold text-slate-500 shrink-0"
                 >
-                  Semua
-                </button>
-                {albumOptions.map(([album, count]) => (
+                  Ekskul / Kategori:
+                </label>
+                <select
+                  id="admin-gallery-album-filter"
+                  value={effectiveAlbum}
+                  onChange={(e) => setSelectedAlbum(e.target.value)}
+                  className="min-w-[200px] max-w-full sm:max-w-xs rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-[#16163f] focus:outline-none focus:border-[#058fd3]"
+                >
+                  <option value="Semua">
+                    Semua Ekskul ({yearFiltered.length})
+                  </option>
+                  {albumOptions.map(([album, count]) => (
+                    <option key={album} value={album}>
+                      {album} ({count})
+                    </option>
+                  ))}
+                </select>
+                {effectiveAlbum !== 'Semua' && (
                   <button
-                    key={album}
                     type="button"
-                    onClick={() => setSelectedAlbum(album)}
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
-                      effectiveAlbum === album
-                        ? 'bg-amber-100 text-[#16163f] border-amber-300'
-                        : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300'
-                    }`}
+                    onClick={() => setSelectedAlbum('Semua')}
+                    className="text-[11px] font-semibold text-[#058fd3] hover:underline"
                   >
-                    {album} ({count})
+                    Reset
                   </button>
-                ))}
+                )}
               </div>
             )}
           </div>

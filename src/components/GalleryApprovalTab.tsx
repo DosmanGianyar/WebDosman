@@ -270,45 +270,39 @@ export default function GalleryApprovalTab({
           })}
         </div>
 
-        {/* Baris 2: Ekskul / Kategori */}
+        {/* Baris 2: Ekskul / Kategori (Dropdown) */}
         {albumCounts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-            <span className="text-xs font-semibold text-slate-500 mr-1">
-              Ekskul / Kategori:
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedAlbum('Semua')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                effectiveAlbum === 'Semua'
-                  ? 'bg-amber-100/80 text-[#16163f] border-amber-400/70'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-[#015F91]'
-              }`}
+          <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
+            <label
+              htmlFor="approval-album-filter"
+              className="text-xs font-semibold text-slate-500 shrink-0"
             >
-              <span>Semua</span>
-              <span className="text-[10px] font-bold text-slate-500">
-                {yearFiltered.length}
-              </span>
-            </button>
-
-            {albumCounts.map(([album, count]) => {
-              const active = effectiveAlbum === album;
-              return (
-                <button
-                  key={album}
-                  type="button"
-                  onClick={() => setSelectedAlbum(album)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                    active
-                      ? 'bg-amber-100/80 text-[#16163f] border-amber-400/70'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-[#015F91]'
-                  }`}
-                >
-                  <span>{album}</span>
-                  <span className="text-[10px] font-bold text-slate-500">{count}</span>
-                </button>
-              );
-            })}
+              Ekskul / Kategori:
+            </label>
+            <select
+              id="approval-album-filter"
+              value={effectiveAlbum}
+              onChange={(e) => setSelectedAlbum(e.target.value)}
+              className="min-w-[220px] max-w-full sm:max-w-xs rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#16163f] shadow-2xs focus:outline-none focus:border-[#058fd3]"
+            >
+              <option value="Semua">
+                Semua Ekskul / Kategori ({yearFiltered.length} foto)
+              </option>
+              {albumCounts.map(([album, count]) => (
+                <option key={album} value={album}>
+                  {album} ({count} foto)
+                </option>
+              ))}
+            </select>
+            {effectiveAlbum !== 'Semua' && (
+              <button
+                type="button"
+                onClick={() => setSelectedAlbum('Semua')}
+                className="text-xs font-semibold text-[#058fd3] hover:underline"
+              >
+                Reset
+              </button>
+            )}
           </div>
         )}
 
