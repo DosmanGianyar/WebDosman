@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Clock3,
+  Crop,
   Eye,
   FileText,
   ImagePlus,
@@ -25,6 +26,7 @@ import RichTextEditor from '@/components/RichTextEditor';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
+import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import {
   parsePostSocialLinks,
   sanitizePostSocialLinks,
@@ -254,6 +256,7 @@ export default function ContentEditorClient({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [hydrated, setHydrated] = useState(false);
@@ -897,6 +900,17 @@ export default function ContentEditorClient({
                     }}
                   />
                 </label>
+                {canApprove && coverImage && (
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => setCropOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm font-bold text-[#015F91] hover:bg-sky-100 disabled:opacity-50"
+                  >
+                    <Crop className="h-4 w-4" />
+                    <span>Rotate &amp; Crop</span>
+                  </button>
+                )}
               </div>
               <p className="mt-2 text-[11px] text-slate-500">Format gambar umum, maksimal 12 MB. Cover dapat diganti kapan saja.</p>
             </div>
@@ -1184,6 +1198,18 @@ export default function ContentEditorClient({
           </aside>
         </div>
       </main>
+      {cropOpen && coverImage && (
+        <ImageCropRotateModal
+          imageSrc={coverImage}
+          title="Rotate & Crop Gambar Sampul"
+          defaultAspect="16:9"
+          onClose={() => setCropOpen(false)}
+          onApply={async (editedFile) => {
+            await uploadCover(editedFile);
+            setCropOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

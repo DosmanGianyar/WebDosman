@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Eye, Pencil, Trash2, X, ZoomIn } from 'lucide-react';
+import { Check, Crop, Eye, Pencil, Trash2, X, ZoomIn } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
+import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import type { GalleryDTO, PostDTO } from '@/lib/data';
 import { formatEventDateRange, toDateInputValue } from '@/lib/eventDate';
 import {
@@ -59,6 +60,7 @@ export default function StudentArticleReviewPanel({
   const [reviewNote, setReviewNote] = useState('');
   const [askDelete, setAskDelete] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [cropCoverOpen, setCropCoverOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const categoryOptions = categories.some((item) => item.toLowerCase() === category.toLowerCase())
@@ -163,19 +165,31 @@ export default function StudentArticleReviewPanel({
 
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-[7.5rem_1fr] gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <button
-              type="button"
-              onClick={() => coverImage && onZoomImage(coverImage, title || post.title)}
-              className="relative rounded-lg overflow-hidden bg-white border border-slate-200 hover:ring-2 hover:ring-[#058fd3]/30"
-              title="Klik untuk memperbesar cover"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={coverImage} alt={title} className="w-full h-24 sm:h-full object-cover" />
-              <span className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded bg-slate-900/75 text-white text-[10px] font-bold px-1.5 py-0.5">
-                <ZoomIn className="w-3 h-3" />
-                Zoom
-              </span>
-            </button>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => coverImage && onZoomImage(coverImage, title || post.title)}
+                className="relative rounded-lg overflow-hidden bg-white border border-slate-200 hover:ring-2 hover:ring-[#058fd3]/30 w-full block"
+                title="Klik untuk memperbesar cover"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={coverImage} alt={title} className="w-full h-24 object-cover" />
+                <span className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded bg-slate-900/75 text-white text-[10px] font-bold px-1.5 py-0.5">
+                  <ZoomIn className="w-3 h-3" />
+                  Zoom
+                </span>
+              </button>
+              {coverImage && (
+                <button
+                  type="button"
+                  onClick={() => setCropCoverOpen(true)}
+                  className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[#015F91] px-2 py-1 text-[11px] font-bold"
+                >
+                  <Crop className="w-3 h-3" />
+                  <span>Rotate &amp; Crop</span>
+                </button>
+              )}
+            </div>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
               <div>
                 <dt className="text-[10px] uppercase tracking-wide text-slate-400">Nama Siswa</dt>
@@ -325,7 +339,7 @@ export default function StudentArticleReviewPanel({
                     onChange={(e) => setCoverImage(e.target.value)}
                     className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
                   />
-                  <label className="cursor-pointer inline-flex items-center px-3 py-2 rounded-lg bg-slate-100 border border-slate-300 text-xs font-semibold">
+                  <label className="cursor-pointer inline-flex items-center px-3 py-2 rounded-lg bg-slate-100 border border-slate-300 text-xs font-semibold shrink-0">
                     Upload
                     <input
                       type="file"
@@ -333,6 +347,7 @@ export default function StudentArticleReviewPanel({
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (!file) return;
                         void onUploadImage(file).then((url) => {
                           if (url) setCoverImage(url);
@@ -340,6 +355,16 @@ export default function StudentArticleReviewPanel({
                       }}
                     />
                   </label>
+                  {coverImage && (
+                    <button
+                      type="button"
+                      onClick={() => setCropCoverOpen(true)}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[#015F91] text-xs font-bold shrink-0"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      <span>Rotate &amp; Crop</span>
+                    </button>
+                  )}
                 </div>
               </div>
               <div>
@@ -471,6 +496,21 @@ export default function StudentArticleReviewPanel({
           </div>
         </div>
       </div>
+      {cropCoverOpen && coverImage && (
+        <ImageCropRotateModal
+          imageSrc={coverImage}
+          title={`Rotate & Crop Cover: ${title || post.title}`}
+          defaultAspect="16:9"
+          onClose={() => setCropCoverOpen(false)}
+          onApply={async (editedFile) => {
+            const url = await onUploadImage(editedFile);
+            if (url) {
+              setCoverImage(url);
+              setCropCoverOpen(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

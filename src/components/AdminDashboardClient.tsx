@@ -38,12 +38,14 @@ import {
   Trophy,
   Building2,
   Camera,
+  Crop,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import GalleryApprovalTab from '@/components/GalleryApprovalTab';
 import AdminGalleryFoldersList from '@/components/AdminGalleryFoldersList';
 import GalleryEditModal from '@/components/GalleryEditModal';
+import ImageCropRotateModal, { type CropAspectPreset } from '@/components/ImageCropRotateModal';
 import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import NavPagesAdminTab from '@/components/NavPagesAdminTab';
@@ -263,6 +265,12 @@ export default function AdminDashboardClient({
     photos?: string[];
   } | null>(null);
   const [updatingCover, setUpdatingCover] = useState(false);
+  const [cropTarget, setCropTarget] = useState<{
+    src: string;
+    title: string;
+    defaultAspect?: CropAspectPreset;
+    onApplied: (uploadedUrl: string) => Promise<void> | void;
+  } | null>(null);
   const [newAgendaTitle, setNewAgendaTitle] = useState('');
   const [newAgendaDate, setNewAgendaDate] = useState('');
   const [newAgendaLocation, setNewAgendaLocation] = useState('');
@@ -2187,26 +2195,58 @@ export default function AdminDashboardClient({
                     ? 'Foto Dokumentasi / Cover Prestasi (otomatis WebP)'
                     : 'Gambar Cover (otomatis dikompresi WebP)'}
                 </label>
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  {postCover && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={postCover}
+                      alt="Pratinjau cover"
+                      className="w-20 h-12 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0"
+                    />
+                  )}
                   <input
                     type="text"
                     value={postCover}
                     onChange={(e) => setPostCover(e.target.value)}
                     className="min-w-0 flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
                   />
-                  <label className="cursor-pointer inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 shrink-0">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingFiles ? '...' : 'Upload'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleUpload(f, setPostCover);
-                      }}
-                    />
-                  </label>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <label className="cursor-pointer inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{uploadingFiles ? '...' : 'Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) handleUpload(f, setPostCover);
+                        }}
+                      />
+                    </label>
+                    {canApprove && postCover && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCropTarget({
+                            src: postCover,
+                            title: postTitle || 'Rotate & Crop Cover',
+                            defaultAspect: '16:9',
+                            onApplied: (url) => {
+                              setPostCover(url);
+                              notify('Cover berhasil di-rotate/crop & diperbarui');
+                            },
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1 bg-sky-50 hover:bg-sky-100 text-[#015F91] px-3 py-2 rounded-lg text-xs font-bold border border-sky-200"
+                        title="Rotate, zoom, dan crop gambar cover"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Rotate &amp; Crop</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -4116,6 +4156,47 @@ export default function AdminDashboardClient({
                 className="max-h-[62vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-md"
               />
 
+              {canApprove && previewImage.postId && previewImage.url && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={updatingCover}
+                    onClick={() =>
+                      setCropTarget({
+                        src: previewImage.url,
+                        title: `Rotate & Crop Cover: ${previewImage.title}`,
+                        defaultAspect: '16:9',
+                        onApplied: async (uploadedUrl) => {
+                          await handleSetPostCover(
+                            previewImage.postId!,
+                            previewImage.title,
+                            uploadedUrl
+                          );
+                          setPreviewImage((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  url: uploadedUrl,
+                                  currentCover: uploadedUrl,
+                                  photos: prev.photos
+                                    ? prev.photos.includes(uploadedUrl)
+                                      ? prev.photos
+                                      : [uploadedUrl, ...prev.photos]
+                                    : [uploadedUrl],
+                                }
+                              : prev
+                          );
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#16163f] hover:bg-[#058fd3] text-white text-xs font-bold px-3.5 py-2 transition-colors disabled:opacity-60"
+                  >
+                    <Crop className="w-3.5 h-3.5" />
+                    <span>Rotate &amp; Crop Cover</span>
+                  </button>
+                </div>
+              )}
+
               {previewImage.postId && previewImage.photos && previewImage.photos.length > 1 && (
                 <div className="w-full space-y-3 pt-2 border-t border-slate-200">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4183,6 +4264,20 @@ export default function AdminDashboardClient({
             </div>
           </div>
         </div>
+      )}
+      {cropTarget && (
+        <ImageCropRotateModal
+          imageSrc={cropTarget.src}
+          title={cropTarget.title}
+          defaultAspect={cropTarget.defaultAspect}
+          onClose={() => setCropTarget(null)}
+          onApply={async (editedFile) => {
+            const url = await uploadSingleFile(editedFile);
+            if (!url) return;
+            await cropTarget.onApplied(url);
+            setCropTarget(null);
+          }}
+        />
       )}
     </div>
   );

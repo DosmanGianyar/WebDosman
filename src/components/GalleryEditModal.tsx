@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Upload, Save, Loader2, ImageIcon } from 'lucide-react';
+import { X, Upload, Save, Loader2, ImageIcon, Crop } from 'lucide-react';
 import type { GalleryDTO } from '@/lib/data';
+import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 
 interface PostOption {
   id: number;
@@ -46,6 +47,7 @@ export default function GalleryEditModal({
   const [status, setStatus] = useState(item.status);
   const [reviewNote, setReviewNote] = useState(item.reviewNote || '');
   const [uploading, setUploading] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -94,10 +96,11 @@ export default function GalleryEditModal({
   const inputCls = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#058fd3]';
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+        onClick={onClose}
+      >
       <form
         onSubmit={handleSave}
         onClick={(e) => e.stopPropagation()}
@@ -142,6 +145,17 @@ export default function GalleryEditModal({
                 }}
               />
             </label>
+            {canApprove && imageUrl && (
+              <button
+                type="button"
+                disabled={uploading || saving}
+                onClick={() => setCropOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-2 bg-sky-50 hover:bg-sky-100 text-[#015F91] px-3 py-2 rounded-xl text-xs font-bold border border-sky-200 transition-colors disabled:opacity-50"
+              >
+                <Crop className="w-4 h-4" />
+                <span>Rotate &amp; Crop Foto</span>
+              </button>
+            )}
             <div>
               <label className={labelCls}>Alamat Foto (URL)</label>
               <input
@@ -311,6 +325,19 @@ export default function GalleryEditModal({
           </button>
         </div>
       </form>
-    </div>
+      </div>
+      {cropOpen && imageUrl && (
+        <ImageCropRotateModal
+          imageSrc={imageUrl}
+          title={`Rotate & Crop Foto: ${title || item.title}`}
+          defaultAspect="4:3"
+          onClose={() => setCropOpen(false)}
+          onApply={async (editedFile) => {
+            await handleReplaceImage(editedFile);
+            setCropOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
