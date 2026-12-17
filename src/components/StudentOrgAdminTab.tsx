@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
+import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import {
   activateArchivedStudentOrgPeriod,
   addHistoricalStudentOrgArchive,
@@ -57,6 +58,31 @@ export default function StudentOrgAdminTab({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [rosterSearch, setRosterSearch] = useState('');
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [cropModal, setCropModal] = useState<{
+    src: string;
+    title: string;
+    uploadingKey: string;
+    onUploaded: (url: string) => void;
+  } | null>(null);
+
+  function closeCropModal() {
+    if (cropModal?.src.startsWith('blob:')) {
+      URL.revokeObjectURL(cropModal.src);
+    }
+    setCropModal(null);
+  }
+
+  function openPhotoCropper(
+    file: File,
+    uploadingKey: string,
+    title: string,
+    onUploaded: (url: string) => void
+  ) {
+    setError('');
+    const blobUrl = URL.createObjectURL(file);
+    setCropModal({ src: blobUrl, title, uploadingKey, onUploaded });
+  }
 
   const isMpk = data.orgType === 'mpk';
   const isEkstra = data.orgType === 'ekstra';
@@ -682,16 +708,13 @@ export default function StudentOrgAdminTab({
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={async (e) => {
+                  onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (!f) return;
-                    try {
-                      const url = await uploadPhoto(f);
-                      updateWorkingData((p) => ({ ...p, logoUrl: url }));
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'Gagal upload');
-                    }
                     e.target.value = '';
+                    if (!f) return;
+                    openPhotoCropper(f, 'logo', 'Potong & Putar Logo Organisasi', (url) => {
+                      updateWorkingData((p) => ({ ...p, logoUrl: url }));
+                    });
                   }}
                 />
               </label>
@@ -763,16 +786,18 @@ export default function StudentOrgAdminTab({
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={async (e) => {
+                        onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (!f) return;
-                          try {
-                            const url = await uploadPhoto(f);
-                            updateMemberList(section.key, idx, { photoUrl: url });
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : 'Gagal upload');
-                          }
                           e.target.value = '';
+                          if (!f) return;
+                          openPhotoCropper(
+                            f,
+                            `member-${member.id}`,
+                            `Potong & Putar Foto: ${member.name || 'Pengurus'}`,
+                            (url) => {
+                              updateMemberList(section.key, idx, { photoUrl: url });
+                            }
+                          );
                         }}
                       />
                     </label>
@@ -907,17 +932,18 @@ export default function StudentOrgAdminTab({
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={async (e) => {
+                        onChange={(e) => {
                           const f = e.target.files?.[0];
+                          e.target.value = '';
                           if (!f) return;
-                          try {
-                            const url = await uploadPhoto(f);
-                            updateDivision(dIdx, { coordinatorPhoto: url });
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : 'Gagal upload foto');
-                          } finally {
-                            e.target.value = '';
-                          }
+                          openPhotoCropper(
+                            f,
+                            `coord-${div.id}`,
+                            `Potong & Putar Foto: ${div.coordinatorName || 'Koordinator'}`,
+                            (url) => {
+                              updateDivision(dIdx, { coordinatorPhoto: url });
+                            }
+                          );
                         }}
                       />
                     </label>
@@ -994,19 +1020,22 @@ export default function StudentOrgAdminTab({
                           type="file"
                           accept="image/*"
                           className="hidden"
-                          onChange={async (e) => {
+                          onChange={(e) => {
                             const f = e.target.files?.[0];
+                            e.target.value = '';
                             if (!f) return;
-                            try {
-                              const url = await uploadPhoto(f);
-                              updateDivision(dIdx, {
-                                members: div.members.map((x, j) =>
-                                  j === mIdx ? { ...x, photoUrl: url } : x
-                                ),
-                              });
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Gagal unggah foto');
-                            }
+                            openPhotoCropper(
+                              f,
+                              `div-member-${m.id}`,
+                              `Potong & Putar Foto: ${m.name || 'Anggota'}`,
+                              (url) => {
+                                updateDivision(dIdx, {
+                                  members: div.members.map((x, j) =>
+                                    j === mIdx ? { ...x, photoUrl: url } : x
+                                  ),
+                                });
+                              }
+                            );
                           }}
                         />
                       </label>
@@ -1177,20 +1206,23 @@ export default function StudentOrgAdminTab({
                           type="file"
                           accept="image/*"
                           className="hidden"
-                          onChange={async (e) => {
+                          onChange={(e) => {
                             const f = e.target.files?.[0];
+                            e.target.value = '';
                             if (!f) return;
-                            try {
-                              const url = await uploadPhoto(f);
-                              updateWorkingData((prev) => ({
-                                ...prev,
-                                rosterMembers: (prev.rosterMembers || []).map((x, j) =>
-                                  j === idx ? { ...x, photoUrl: url } : x
-                                ),
-                              }));
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Gagal unggah foto');
-                            }
+                            openPhotoCropper(
+                              f,
+                              `roster-${member.id}`,
+                              `Potong & Putar Foto: ${member.name || 'Anggota'}`,
+                              (url) => {
+                                updateWorkingData((prev) => ({
+                                  ...prev,
+                                  rosterMembers: (prev.rosterMembers || []).map((x, j) =>
+                                    j === idx ? { ...x, photoUrl: url } : x
+                                  ),
+                                }));
+                              }
+                            );
                           }}
                         />
                       </label>
@@ -1326,6 +1358,34 @@ export default function StudentOrgAdminTab({
             </div>
           )}
         </div>
+      )}
+
+      {uploadingId && (
+        <div className="fixed bottom-4 right-4 z-40 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+          Menyimpan foto terpotong...
+        </div>
+      )}
+
+      {cropModal && (
+        <ImageCropRotateModal
+          imageSrc={cropModal.src}
+          title={cropModal.title}
+          defaultAspect="1:1"
+          onClose={closeCropModal}
+          onApply={async (editedFile) => {
+            setUploadingId(cropModal.uploadingKey);
+            setError('');
+            try {
+              const url = await uploadPhoto(editedFile);
+              cropModal.onUploaded(url);
+              closeCropModal();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Gagal mengunggah gambar');
+            } finally {
+              setUploadingId(null);
+            }
+          }}
+        />
       )}
     </div>
   );

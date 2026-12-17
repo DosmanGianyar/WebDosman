@@ -8,6 +8,7 @@ import {
   Building2,
   CheckCircle2,
   Copy,
+  Crop,
   Globe,
   GraduationCap,
   HeartHandshake,
@@ -29,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
+import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import AlumniEducationHistoryEditor from '@/components/AlumniEducationHistoryEditor';
 import {
   ADMISSION_PATH_OPTIONS,
@@ -146,7 +148,15 @@ export default function TracerStudyClient({
   const [suggestion, setSuggestion] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [cropPhotoSrc, setCropPhotoSrc] = useState<string | null>(null);
   const [showInDirectory, setShowInDirectory] = useState(true);
+
+  const closeCropModal = () => {
+    if (cropPhotoSrc && cropPhotoSrc.startsWith('blob:')) {
+      URL.revokeObjectURL(cropPhotoSrc);
+    }
+    setCropPhotoSrc(null);
+  };
 
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -1774,20 +1784,44 @@ export default function TracerStudyClient({
                                 onChange={(e) => {
                                   const f = e.target.files?.[0];
                                   e.target.value = '';
-                                  if (f) void handlePhotoUpload(f);
+                                  if (!f) return;
+                                  if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+                                    setFormError('Gunakan file gambar berformat JPG, PNG, atau WebP.');
+                                    return;
+                                  }
+                                  if (f.size > 10 * 1024 * 1024) {
+                                    setFormError('Ukuran foto sebelum potong maksimal 10 MB.');
+                                    return;
+                                  }
+                                  setFormError('');
+                                  setCropPhotoSrc(URL.createObjectURL(f));
                                 }}
                               />
                             </label>
                             {photoUrl && (
-                              <button
-                                type="button"
-                                onClick={() => setPhotoUrl('')}
-                                className="text-xs font-semibold text-red-600 hover:underline"
-                              >
-                                Hapus foto
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={uploadingPhoto}
+                                  onClick={() => setCropPhotoSrc(photoUrl)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-2 text-xs font-bold text-brand-blue-dark disabled:opacity-50"
+                                >
+                                  <Crop className="w-3.5 h-3.5" />
+                                  <span>Potong / Putar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPhotoUrl('')}
+                                  className="text-xs font-semibold text-red-600 hover:underline"
+                                >
+                                  Hapus foto
+                                </button>
+                              </>
                             )}
                           </div>
+                          <p className="text-[11px] text-slate-500">
+                            Setelah memilih foto, Anda bisa memotong (crop) dan memutar foto terlebih dahulu sebelum disimpan.
+                          </p>
                         </div>
 
                         <label className="flex items-start gap-3 rounded-2xl border border-sky-200 bg-[#F4F9FF] p-4 cursor-pointer">
@@ -2058,6 +2092,19 @@ export default function TracerStudyClient({
             )}
           </div>
         </div>
+      )}
+
+      {cropPhotoSrc && (
+        <ImageCropRotateModal
+          imageSrc={cropPhotoSrc}
+          title="Potong & Putar Foto Profil Alumni"
+          defaultAspect="1:1"
+          onClose={closeCropModal}
+          onApply={async (editedFile) => {
+            await handlePhotoUpload(editedFile);
+            closeCropModal();
+          }}
+        />
       )}
     </div>
   );
