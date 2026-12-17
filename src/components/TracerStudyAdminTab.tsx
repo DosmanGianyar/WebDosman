@@ -25,6 +25,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import AlumniEducationHistoryEditor from '@/components/AlumniEducationHistoryEditor';
+import { swalConfirm, swalError, swalInfo, swalSuccess, swalToast } from '@/lib/swal';
 import {
   ADMISSION_PATH_OPTIONS,
   ALUMNI_STATUS_OPTIONS,
@@ -103,7 +104,6 @@ export default function TracerStudyAdminTab() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [notice, setNotice] = useState('');
 
   // Filters
   const [modFilter, setModFilter] = useState<'semua' | TracerModerationStatus>('semua');
@@ -189,8 +189,7 @@ export default function TracerStudyAdminTab() {
   }, [items]);
 
   const showNotice = (msg: string) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(''), 3500);
+    void swalToast(msg, 'success');
   };
 
   const availableYears = useMemo(() => {
@@ -266,13 +265,14 @@ export default function TracerStudyAdminTab() {
 
   const handleBulkVerifyAllPending = async () => {
     if (counts.pending === 0 || bulkBusy) return;
-    if (
-      !confirm(
-        `Verifikasi cepat semua ${counts.pending} data alumni yang sedang berstatus Menunggu Verifikasi?\n\nSemua data tersebut akan langsung ditandai Terverifikasi dan tayang di statistik.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await swalConfirm({
+      title: 'Verifikasi Cepat Semua?',
+      text: `Verifikasi cepat semua ${counts.pending} data alumni yang sedang berstatus Menunggu Verifikasi? Semua data tersebut akan langsung ditandai Terverifikasi dan tayang di statistik.`,
+      confirmText: `Ya, Verifikasi Semua (${counts.pending})`,
+      icon: 'question',
+      variant: 'success',
+    });
+    if (!confirmed) return;
     setBulkBusy(true);
     try {
       const res = await fetch('/api/tracer-study', {
@@ -282,13 +282,13 @@ export default function TracerStudyAdminTab() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(json.error || 'Gagal memproses verifikasi cepat massal');
+        void swalError(json.error || 'Gagal memproses verifikasi cepat massal');
         return;
       }
       setSelectedIds([]);
       await loadData({ silent: true });
       const updated = typeof json.updatedCount === 'number' ? json.updatedCount : counts.pending;
-      showNotice(`${updated} data alumni berhasil diverifikasi sekaligus.`);
+      void swalSuccess(`${updated} data alumni berhasil diverifikasi sekaligus.`);
     } finally {
       setBulkBusy(false);
     }
@@ -296,13 +296,14 @@ export default function TracerStudyAdminTab() {
 
   const handleBulkVerifyIds = async (ids: number[], label: string) => {
     if (ids.length === 0 || bulkBusy) return;
-    if (
-      !confirm(
-        `Verifikasi ${ids.length} ${label}?\n\nData yang dipilih akan langsung ditandai Terverifikasi dan tayang di statistik.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await swalConfirm({
+      title: 'Verifikasi Data Terpilih?',
+      text: `Verifikasi ${ids.length} ${label}? Data yang dipilih akan langsung ditandai Terverifikasi dan tayang di statistik.`,
+      confirmText: `Ya, Verifikasi (${ids.length})`,
+      icon: 'question',
+      variant: 'success',
+    });
+    if (!confirmed) return;
     setBulkBusy(true);
     try {
       const res = await fetch('/api/tracer-study', {
@@ -312,13 +313,13 @@ export default function TracerStudyAdminTab() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(json.error || 'Gagal memverifikasi data alumni terpilih');
+        void swalError(json.error || 'Gagal memverifikasi data alumni terpilih');
         return;
       }
       setSelectedIds([]);
       await loadData({ silent: true });
       const updated = typeof json.updatedCount === 'number' ? json.updatedCount : ids.length;
-      showNotice(`${updated} data alumni berhasil diverifikasi.`);
+      void swalSuccess(`${updated} data alumni berhasil diverifikasi.`);
     } finally {
       setBulkBusy(false);
     }
@@ -334,7 +335,7 @@ export default function TracerStudyAdminTab() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        alert(json.error || 'Gagal memperbarui status alumni');
+        void swalError(json.error || 'Gagal memperbarui status alumni');
         return;
       }
       await loadData({ silent: true });
@@ -407,16 +408,22 @@ export default function TracerStudyAdminTab() {
         setCopiedCodeId((prev) => (prev === id ? null : prev));
       }, 2200);
     } catch {
-      alert(`Salin kode secara manual: ${code}`);
+      void swalInfo(`Salin kode secara manual: ${code}`, 'Salin Kode Pembaruan');
     }
   };
 
   const handleRegenerateEditCode = async (item: AdminAlumniDTO) => {
     const hasExisting = Boolean(revealedCodes[item.id] || item.hasEditCode || item.editCode);
-    const promptMsg = hasExisting
-      ? `Terbitkan kode pembaruan baru untuk "${item.fullName}"?\n\nKode lama tidak akan berlaku lagi setelah direset.`
-      : `Buatkan kode pembaruan data baru untuk "${item.fullName}"?`;
-    if (!confirm(promptMsg)) return;
+    const confirmed = await swalConfirm({
+      title: hasExisting ? 'Reset Kode Pembaruan?' : 'Buat Kode Baru?',
+      text: hasExisting
+        ? `Terbitkan kode pembaruan baru untuk "${item.fullName}"? Kode lama tidak akan berlaku lagi setelah direset.`
+        : `Buatkan kode pembaruan data baru untuk "${item.fullName}"?`,
+      confirmText: hasExisting ? 'Ya, Terbitkan Kode Baru' : 'Ya, Buat Kode',
+      icon: hasExisting ? 'warning' : 'question',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
     setBusyId(item.id);
     try {
       const res = await fetch(`/api/tracer-study/${item.id}`, {
@@ -426,7 +433,7 @@ export default function TracerStudyAdminTab() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(json.error || 'Gagal menerbitkan kode pembaruan baru');
+        void swalError(json.error || 'Gagal menerbitkan kode pembaruan baru');
         return;
       }
       const nextToken = String(json.editToken || json.item?.editCode || '').trim();
@@ -459,10 +466,10 @@ export default function TracerStudyAdminTab() {
         body: JSON.stringify({ status: nextStatus }),
       });
       if (!res.ok) {
-        alert('Gagal memperbarui status permintaan bantuan.');
+        void swalError('Gagal memperbarui status permintaan bantuan.');
         return;
       }
-      await loadData();
+      await loadData({ silent: true });
       showNotice(
         nextStatus === 'resolved'
           ? `Permintaan bantuan dari ${req.fullName} ditandai selesai.`
@@ -474,15 +481,22 @@ export default function TracerStudyAdminTab() {
   };
 
   const handleDeleteHelp = async (req: HelpRequestDTO) => {
-    if (!confirm(`Hapus permintaan bantuan dari "${req.fullName}"?`)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Permintaan Bantuan?',
+      text: `Permintaan bantuan dari "${req.fullName}" akan dihapus.`,
+      confirmText: 'Ya, Hapus',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setHelpBusyId(req.id);
     try {
       const res = await fetch(`/api/tracer-study/help/${req.id}`, { method: 'DELETE' });
       if (!res.ok) {
-        alert('Gagal menghapus permintaan bantuan.');
+        void swalError('Gagal menghapus permintaan bantuan.');
         return;
       }
-      await loadData();
+      await loadData({ silent: true });
       showNotice(`Permintaan bantuan dari ${req.fullName} dihapus.`);
     } finally {
       setHelpBusyId(null);
@@ -490,16 +504,23 @@ export default function TracerStudyAdminTab() {
   };
 
   const handleDelete = async (item: AdminAlumniDTO) => {
-    if (!confirm(`Hapus permanen data tracer study milik "${item.fullName}"?`)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Permanen Data Alumni?',
+      text: `Data tracer study milik "${item.fullName}" akan dihapus permanen dan tidak bisa dikembalikan.`,
+      confirmText: 'Ya, Hapus Permanen',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setBusyId(item.id);
     try {
       const res = await fetch(`/api/tracer-study/${item.id}`, { method: 'DELETE' });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        alert(json.error || 'Gagal menghapus data alumni');
+        void swalError(json.error || 'Gagal menghapus data alumni');
         return;
       }
-      await loadData();
+      await loadData({ silent: true });
       showNotice(`Data ${item.fullName} berhasil dihapus.`);
     } finally {
       setBusyId(null);
@@ -636,12 +657,6 @@ export default function TracerStudyAdminTab() {
 
   return (
     <div className="space-y-5">
-      {notice && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800">
-          {notice}
-        </div>
-      )}
-
       {/* Header & Summary */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
