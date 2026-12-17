@@ -50,6 +50,8 @@ export interface StudentOrgPeriodArchive {
   divisions: StudentOrgDivision[];
   rosterMembers?: StudentOrgMember[];
   workPrograms?: StudentOrgWorkProgram[];
+  workProgramPdfUrl?: string;
+  workProgramPdfName?: string;
 }
 
 export interface StudentOrgData {
@@ -64,6 +66,8 @@ export interface StudentOrgData {
   divisions: StudentOrgDivision[];
   rosterMembers?: StudentOrgMember[];
   workPrograms?: StudentOrgWorkProgram[];
+  workProgramPdfUrl?: string;
+  workProgramPdfName?: string;
   archives?: StudentOrgPeriodArchive[];
 }
 
@@ -160,6 +164,8 @@ export function createStudentOrgArchiveEntry(current: StudentOrgData): StudentOr
     workPrograms: Array.isArray(current.workPrograms)
       ? structuredClone(current.workPrograms)
       : [],
+    workProgramPdfUrl: current.workProgramPdfUrl || '',
+    workProgramPdfName: current.workProgramPdfName || '',
   };
 }
 
@@ -226,6 +232,8 @@ export function startNewStudentOrgPeriod(
           members: [],
         }))
       : [],
+    workProgramPdfUrl: '',
+    workProgramPdfName: '',
     archives: nextArchives,
   };
 }
@@ -260,6 +268,8 @@ export function activateArchivedStudentOrgPeriod(
     workPrograms: Array.isArray(target.workPrograms)
       ? structuredClone(target.workPrograms)
       : [],
+    workProgramPdfUrl: target.workProgramPdfUrl || '',
+    workProgramPdfName: target.workProgramPdfName || '',
     archives: nextArchives,
   };
 }
@@ -392,6 +402,12 @@ function sanitizeArchiveList(
       advisors: Array.isArray(item.advisors) ? item.advisors : [],
       executives: Array.isArray(item.executives) ? item.executives : [],
       divisions: Array.isArray(item.divisions) ? item.divisions : [],
+      rosterMembers: Array.isArray(item.rosterMembers) ? item.rosterMembers : [],
+      workPrograms: Array.isArray(item.workPrograms) ? item.workPrograms : [],
+      workProgramPdfUrl:
+        typeof item.workProgramPdfUrl === 'string' ? item.workProgramPdfUrl.trim() : '',
+      workProgramPdfName:
+        typeof item.workProgramPdfName === 'string' ? item.workProgramPdfName.trim() : '',
     };
     list = upsertStudentOrgArchive(list, entry);
   }
@@ -758,6 +774,10 @@ export function parseExtraOrg(extra: {
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
       rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
       workPrograms: Array.isArray(parsed.workPrograms) ? parsed.workPrograms : [],
+      workProgramPdfUrl:
+        typeof parsed.workProgramPdfUrl === 'string' ? parsed.workProgramPdfUrl.trim() : '',
+      workProgramPdfName:
+        typeof parsed.workProgramPdfName === 'string' ? parsed.workProgramPdfName.trim() : '',
       archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {
@@ -790,6 +810,10 @@ export function parseStudentOrg(
       divisions: Array.isArray(parsed.divisions) ? parsed.divisions : fallback.divisions,
       rosterMembers: Array.isArray(parsed.rosterMembers) ? parsed.rosterMembers : [],
       workPrograms: Array.isArray(parsed.workPrograms) ? parsed.workPrograms : [],
+      workProgramPdfUrl:
+        typeof parsed.workProgramPdfUrl === 'string' ? parsed.workProgramPdfUrl.trim() : '',
+      workProgramPdfName:
+        typeof parsed.workProgramPdfName === 'string' ? parsed.workProgramPdfName.trim() : '',
       archives: sanitizeArchiveList(parsed.archives, fallback),
     };
   } catch {

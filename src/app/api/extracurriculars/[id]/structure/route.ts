@@ -60,19 +60,31 @@ export async function PUT(
     });
     const protectedData = preserveStudentOrgArchivesOnSave(previousParsed, incomingParsed);
     const serialized = JSON.stringify(protectedData);
+    const nextLogoUrl = String(protectedData.logoUrl || '').trim();
+    const nextDescription = String(protectedData.description || '').trim();
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const list = store.extracurriculars || [];
       const idx = list.findIndex((e) => e.id === id);
       if (idx === -1) return NextResponse.json({ error: 'Data tidak ditemukan' }, { status: 404 });
-      list[idx] = { ...list[idx], structureJson: serialized, updatedAt: new Date().toISOString() };
+      list[idx] = {
+        ...list[idx],
+        structureJson: serialized,
+        ...(nextLogoUrl ? { logoUrl: nextLogoUrl } : {}),
+        ...(nextDescription ? { description: nextDescription } : {}),
+        updatedAt: new Date().toISOString(),
+      };
       store.extracurriculars = list;
       writeLocalStore(store);
     } else {
       await prisma.extracurricularItem.update({
         where: { id },
-        data: { structureJson: serialized },
+        data: {
+          structureJson: serialized,
+          ...(nextLogoUrl ? { logoUrl: nextLogoUrl } : {}),
+          ...(nextDescription ? { description: nextDescription } : {}),
+        },
       });
     }
 

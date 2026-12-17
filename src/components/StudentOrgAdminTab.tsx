@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Archive,
+  FileText,
   History,
   RotateCcw,
 } from 'lucide-react';
@@ -105,6 +106,8 @@ export default function StudentOrgAdminTab({
         divisions: editingArchive.divisions,
         rosterMembers: editingArchive.rosterMembers || [],
         workPrograms: editingArchive.workPrograms || [],
+        workProgramPdfUrl: editingArchive.workProgramPdfUrl || '',
+        workProgramPdfName: editingArchive.workProgramPdfName || '',
       }
     : data;
 
@@ -141,6 +144,8 @@ export default function StudentOrgAdminTab({
         divisions: target.divisions,
         rosterMembers: target.rosterMembers || [],
         workPrograms: target.workPrograms || [],
+        workProgramPdfUrl: target.workProgramPdfUrl || '',
+        workProgramPdfName: target.workProgramPdfName || '',
       };
       const updated = updater(asOrg);
       return {
@@ -159,6 +164,8 @@ export default function StudentOrgAdminTab({
                 divisions: updated.divisions,
                 rosterMembers: updated.rosterMembers || [],
                 workPrograms: updated.workPrograms || [],
+                workProgramPdfUrl: updated.workProgramPdfUrl || '',
+                workProgramPdfName: updated.workProgramPdfName || '',
               }
             : a
         ),
@@ -176,6 +183,23 @@ export default function StudentOrgAdminTab({
     const res = await fetch('/api/upload', { method: 'POST', body: fd });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Gagal mengunggah gambar');
+    return json.url as string;
+  }
+
+  async function uploadPdf(file: File): Promise<string> {
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      throw new Error('File program kerja harus berformat PDF (.pdf).');
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      throw new Error('Ukuran file PDF maksimal 12 MB.');
+    }
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/upload', { method: 'POST', body: fd });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Gagal mengunggah file PDF');
     return json.url as string;
   }
 
@@ -1357,6 +1381,76 @@ export default function StudentOrgAdminTab({
               ))}
             </div>
           )}
+
+          <div className="pt-3 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <FileText className="w-3.5 h-3.5 text-brand-blue-dark" />
+                <span>Dokumen PDF Program Kerja Tahunan (Opsional / Formal)</span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Unggah file PDF program kerja resmi (maks. 12 MB) agar dapat dilihat/diunduh dari halaman ekstra.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 text-xs font-bold text-brand-blue-dark cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{workingData.workProgramPdfUrl ? 'Ganti PDF Proker' : 'Upload PDF Proker'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    setUploadingId('proker-pdf');
+                    setError('');
+                    try {
+                      const url = await uploadPdf(f);
+                      updateWorkingData((prev) => ({
+                        ...prev,
+                        workProgramPdfUrl: url,
+                        workProgramPdfName: f.name,
+                      }));
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Gagal mengunggah file PDF');
+                    } finally {
+                      setUploadingId(null);
+                    }
+                  }}
+                />
+              </label>
+              {workingData.workProgramPdfUrl && (
+                <>
+                  <a
+                    href={workingData.workProgramPdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-brand-blue" />
+                    <span className="max-w-[180px] truncate">
+                      {workingData.workProgramPdfName || 'Lihat PDF Proker'}
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateWorkingData((prev) => ({
+                        ...prev,
+                        workProgramPdfUrl: '',
+                        workProgramPdfName: '',
+                      }))
+                    }
+                    className="text-xs font-semibold text-rose-600 hover:underline"
+                  >
+                    Hapus PDF
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

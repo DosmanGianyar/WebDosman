@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, ShieldCheck, Users, Layers, ArrowRight, X, ClipboardList, Calendar } from 'lucide-react';
+import { Award, ShieldCheck, Users, Layers, ArrowRight, X, ClipboardList, Calendar, FileText } from 'lucide-react';
 import StaffPortraitAvatar from '@/components/StaffPortraitAvatar';
 import OrgPeriodHistoryBar from '@/components/OrgPeriodHistoryBar';
 import type { StudentOrgData, StudentOrgMember } from '@/lib/studentOrg';
@@ -124,6 +124,8 @@ export default function StudentOrgChart({
         divisions: selectedArchive.divisions,
         rosterMembers: selectedArchive.rosterMembers || [],
         workPrograms: selectedArchive.workPrograms || [],
+        workProgramPdfUrl: selectedArchive.workProgramPdfUrl || '',
+        workProgramPdfName: selectedArchive.workProgramPdfName || '',
       }
     : data;
 
@@ -538,17 +540,59 @@ export default function StudentOrgChart({
         )}
 
         {/* Level 7: Program Kerja Ekstrakurikuler */}
-        {(isEkstra || workPrograms.length > 0) && (
+        {(isEkstra || workPrograms.length > 0 || Boolean(activeData.workProgramPdfUrl)) && (
           <div className="border-t-2 border-brand-blue/25 pt-6 space-y-5">
-            <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
-              <ClipboardList className="w-4 h-4 text-brand-blue" />
-              <span>Program Kerja {isEkstra ? 'Ekstrakurikuler' : isMpk ? 'MPK' : 'OSIS'}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+                <ClipboardList className="w-4 h-4 text-brand-blue" />
+                <span>Program Kerja {isEkstra ? 'Ekstrakurikuler' : isMpk ? 'MPK' : 'OSIS'}</span>
+              </div>
+              {activeData.workProgramPdfUrl && (
+                <a
+                  href={activeData.workProgramPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3.5 py-2 text-xs font-bold text-brand-blue-dark transition-colors"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>
+                    Unduh / Lihat Dokumen Program Kerja (PDF)
+                  </span>
+                </a>
+              )}
             </div>
 
             {workPrograms.length === 0 ? (
-              <div className="rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                Program kerja ekstrakurikuler sedang disusun oleh pengurus. Pengelola Web dapat menambahkannya melalui portal Kontributor / Admin.
-              </div>
+              activeData.workProgramPdfUrl ? (
+                <div className="rounded-2xl bg-sky-50/50 border border-sky-200 p-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-brand-blue/10 text-brand-blue-dark flex items-center justify-center shrink-0">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-brand-night">
+                        Dokumen Program Kerja Tahunan
+                      </div>
+                      <div className="text-xs text-slate-600">
+                        {activeData.workProgramPdfName || 'Program Kerja Ekstrakurikuler (PDF)'}
+                      </div>
+                    </div>
+                  </div>
+                  <a
+                    href={activeData.workProgramPdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue hover:bg-brand-night text-white px-4 py-2 text-xs font-bold transition-colors"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Buka PDF</span>
+                  </a>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                  Program kerja ekstrakurikuler sedang disusun oleh pengurus. Pengelola Web dapat menambahkannya melalui portal Kontributor / Admin.
+                </div>
+              )
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {workPrograms.map((wp, idx) => (

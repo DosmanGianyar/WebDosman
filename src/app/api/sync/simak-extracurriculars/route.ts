@@ -32,6 +32,12 @@ interface SimakExtraPayload {
   synced_at?: string;
 }
 
+/** Mengembalikan true jika logo diisi manual lewat Web (bukan `/uploads/ekstra/simak-ekstra-...`). */
+function isManualWebExtraLogo(url?: string | null): boolean {
+  const clean = String(url || '').trim();
+  return clean.length > 0 && !clean.startsWith('/uploads/ekstra/simak-ekstra-');
+}
+
 async function syncExtraStructurePhotos(params: {
   extra: {
     id?: number;
@@ -307,7 +313,7 @@ export async function POST() {
         let nextLogoUrl = target?.logoUrl || '';
         let nextLogoKey = target?.simakLogoKey || '';
 
-        if (logoKey && logoUrlFromSimak) {
+        if (!isManualWebExtraLogo(target?.logoUrl) && logoKey && logoUrlFromSimak) {
           if (!target || target.simakLogoKey !== logoKey || !target.logoUrl) {
             const saved = await downloadAndSaveExtraLogo(logoUrlFromSimak, extId, logoKey);
             if (saved) {
@@ -320,7 +326,7 @@ export async function POST() {
 
         if (target) {
           target.name = item.name.trim();
-          target.description = String(item.description || '').trim() || target.description;
+          target.description = target.description?.trim() || String(item.description || '').trim();
           target.pembinaNames = String(item.pembina_names || '').trim();
           target.ketuaName = String(item.ketua_name || '').trim();
           target.logoUrl = nextLogoUrl;
@@ -396,7 +402,7 @@ export async function POST() {
       let nextLogoUrl = existing?.logoUrl || '';
       let nextLogoKey = existing?.simakLogoKey || '';
 
-      if (logoKey && logoUrlFromSimak) {
+      if (!isManualWebExtraLogo(existing?.logoUrl) && logoKey && logoUrlFromSimak) {
         if (!existing || existing.simakLogoKey !== logoKey || !existing.logoUrl) {
           const saved = await downloadAndSaveExtraLogo(logoUrlFromSimak, extId, logoKey);
           if (saved) {
@@ -409,7 +415,7 @@ export async function POST() {
 
       if (existing) {
         const nextName = item.name.trim();
-        const nextDesc = String(item.description || '').trim() || existing.description;
+        const nextDesc = existing.description?.trim() || String(item.description || '').trim();
         const nextPembina = String(item.pembina_names || '').trim();
         const nextKetua = String(item.ketua_name || '').trim();
         const photoSync = await syncExtraStructurePhotos({
