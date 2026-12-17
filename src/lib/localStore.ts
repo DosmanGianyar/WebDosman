@@ -156,6 +156,7 @@ export interface LocalAlumniTracerRecord {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  educationHistoryJson?: string;
   domicileRegion: string;
   domicileCity: string;
   schoolRating: number;

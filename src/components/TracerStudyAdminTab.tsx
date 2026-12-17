@@ -20,6 +20,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import AlumniEducationHistoryEditor from '@/components/AlumniEducationHistoryEditor';
 import {
   ADMISSION_PATH_OPTIONS,
   ALUMNI_STATUS_OPTIONS,
@@ -27,10 +28,12 @@ import {
   EDUCATION_LEVEL_OPTIONS,
   MIN_GRADUATION_YEAR,
   WORK_SECTOR_OPTIONS,
+  getEducationShortLevel,
   getStatusShortLabel,
   toWhatsappUrl,
   type AdminAlumniDTO,
   type AlumniActivityStatus,
+  type AlumniEducationRecord,
   type AlumniType,
   type DomicileRegion,
   type TracerModerationStatus,
@@ -124,6 +127,7 @@ export default function TracerStudyAdminTab() {
   const [fEducationLevel, setFEducationLevel] = useState('S1 / Sarjana');
   const [fAdmissionPath, setFAdmissionPath] = useState('');
   const [fWorkSector, setFWorkSector] = useState('');
+  const [fEducationHistory, setFEducationHistory] = useState<AlumniEducationRecord[]>([]);
   const [fDomicileRegion, setFDomicileRegion] = useState<DomicileRegion>('Bali');
   const [fDomicileCity, setFDomicileCity] = useState('');
   const [fSchoolRating, setFSchoolRating] = useState<number>(5);
@@ -181,6 +185,7 @@ export default function TracerStudyAdminTab() {
           item.editCode,
           item.institutionName,
           item.majorOrRole,
+          ...(item.educationHistory || []).flatMap((e) => [e.level, e.institution, e.major]),
           item.phone,
           item.email,
           item.lastClass,
@@ -341,6 +346,7 @@ export default function TracerStudyAdminTab() {
     setFEducationLevel('S1 / Sarjana');
     setFAdmissionPath('');
     setFWorkSector('');
+    setFEducationHistory([]);
     setFDomicileRegion('Bali');
     setFDomicileCity('');
     setFSchoolRating(5);
@@ -368,6 +374,7 @@ export default function TracerStudyAdminTab() {
     setFEducationLevel(item.educationLevel);
     setFAdmissionPath(item.admissionPath);
     setFWorkSector(item.workSector);
+    setFEducationHistory(Array.isArray(item.educationHistory) ? item.educationHistory : []);
     setFDomicileRegion(item.domicileRegion);
     setFDomicileCity(item.domicileCity);
     setFSchoolRating(item.schoolRating);
@@ -398,6 +405,7 @@ export default function TracerStudyAdminTab() {
         educationLevel: fEducationLevel,
         admissionPath: fAdmissionPath,
         workSector: fWorkSector,
+        educationHistory: fEducationHistory,
         domicileRegion: fDomicileRegion,
         domicileCity: fDomicileCity.trim(),
         schoolRating: fSchoolRating,
@@ -940,6 +948,22 @@ export default function TracerStudyAdminTab() {
                           {item.domicileCity && (
                             <div className="text-[11px] text-slate-400">
                               {item.domicileCity} ({item.domicileRegion})
+                            </div>
+                          )}
+                          {item.educationHistory && item.educationHistory.length > 0 && (
+                            <div className="pt-1 flex flex-wrap gap-1">
+                              {item.educationHistory.map((edu, eIdx) => (
+                                <span
+                                  key={edu.id || eIdx}
+                                  className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#015F91]"
+                                  title={`${edu.level} - ${edu.institution}${edu.major ? ` (${edu.major})` : ''}`}
+                                >
+                                  <GraduationCap className="w-2.5 h-2.5 shrink-0" />
+                                  <span>
+                                    {getEducationShortLevel(edu.level)} · {edu.institution}
+                                  </span>
+                                </span>
+                              ))}
                             </div>
                           )}
                         </td>
@@ -1521,6 +1545,12 @@ export default function TracerStudyAdminTab() {
                   />
                 </div>
               </div>
+
+              <AlumniEducationHistoryEditor
+                compact
+                items={fEducationHistory}
+                onChange={setFEducationHistory}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

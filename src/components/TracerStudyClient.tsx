@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
+import AlumniEducationHistoryEditor from '@/components/AlumniEducationHistoryEditor';
 import {
   ADMISSION_PATH_OPTIONS,
   ALUMNI_STATUS_OPTIONS,
@@ -38,9 +39,11 @@ import {
   MIN_GRADUATION_YEAR,
   WORK_SECTOR_OPTIONS,
   buildTracerStats,
+  getEducationShortLevel,
   getStatusLabel,
   getStatusShortLabel,
   type AlumniActivityStatus,
+  type AlumniEducationRecord,
   type AlumniType,
   type DomicileRegion,
   type PublicAlumniDTO,
@@ -134,6 +137,7 @@ export default function TracerStudyClient({
   const [educationLevel, setEducationLevel] = useState('S1 / Sarjana');
   const [admissionPath, setAdmissionPath] = useState('');
   const [workSector, setWorkSector] = useState('');
+  const [educationHistory, setEducationHistory] = useState<AlumniEducationRecord[]>([]);
   const [domicileRegion, setDomicileRegion] = useState<DomicileRegion>('Bali');
   const [domicileCity, setDomicileCity] = useState('');
 
@@ -162,6 +166,10 @@ export default function TracerStudyClient({
     return buildTracerStats(
       matchedRows.map((item) => ({
         ...item,
+        educationHistoryJson:
+          item.educationHistory && item.educationHistory.length > 0
+            ? JSON.stringify(item.educationHistory)
+            : '',
         nisn: '',
         phone: '',
         email: '',
@@ -268,6 +276,7 @@ export default function TracerStudyClient({
           item.institutionName,
           item.majorOrRole,
           item.workSector,
+          ...(item.educationHistory || []).flatMap((e) => [e.level, e.institution, e.major]),
           item.domicileCity,
           item.lastClass,
           String(item.graduationYear),
@@ -330,6 +339,7 @@ export default function TracerStudyClient({
       setEducationLevel(item.educationLevel || '');
       setAdmissionPath(item.admissionPath || '');
       setWorkSector(item.workSector || '');
+      setEducationHistory(Array.isArray(item.educationHistory) ? item.educationHistory : []);
       setDomicileRegion(item.domicileRegion || 'Bali');
       setDomicileCity(item.domicileCity || '');
       setSchoolRating(item.schoolRating || 5);
@@ -427,6 +437,7 @@ export default function TracerStudyClient({
         currentStatus === 'kuliah_bekerja'
           ? workSector
           : '',
+      educationHistory,
       domicileRegion,
       domicileCity: domicileCity.trim(),
       schoolRating,
@@ -977,6 +988,43 @@ export default function TracerStudyClient({
                       )}
                       {alumni.majorOrRole && (
                         <p className="text-xs text-slate-600">{alumni.majorOrRole}</p>
+                      )}
+                      {alumni.educationHistory && alumni.educationHistory.length > 0 && (
+                        <div className="pt-1.5 space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Riwayat Pendidikan Tinggi
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {alumni.educationHistory.map((edu, idx) => (
+                              <span
+                                key={edu.id || idx}
+                                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50/70 px-2 py-0.5 text-[10.5px] font-semibold text-[#015F91]"
+                                title={[
+                                  edu.level,
+                                  edu.institution,
+                                  edu.major,
+                                  edu.isGraduated
+                                    ? edu.graduationYear
+                                      ? `Lulus ${edu.graduationYear}`
+                                      : 'Lulus'
+                                    : 'Sedang Kuliah',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              >
+                                <GraduationCap className="w-3 h-3 shrink-0" />
+                                <span>
+                                  {getEducationShortLevel(edu.level)} · {edu.institution}
+                                  {edu.isGraduated && edu.graduationYear
+                                    ? ` (${edu.graduationYear})`
+                                    : !edu.isGraduated
+                                      ? ' (Aktif)'
+                                      : ''}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       )}
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 pt-0.5">
                         {alumni.workSector && <span>{alumni.workSector}</span>}
@@ -1581,6 +1629,17 @@ export default function TracerStudyClient({
                             />
                           </div>
                         </div>
+
+                        <AlumniEducationHistoryEditor
+                          items={educationHistory}
+                          onChange={setEducationHistory}
+                          title={
+                            currentStatus === 'bekerja' || currentStatus === 'wirausaha'
+                              ? 'Riwayat Kuliah / Pendidikan Tinggi Sebelumnya (Opsional)'
+                              : 'Riwayat Pendidikan Tinggi Lainnya / Sebelumnya (Opsional)'
+                          }
+                          description="Catat semua kampus yang pernah atau sedang Anda masuki (D1/D2/D3/D4, S1 bisa lebih dari satu, Profesi, S2, S3, atau Kedinasan) agar masuk track record kampus alumni DOSMAN."
+                        />
 
                         <div className="flex items-center justify-between gap-3 pt-2">
                           <button

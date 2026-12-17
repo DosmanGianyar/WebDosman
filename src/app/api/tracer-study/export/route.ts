@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { canModerateAllContent } from '@/lib/roles';
-import { getStatusLabel, toAdminAlumniDTO } from '@/lib/tracerStudy';
+import {
+  formatEducationHistorySummary,
+  getStatusLabel,
+  toAdminAlumniDTO,
+} from '@/lib/tracerStudy';
 import { escapeCsvCell, getAllAlumniForAdmin } from '@/lib/tracerStudyServer';
 
 export async function GET(req: Request) {
@@ -49,6 +53,7 @@ export async function GET(req: Request) {
     'Jenjang',
     'Jalur Masuk',
     'Bidang Pekerjaan',
+    'Riwayat Pendidikan Tinggi',
     'Wilayah Domisili',
     'Kota Domisili',
     'Rating Sekolah',
@@ -56,6 +61,7 @@ export async function GET(req: Request) {
     'Saran untuk Sekolah',
     'Tampil di Direktori',
     'Status Moderasi',
+    'Kode Pembaruan',
     'Diverifikasi Oleh',
     'Tanggal Input',
   ];
@@ -79,6 +85,7 @@ export async function GET(req: Request) {
         r.educationLevel,
         r.admissionPath,
         r.workSector,
+        formatEducationHistorySummary(r.educationHistory),
         r.domicileRegion,
         r.domicileCity,
         r.schoolRating,
@@ -86,6 +93,7 @@ export async function GET(req: Request) {
         r.suggestion,
         r.showInDirectory ? 'Ya' : 'Tidak',
         r.status === 'verified' ? 'Terverifikasi' : r.status === 'rejected' ? 'Ditolak' : 'Menunggu Verifikasi',
+        r.editCode,
         r.reviewedBy,
         r.createdAt ? new Date(r.createdAt).toLocaleDateString('id-ID') : '',
       ]

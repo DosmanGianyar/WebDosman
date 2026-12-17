@@ -8,6 +8,17 @@ export type AlumniActivityStatus =
 export type TracerModerationStatus = 'pending' | 'verified' | 'rejected';
 export type DomicileRegion = 'Bali' | 'Luar Bali' | 'Luar Negeri';
 
+export interface AlumniEducationRecord {
+  id: string;
+  level: string;
+  institution: string;
+  major: string;
+  admissionPath: string;
+  entryYear: number | null;
+  graduationYear: number | null;
+  isGraduated: boolean;
+}
+
 export interface AlumniTracerRecordLike {
   id: number;
   fullName: string;
@@ -25,6 +36,7 @@ export interface AlumniTracerRecordLike {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  educationHistoryJson?: string | null;
   domicileRegion: string;
   domicileCity: string;
   schoolRating: number;
@@ -56,6 +68,7 @@ export interface PublicAlumniDTO {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  educationHistory: AlumniEducationRecord[];
   domicileRegion: DomicileRegion;
   domicileCity: string;
   schoolRating: number;
@@ -151,11 +164,13 @@ export const ALUMNI_STATUS_OPTIONS: Array<{
 export const EDUCATION_LEVEL_OPTIONS = [
   'S1 / Sarjana',
   'D4 / Sarjana Terapan',
-  'D3 / Diploma',
-  'Kedinasan',
+  'D3 / Diploma 3',
+  'D2 / Diploma 2',
+  'D1 / Diploma 1',
   'S2 / Magister',
   'S3 / Doktor',
-  'Profesi (Dokter/Ners/dll)',
+  'Profesi (Dokter/Ners/PPG/dll)',
+  'Sekolah Kedinasan',
   'Kursus / Sertifikasi',
 ];
 
@@ -257,6 +272,90 @@ export function isSafeAlumniPhotoUrl(raw: unknown): boolean {
   return trimmed.startsWith('/uploads/') && !trimmed.includes('..');
 }
 
+export function sanitizeEducationHistory(raw: unknown): AlumniEducationRecord[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      list = [];
+    }
+  }
+  const maxYear = new Date().getFullYear() + 10;
+  const cleaned: AlumniEducationRecord[] = [];
+  for (let i = 0; i < list.length && cleaned.length < 10; i++) {
+    const item = list[i];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const institution = String(obj.institution || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!institution) continue;
+    const level = String(obj.level || 'S1 / Sarjana').trim().slice(0, 60) || 'S1 / Sarjana';
+    const major = String(obj.major || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const admissionPath = String(obj.admissionPath || '').trim().slice(0, 80);
+    const rawEntry = obj.entryYear !== undefined && obj.entryYear !== null && String(obj.entryYear).trim() !== ''
+      ? Number(obj.entryYear)
+      : null;
+    const entryYear =
+      rawEntry !== null && Number.isInteger(rawEntry) && rawEntry >= MIN_GRADUATION_YEAR && rawEntry <= maxYear
+        ? rawEntry
+        : null;
+    const rawGrad =
+      obj.graduationYear !== undefined && obj.graduationYear !== null && String(obj.graduationYear).trim() !== ''
+        ? Number(obj.graduationYear)
+        : null;
+    const graduationYear =
+      rawGrad !== null && Number.isInteger(rawGrad) && rawGrad >= MIN_GRADUATION_YEAR && rawGrad <= maxYear
+        ? rawGrad
+        : null;
+    const isGraduated = obj.isGraduated !== undefined ? Boolean(obj.isGraduated) : Boolean(graduationYear);
+    const id = String(obj.id || `edu-${i + 1}`).trim().slice(0, 40) || `edu-${i + 1}`;
+    cleaned.push({
+      id,
+      level,
+      institution,
+      major,
+      admissionPath,
+      entryYear,
+      graduationYear: isGraduated ? graduationYear : null,
+      isGraduated,
+    });
+  }
+  return cleaned;
+}
+
+export function parseEducationHistory(rawJson?: string | null): AlumniEducationRecord[] {
+  return sanitizeEducationHistory(rawJson);
+}
+
+export function serializeEducationHistory(raw: unknown): string {
+  const cleaned = sanitizeEducationHistory(raw);
+  return cleaned.length > 0 ? JSON.stringify(cleaned) : '';
+}
+
+export function getEducationShortLevel(level: string): string {
+  const s = String(level || '').trim();
+  if (!s) return 'Kuliah';
+  const beforeSlash = s.split('/')[0]?.trim();
+  return beforeSlash || s;
+}
+
+export function formatEducationHistorySummary(list: AlumniEducationRecord[]): string {
+  return list
+    .map((e) => {
+      const statusText = e.isGraduated
+        ? e.graduationYear
+          ? `Lulus ${e.graduationYear}`
+          : 'Lulus'
+        : 'Sedang Kuliah';
+      const detail = [e.major, statusText].filter(Boolean).join(', ');
+      return `${e.level} - ${e.institution}${detail ? ` (${detail})` : ''}`;
+    })
+    .join('; ');
+}
+
 function toIsoString(val: Date | string | null | undefined): string {
   if (!val) return '';
   if (val instanceof Date) return val.toISOString();
@@ -279,6 +378,7 @@ export function toPublicAlumniDTO(row: AlumniTracerRecordLike): PublicAlumniDTO 
     educationLevel: row.educationLevel || '',
     admissionPath: row.admissionPath || '',
     workSector: row.workSector || '',
+    educationHistory: parseEducationHistory(row.educationHistoryJson),
     domicileRegion: normalizeDomicileRegion(row.domicileRegion),
     domicileCity: row.domicileCity || '',
     schoolRating: Math.min(5, Math.max(1, Math.round(Number(row.schoolRating) || 5))),
@@ -322,6 +422,7 @@ export interface ValidatedTracerPayload {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  educationHistoryJson: string;
   domicileRegion: DomicileRegion;
   domicileCity: string;
   schoolRating: number;
@@ -399,6 +500,9 @@ export function validateTracerPayload(
   const educationLevel = String(rawBody.educationLevel || '').trim().slice(0, 80);
   const admissionPath = String(rawBody.admissionPath || '').trim().slice(0, 80);
   const workSector = String(rawBody.workSector || '').trim().slice(0, 80);
+  const educationHistoryJson = serializeEducationHistory(
+    rawBody.educationHistory !== undefined ? rawBody.educationHistory : rawBody.educationHistoryJson
+  );
   const domicileRegion = normalizeDomicileRegion(rawBody.domicileRegion);
   const domicileCity = String(rawBody.domicileCity || '').replace(/\s+/g, ' ').trim().slice(0, 100);
 
@@ -443,6 +547,7 @@ export function validateTracerPayload(
       educationLevel,
       admissionPath,
       workSector,
+      educationHistoryJson,
       domicileRegion,
       domicileCity,
       schoolRating,
@@ -510,15 +615,27 @@ export function buildTracerStats(
 
     ratingSum += Math.min(5, Math.max(1, Number(row.schoolRating) || 5));
 
-    if ((act === 'kuliah' || act === 'kuliah_bekerja') && row.institutionName?.trim()) {
-      const clean = row.institutionName.trim();
+    const seenCampusKeysForRow = new Set<string>();
+    const addCampus = (rawCampus?: string | null) => {
+      const clean = String(rawCampus || '').trim();
+      if (!clean) return;
       const key = clean.toLowerCase();
+      if (seenCampusKeysForRow.has(key)) return;
+      seenCampusKeysForRow.add(key);
       const prev = institutionMap.get(key);
       if (prev) {
         prev.count += 1;
       } else {
         institutionMap.set(key, { label: clean, count: 1 });
       }
+    };
+
+    if ((act === 'kuliah' || act === 'kuliah_bekerja') && row.institutionName?.trim()) {
+      addCampus(row.institutionName);
+    }
+    const eduHistory = parseEducationHistory(row.educationHistoryJson);
+    for (const edu of eduHistory) {
+      addCampus(edu.institution);
     }
 
     if (
