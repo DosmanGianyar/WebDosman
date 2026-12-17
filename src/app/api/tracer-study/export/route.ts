@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   const activityStatus = (searchParams.get('status') || '').trim().toLowerCase();
   const moderation = (searchParams.get('moderation') || '').trim().toLowerCase();
 
-  let rows = (await getAllAlumniForAdmin()).map(toAdminAlumniDTO);
+  let rows = (await getAllAlumniForAdmin()).map((row) => toAdminAlumniDTO(row));
   if (parsedYear) {
     rows = rows.filter((r) => r.graduationYear === parsedYear);
   }
@@ -61,7 +61,6 @@ export async function GET(req: Request) {
     'Saran untuk Sekolah',
     'Tampil di Direktori',
     'Status Moderasi',
-    'Kode Pembaruan',
     'Diverifikasi Oleh',
     'Tanggal Input',
   ];
@@ -93,7 +92,6 @@ export async function GET(req: Request) {
         r.suggestion,
         r.showInDirectory ? 'Ya' : 'Tidak',
         r.status === 'verified' ? 'Terverifikasi' : r.status === 'rejected' ? 'Ditolak' : 'Menunggu Verifikasi',
-        r.editCode,
         r.reviewedBy,
         r.createdAt ? new Date(r.createdAt).toLocaleDateString('id-ID') : '',
       ]

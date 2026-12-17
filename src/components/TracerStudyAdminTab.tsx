@@ -8,10 +8,13 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   GraduationCap,
   HelpCircle,
   KeyRound,
   Loader2,
+  Lock,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -65,6 +68,7 @@ interface HelpRequestDTO {
     graduationYear: number;
     phone: string;
     editCode: string;
+    hasEditCode?: boolean;
     status: string;
   } | null;
 }
@@ -106,6 +110,13 @@ export default function TracerStudyAdminTab() {
   const [shareYear, setShareYear] = useState<number>(currentYear);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCodeId, setCopiedCodeId] = useState<number | null>(null);
+
+  // Reveal edit code state (requires admin password)
+  const [revealedCodes, setRevealedCodes] = useState<Record<number, string>>({});
+  const [revealTarget, setRevealTarget] = useState<{ id: number; fullName: string } | null>(null);
+  const [revealPassword, setRevealPassword] = useState('');
+  const [revealing, setRevealing] = useState(false);
+  const [revealError, setRevealError] = useState('');
 
   // Add / Edit modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -182,7 +193,7 @@ export default function TracerStudyAdminTab() {
       if (q) {
         const hay = [
           item.fullName,
-          item.editCode,
+          revealedCodes[item.id] || '',
           item.institutionName,
           item.majorOrRole,
           ...(item.educationHistory || []).flatMap((e) => [e.level, e.institution, e.major]),
@@ -226,23 +237,71 @@ export default function TracerStudyAdminTab() {
     }
   };
 
-  const handleCopyEditCode = async (item: AdminAlumniDTO) => {
-    if (!item.editCode) return;
+  const openRevealModal = (target: { id: number; fullName: string }) => {
+    setRevealTarget(target);
+    setRevealPassword('');
+    setRevealError('');
+  };
+
+  const handleConfirmReveal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!revealTarget) return;
+    if (!revealPassword) {
+      setRevealError('Masukkan password admin Anda.');
+      return;
+    }
+    setRevealing(true);
+    setRevealError('');
     try {
-      await navigator.clipboard.writeText(item.editCode);
-      setCopiedCodeId(item.id);
-      showNotice(`Kode pembaruan ${item.fullName} (${item.editCode}) berhasil disalin.`);
+      const res = await fetch(`/api/tracer-study/${revealTarget.id}/reveal-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: revealPassword }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.editCode) {
+        setRevealError(json.error || 'Password admin salah atau gagal membuka kode.');
+        return;
+      }
+      const targetId = revealTarget.id;
+      const targetName = revealTarget.fullName;
+      setRevealedCodes((prev) => ({ ...prev, [targetId]: String(json.editCode) }));
+      setRevealTarget(null);
+      setRevealPassword('');
+      showNotice(`Kode pembaruan ${targetName} berhasil dibuka sementara.`);
+    } catch {
+      setRevealError('Gagal menghubungi server. Coba lagi.');
+    } finally {
+      setRevealing(false);
+    }
+  };
+
+  const hideRevealedCode = (id: number) => {
+    setRevealedCodes((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
+
+  const handleCopyEditCode = async (id: number, fullName: string, code: string) => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCodeId(id);
+      showNotice(`Kode pembaruan ${fullName} (${code}) berhasil disalin.`);
       setTimeout(() => {
-        setCopiedCodeId((prev) => (prev === item.id ? null : prev));
+        setCopiedCodeId((prev) => (prev === id ? null : prev));
       }, 2200);
     } catch {
-      alert(`Salin kode secara manual: ${item.editCode}`);
+      alert(`Salin kode secara manual: ${code}`);
     }
   };
 
   const handleRegenerateEditCode = async (item: AdminAlumniDTO) => {
-    const promptMsg = item.editCode
-      ? `Terbitkan kode pembaruan baru untuk "${item.fullName}"?\n\nKode lama (${item.editCode}) tidak akan berlaku lagi setelah direset.`
+    const hasExisting = Boolean(revealedCodes[item.id] || item.hasEditCode || item.editCode);
+    const promptMsg = hasExisting
+      ? `Terbitkan kode pembaruan baru untuk "${item.fullName}"?\n\nKode lama tidak akan berlaku lagi setelah direset.`
       : `Buatkan kode pembaruan data baru untuk "${item.fullName}"?`;
     if (!confirm(promptMsg)) return;
     setBusyId(item.id);
@@ -257,13 +316,18 @@ export default function TracerStudyAdminTab() {
         alert(json.error || 'Gagal menerbitkan kode pembaruan baru');
         return;
       }
+      const nextToken = String(json.editToken || json.item?.editCode || '').trim();
+      if (nextToken) {
+        setRevealedCodes((prev) => ({ ...prev, [item.id]: nextToken }));
+      }
       const updatedItem = json.item as AdminAlumniDTO | undefined;
       if (updatedItem) {
-        setItems((prev) => prev.map((row) => (row.id === updatedItem.id ? updatedItem : row)));
+        const sanitizedItem = { ...updatedItem, editCode: '', hasEditCode: true };
+        setItems((prev) => prev.map((row) => (row.id === updatedItem.id ? sanitizedItem : row)));
         if (editingItem?.id === updatedItem.id) {
-          setEditingItem(updatedItem);
+          setEditingItem(sanitizedItem);
         }
-        showNotice(`Kode pembaruan baru untuk ${item.fullName}: ${updatedItem.editCode}`);
+        showNotice(`Kode pembaruan baru untuk ${item.fullName}: ${nextToken}`);
       } else {
         await loadData();
       }
@@ -642,7 +706,13 @@ export default function TracerStudyAdminTab() {
                     const matchedItemFull = matched
                       ? items.find((i) => i.id === matched.id) || null
                       : null;
-                    const liveCode = matchedItemFull?.editCode || matched?.editCode || '';
+                    const liveCode = matched ? revealedCodes[matched.id] || '' : '';
+                    const hasMatchedCode = Boolean(
+                      liveCode ||
+                        matchedItemFull?.hasEditCode ||
+                        matched?.hasEditCode ||
+                        matched?.editCode
+                    );
                     const waSendCodeUrl =
                       req.phone && liveCode
                         ? buildWaReplyUrl(
@@ -708,9 +778,48 @@ export default function TracerStudyAdminTab() {
                                 Cocok: {matched.fullName} ({matched.graduationYear})
                               </div>
                               {liveCode ? (
-                                <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2 py-1 font-mono text-[11px] font-bold text-[#16163f]">
-                                  <KeyRound className="w-3 h-3 text-amber-700" />
-                                  <span>{liveCode}</span>
+                                <div className="space-y-1">
+                                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2 py-1 font-mono text-[11px] font-bold text-[#16163f]">
+                                    <KeyRound className="w-3 h-3 text-amber-700" />
+                                    <span>{liveCode}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleCopyEditCode(matched.id, matched.fullName, liveCode)
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-slate-700"
+                                    >
+                                      <Copy className="w-3 h-3" />
+                                      <span>Salin</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => hideRevealedCode(matched.id)}
+                                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-slate-600"
+                                    >
+                                      <EyeOff className="w-3 h-3" />
+                                      <span>Sembunyikan</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : hasMatchedCode ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 font-mono text-[11px] font-bold tracking-widest text-slate-600">
+                                    <Lock className="w-3 h-3 text-slate-500" />
+                                    <span>••••••••••••</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openRevealModal({ id: matched.id, fullName: matched.fullName })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 px-2 py-1 text-[11px] font-bold text-[#015F91]"
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                    <span>Lihat Kode</span>
+                                  </button>
                                 </div>
                               ) : matchedItemFull ? (
                                 <button
@@ -896,6 +1005,8 @@ export default function TracerStudyAdminTab() {
                     const waUrl = toWhatsappUrl(item.phone);
                     const isBusy = busyId === item.id;
                     const isCopied = copiedCodeId === item.id;
+                    const revealedCode = revealedCodes[item.id] || '';
+                    const hasCode = Boolean(revealedCode || item.hasEditCode || item.editCode);
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/70 transition-colors align-top">
                         <td className="py-3 px-3 text-center text-slate-400 font-semibold">
@@ -1002,16 +1113,18 @@ export default function TracerStudyAdminTab() {
                           <div className="text-slate-400">Rating: {item.schoolRating}/5</div>
                         </td>
                         <td className="py-3 px-3">
-                          {item.editCode ? (
+                          {revealedCode ? (
                             <div className="space-y-1.5">
                               <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 font-mono text-[11.5px] font-bold tracking-wide text-[#16163f]">
                                 <KeyRound className="w-3 h-3 text-amber-700 shrink-0" />
-                                <span>{item.editCode}</span>
+                                <span>{revealedCode}</span>
                               </div>
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => void handleCopyEditCode(item)}
+                                  onClick={() =>
+                                    void handleCopyEditCode(item.id, item.fullName, revealedCode)
+                                  }
                                   className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700"
                                 >
                                   {isCopied ? (
@@ -1020,6 +1133,45 @@ export default function TracerStudyAdminTab() {
                                     <Copy className="w-3 h-3" />
                                   )}
                                   <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => hideRevealedCode(item.id)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600"
+                                  title="Sembunyikan kode"
+                                >
+                                  <EyeOff className="w-3 h-3" />
+                                  <span>Sembunyi</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleRegenerateEditCode(item)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-800 disabled:opacity-50"
+                                  title="Terbitkan kode baru (kode lama akan nonaktif)"
+                                >
+                                  <RefreshCw className="w-3 h-3" />
+                                  <span>Reset</span>
+                                </button>
+                              </div>
+                            </div>
+                          ) : hasCode ? (
+                            <div className="space-y-1.5">
+                              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-[11.5px] font-bold tracking-widest text-slate-600">
+                                <Lock className="w-3 h-3 text-slate-500 shrink-0" />
+                                <span>••••••••••••</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openRevealModal({ id: item.id, fullName: item.fullName })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 px-2 py-1 text-[11px] font-bold text-[#015F91]"
+                                  title="Masukkan password admin untuk melihat kode"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>View</span>
                                 </button>
                                 <button
                                   type="button"
@@ -1127,6 +1279,8 @@ export default function TracerStudyAdminTab() {
                 const waUrl = toWhatsappUrl(item.phone);
                 const isBusy = busyId === item.id;
                 const isCopied = copiedCodeId === item.id;
+                const revealedCode = revealedCodes[item.id] || '';
+                const hasCode = Boolean(revealedCode || item.hasEditCode || item.editCode);
                 return (
                   <div
                     key={item.id}
@@ -1196,23 +1350,54 @@ export default function TracerStudyAdminTab() {
                       <div className="flex items-center gap-1.5 text-[11px]">
                         <KeyRound className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                         <span className="font-semibold text-amber-900">Kode:</span>
-                        {item.editCode ? (
-                          <span className="font-mono font-bold text-[#16163f]">{item.editCode}</span>
+                        {revealedCode ? (
+                          <span className="font-mono font-bold text-[#16163f]">{revealedCode}</span>
+                        ) : hasCode ? (
+                          <span className="font-mono font-bold tracking-widest text-slate-600">
+                            ••••••••••••
+                          </span>
                         ) : (
                           <span className="italic text-slate-500">Belum tersimpan</span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        {item.editCode && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {revealedCode ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyEditCode(item.id, item.fullName, revealedCode)
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => hideRevealedCode(item.id)}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600"
+                            >
+                              <EyeOff className="w-3 h-3" />
+                              <span>Sembunyi</span>
+                            </button>
+                          </>
+                        ) : hasCode ? (
                           <button
                             type="button"
-                            onClick={() => void handleCopyEditCode(item)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                            onClick={() =>
+                              openRevealModal({ id: item.id, fullName: item.fullName })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-white px-2 py-1 text-[11px] font-bold text-[#015F91]"
                           >
-                            {isCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                            <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
+                            <Eye className="w-3 h-3" />
+                            <span>View</span>
                           </button>
-                        )}
+                        ) : null}
                         <button
                           type="button"
                           disabled={isBusy}
@@ -1220,7 +1405,7 @@ export default function TracerStudyAdminTab() {
                           className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-[11px] font-bold text-amber-900 disabled:opacity-50"
                         >
                           <RefreshCw className="w-3 h-3" />
-                          <span>{item.editCode ? 'Reset' : 'Buat Kode'}</span>
+                          <span>{hasCode ? 'Reset' : 'Buat Kode'}</span>
                         </button>
                       </div>
                     </div>
@@ -1300,46 +1485,87 @@ export default function TracerStudyAdminTab() {
             </div>
 
             <form onSubmit={handleSaveModal} className="p-5 overflow-y-auto space-y-3.5 text-xs">
-              {editingItem && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 uppercase tracking-wide">
-                      <KeyRound className="w-3.5 h-3.5 text-amber-700" />
-                      <span>Kode Pembaruan Data Alumni</span>
+              {editingItem && (() => {
+                const modalRevealedCode = revealedCodes[editingItem.id] || '';
+                const modalHasCode = Boolean(
+                  modalRevealedCode || editingItem.hasEditCode || editingItem.editCode
+                );
+                return (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 uppercase tracking-wide">
+                        <KeyRound className="w-3.5 h-3.5 text-amber-700" />
+                        <span>Kode Pembaruan Data Alumni</span>
+                      </div>
+                      {modalRevealedCode ? (
+                        <div className="font-mono text-sm font-bold text-[#16163f]">
+                          {modalRevealedCode}
+                        </div>
+                      ) : modalHasCode ? (
+                        <div className="inline-flex items-center gap-1.5 font-mono text-sm font-bold tracking-widest text-slate-600">
+                          <Lock className="w-3.5 h-3.5 text-slate-500" />
+                          <span>••••••••••••</span>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] italic text-slate-500">
+                          Kode belum tersimpan (data dibuat sebelum pembaruan sistem)
+                        </div>
+                      )}
                     </div>
-                    {editingItem.editCode ? (
-                      <div className="font-mono text-sm font-bold text-[#16163f]">
-                        {editingItem.editCode}
-                      </div>
-                    ) : (
-                      <div className="text-[11px] italic text-slate-500">
-                        Kode belum tersimpan (data dibuat sebelum pembaruan sistem)
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {editingItem.editCode && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {modalRevealedCode ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyEditCode(
+                                editingItem.id,
+                                editingItem.fullName,
+                                modalRevealedCode
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Salin Kode</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => hideRevealedCode(editingItem.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600"
+                          >
+                            <EyeOff className="w-3.5 h-3.5" />
+                            <span>Sembunyikan</span>
+                          </button>
+                        </>
+                      ) : modalHasCode ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openRevealModal({
+                              id: editingItem.id,
+                              fullName: editingItem.fullName,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-2.5 py-1.5 text-[11px] font-bold text-[#015F91]"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View Kode</span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        onClick={() => void handleCopyEditCode(editingItem)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                        disabled={busyId === editingItem.id}
+                        onClick={() => void handleRegenerateEditCode(editingItem)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 disabled:opacity-50"
                       >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Salin Kode</span>
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>{modalHasCode ? 'Reset Kode' : 'Buat Kode Baru'}</span>
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busyId === editingItem.id}
-                      onClick={() => void handleRegenerateEditCode(editingItem)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 disabled:opacity-50"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>{editingItem.editCode ? 'Reset Kode' : 'Buat Kode Baru'}</span>
-                    </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
               {modalError && (
                 <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 font-semibold text-red-700">
                   {modalError}
@@ -1592,6 +1818,102 @@ export default function TracerStudyAdminTab() {
                   className="rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-bold px-5 py-2 disabled:opacity-60"
                 >
                   {savingModal ? 'Menyimpan...' : 'Simpan Data'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Verifikasi Password Admin untuk Melihat Kode */}
+      {revealTarget && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => {
+            if (!revealing) {
+              setRevealTarget(null);
+              setRevealPassword('');
+              setRevealError('');
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-[#015F91]" />
+                <h3 className="font-bold text-sm text-[#16163f]">
+                  Verifikasi Password Admin
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={revealing}
+                onClick={() => {
+                  setRevealTarget(null);
+                  setRevealPassword('');
+                  setRevealError('');
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmReveal} className="p-5 space-y-3.5 text-xs">
+              <p className="text-slate-600 leading-relaxed">
+                Untuk menjaga kerahasiaan data pribadi alumni, masukkan <strong>password akun Admin</strong> Anda
+                untuk menampilkan kode pembaruan milik <strong>{revealTarget.fullName}</strong>:
+              </p>
+
+              {revealError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-semibold text-red-700">
+                  {revealError}
+                </div>
+              )}
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Password Admin *
+                </label>
+                <input
+                  type="password"
+                  required
+                  autoFocus
+                  autoComplete="current-password"
+                  value={revealPassword}
+                  onChange={(e) => setRevealPassword(e.target.value)}
+                  placeholder="Masukkan password akun yang sedang login"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#058fd3] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={revealing}
+                  onClick={() => {
+                    setRevealTarget(null);
+                    setRevealPassword('');
+                    setRevealError('');
+                  }}
+                  className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={revealing}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-bold px-4 py-2 disabled:opacity-60"
+                >
+                  {revealing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                  <span>{revealing ? 'Memeriksa...' : 'Lihat Kode'}</span>
                 </button>
               </div>
             </form>

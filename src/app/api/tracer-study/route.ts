@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     }
 
     const allRows = await getAllAlumniForAdmin();
-    const items = allRows.map(toAdminAlumniDTO);
+    const items = allRows.map((row) => toAdminAlumniDTO(row));
     const counts = {
       total: items.length,
       pending: items.filter((i) => i.status === 'pending').length,

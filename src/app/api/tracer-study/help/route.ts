@@ -43,7 +43,8 @@ export async function GET() {
                 fullName: matched.fullName,
                 graduationYear: matched.graduationYear,
                 phone: matched.phone,
-                editCode: matched.editCode || '',
+                editCode: '',
+                hasEditCode: Boolean(String(matched.editCode || '').trim()),
                 status: matched.status,
               }
             : null,
@@ -82,7 +83,20 @@ export async function GET() {
             },
           })
         : [];
-    const matchedMap = new Map(matchedRows.map((m) => [m.id, m]));
+    const matchedMap = new Map(
+      matchedRows.map((m) => [
+        m.id,
+        {
+          id: m.id,
+          fullName: m.fullName,
+          graduationYear: m.graduationYear,
+          phone: m.phone,
+          editCode: '',
+          hasEditCode: Boolean(String(m.editCode || '').trim()),
+          status: m.status,
+        },
+      ])
+    );
 
     const items = rows.map((r) => ({
       id: r.id,

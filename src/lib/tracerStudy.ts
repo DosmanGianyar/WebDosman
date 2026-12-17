@@ -88,6 +88,7 @@ export interface AdminAlumniDTO extends PublicAlumniDTO {
   reviewedBy: string;
   reviewedAt: string | null;
   editCode: string;
+  hasEditCode: boolean;
   source: string;
   updatedAt: string;
 }
@@ -387,8 +388,12 @@ export function toPublicAlumniDTO(row: AlumniTracerRecordLike): PublicAlumniDTO 
   };
 }
 
-/** Menghasilkan DTO lengkap untuk Admin/BK (tanpa token hash). */
-export function toAdminAlumniDTO(row: AlumniTracerRecordLike): AdminAlumniDTO {
+/** Menghasilkan DTO lengkap untuk Admin/BK (tanpa token hash & kode disamarkan secara default). */
+export function toAdminAlumniDTO(
+  row: AlumniTracerRecordLike,
+  options?: { includeEditCode?: boolean }
+): AdminAlumniDTO {
+  const rawCode = String(row.editCode || '').trim();
   return {
     ...toPublicAlumniDTO(row),
     nisn: row.nisn || '',
@@ -400,7 +405,8 @@ export function toAdminAlumniDTO(row: AlumniTracerRecordLike): AdminAlumniDTO {
     reviewNote: row.reviewNote || '',
     reviewedBy: row.reviewedBy || '',
     reviewedAt: row.reviewedAt ? toIsoString(row.reviewedAt) : null,
-    editCode: row.editCode || '',
+    editCode: options?.includeEditCode ? rawCode : '',
+    hasEditCode: rawCode.length > 0,
     source: row.source || 'form',
     updatedAt: toIsoString(row.updatedAt),
   };

@@ -74,7 +74,10 @@ export async function PATCH(
         list[idx] = updated;
         store.alumniTracers = list;
         writeLocalStore(store);
-        return NextResponse.json({ item: toAdminAlumniDTO(updated), editToken: nextCode });
+        return NextResponse.json({
+          item: toAdminAlumniDTO(updated, { includeEditCode: true }),
+          editToken: nextCode,
+        });
       }
       if (isStatusOnlyModeration) {
         const nextStatus = normalizeModerationStatus(body.status);
@@ -152,7 +155,10 @@ export async function PATCH(
           editTokenHash: hashEditToken(nextCode),
         },
       });
-      return NextResponse.json({ item: toAdminAlumniDTO(updated), editToken: nextCode });
+      return NextResponse.json({
+        item: toAdminAlumniDTO(updated, { includeEditCode: true }),
+        editToken: nextCode,
+      });
     }
 
     if (isStatusOnlyModeration) {
