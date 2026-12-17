@@ -139,6 +139,39 @@ export interface LocalExtracurricularRecord {
   updatedAt: string;
 }
 
+export interface LocalAlumniTracerRecord {
+  id: number;
+  fullName: string;
+  alumniType: string;
+  graduationYear: number;
+  entryYear: number | null;
+  lastClass: string;
+  nisn: string;
+  phone: string;
+  email: string;
+  photoUrl: string;
+  currentStatus: string;
+  institutionName: string;
+  majorOrRole: string;
+  educationLevel: string;
+  admissionPath: string;
+  workSector: string;
+  domicileRegion: string;
+  domicileCity: string;
+  schoolRating: number;
+  testimonial: string;
+  suggestion: string;
+  showInDirectory: boolean;
+  status: string;
+  reviewNote: string;
+  reviewedBy: string;
+  reviewedAt: string | null;
+  editTokenHash: string;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LocalCmsStoreData {
   users: LocalUserRecord[];
   sessions: LocalSessionRecord[];
@@ -149,6 +182,7 @@ export interface LocalCmsStoreData {
   subscribers: LocalSubscriberRecord[];
   staffProfiles?: LocalStaffRecord[];
   extracurriculars?: LocalExtracurricularRecord[];
+  alumniTracers?: LocalAlumniTracerRecord[];
   nextIds: {
     user: number;
     post: number;
@@ -156,6 +190,7 @@ export interface LocalCmsStoreData {
     subscriber: number;
     staff?: number;
     extracurricular?: number;
+    alumniTracer?: number;
   };
 }
 
@@ -307,6 +342,7 @@ export function readLocalStore(): LocalCmsStoreData {
     const subscribers = Array.isArray(parsed.subscribers) ? parsed.subscribers : [];
     const staffProfiles = Array.isArray(parsed.staffProfiles) ? parsed.staffProfiles : [];
     const extracurriculars = Array.isArray(parsed.extracurriculars) ? parsed.extracurriculars : [];
+    const alumniTracers = Array.isArray(parsed.alumniTracers) ? parsed.alumniTracers : [];
 
     return {
       users,
@@ -318,6 +354,7 @@ export function readLocalStore(): LocalCmsStoreData {
       subscribers,
       staffProfiles,
       extracurriculars,
+      alumniTracers,
       nextIds: {
         user: parsed.nextIds?.user ?? Math.max(2, ...users.map((u) => u.id + 1)),
         post: parsed.nextIds?.post ?? Math.max(1, ...posts.map((p) => p.id + 1)),
@@ -329,6 +366,9 @@ export function readLocalStore(): LocalCmsStoreData {
         extracurricular:
           parsed.nextIds?.extracurricular ??
           Math.max(1, ...extracurriculars.map((e) => e.id + 1)),
+        alumniTracer:
+          parsed.nextIds?.alumniTracer ??
+          Math.max(1, ...alumniTracers.map((a) => a.id + 1)),
       },
     };
   } catch {

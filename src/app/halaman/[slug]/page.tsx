@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
@@ -75,6 +75,9 @@ export default async function StaticPageView({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (slug === 'tracer-study') {
+    redirect('/tracer-study');
+  }
   if (NON_NAVIGABLE_PARENT_SLUGS.has(slug)) {
     notFound();
   }

@@ -1,0 +1,907 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  Edit3,
+  ExternalLink,
+  GraduationCap,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react';
+import {
+  ADMISSION_PATH_OPTIONS,
+  ALUMNI_STATUS_OPTIONS,
+  DOMICILE_REGION_OPTIONS,
+  EDUCATION_LEVEL_OPTIONS,
+  MIN_GRADUATION_YEAR,
+  WORK_SECTOR_OPTIONS,
+  getStatusShortLabel,
+  toWhatsappUrl,
+  type AdminAlumniDTO,
+  type AlumniActivityStatus,
+  type AlumniType,
+  type DomicileRegion,
+  type TracerModerationStatus,
+} from '@/lib/tracerStudy';
+
+interface CountsSummary {
+  total: number;
+  pending: number;
+  verified: number;
+  rejected: number;
+}
+
+export default function TracerStudyAdminTab() {
+  const currentYear = new Date().getFullYear();
+  const [items, setItems] = useState<AdminAlumniDTO[]>([]);
+  const [counts, setCounts] = useState<CountsSummary>({
+    total: 0,
+    pending: 0,
+    verified: 0,
+    rejected: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
+
+  // Filters
+  const [modFilter, setModFilter] = useState<'semua' | TracerModerationStatus>('semua');
+  const [yearFilter, setYearFilter] = useState<string>('');
+  const [activityFilter, setActivityFilter] = useState<string>('semua');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [shareYear, setShareYear] = useState<number>(currentYear);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Add / Edit modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<AdminAlumniDTO | null>(null);
+  const [savingModal, setSavingModal] = useState(false);
+  const [modalError, setModalError] = useState('');
+
+  const [fFullName, setFFullName] = useState('');
+  const [fAlumniType, setFAlumniType] = useState<AlumniType>('lulus');
+  const [fGraduationYear, setFGraduationYear] = useState<number>(currentYear);
+  const [fEntryYear, setFEntryYear] = useState('');
+  const [fLastClass, setFLastClass] = useState('');
+  const [fPhone, setFPhone] = useState('');
+  const [fEmail, setFEmail] = useState('');
+  const [fNisn, setFNisn] = useState('');
+  const [fCurrentStatus, setFCurrentStatus] = useState<AlumniActivityStatus>('kuliah');
+  const [fInstitutionName, setFInstitutionName] = useState('');
+  const [fMajorOrRole, setFMajorOrRole] = useState('');
+  const [fEducationLevel, setFEducationLevel] = useState('S1 / Sarjana');
+  const [fAdmissionPath, setFAdmissionPath] = useState('');
+  const [fWorkSector, setFWorkSector] = useState('');
+  const [fDomicileRegion, setFDomicileRegion] = useState<DomicileRegion>('Bali');
+  const [fDomicileCity, setFDomicileCity] = useState('');
+  const [fSchoolRating, setFSchoolRating] = useState<number>(5);
+  const [fTestimonial, setFTestimonial] = useState('');
+  const [fSuggestion, setFSuggestion] = useState('');
+  const [fShowInDirectory, setFShowInDirectory] = useState(true);
+  const [fModStatus, setFModStatus] = useState<TracerModerationStatus>('verified');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/tracer-study?admin=1', { cache: 'no-store' });
+      const json = await res.json();
+      if (res.ok) {
+        setItems(Array.isArray(json.items) ? json.items : []);
+        if (json.counts) setCounts(json.counts);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(''), 3500);
+  };
+
+  const availableYears = useMemo(() => {
+    const set = new Set<number>();
+    for (const item of items) set.add(item.graduationYear);
+    return Array.from(set).sort((a, b) => b - a);
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      if (modFilter !== 'semua' && item.status !== modFilter) return false;
+      if (yearFilter && String(item.graduationYear) !== yearFilter) return false;
+      if (activityFilter !== 'semua' && item.currentStatus !== activityFilter) return false;
+      if (q) {
+        const hay = [
+          item.fullName,
+          item.institutionName,
+          item.majorOrRole,
+          item.phone,
+          item.email,
+          item.lastClass,
+          item.domicileCity,
+          String(item.graduationYear),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [items, modFilter, yearFilter, activityFilter, searchQuery]);
+
+  const handleModerate = async (item: AdminAlumniDTO, status: TracerModerationStatus) => {
+    setBusyId(item.id);
+    try {
+      const res = await fetch(`/api/tracer-study/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        alert(json.error || 'Gagal memperbarui status alumni');
+        return;
+      }
+      await loadData();
+      showNotice(
+        status === 'verified'
+          ? `Data ${item.fullName} diverifikasi dan tayang di statistik.`
+          : status === 'rejected'
+            ? `Data ${item.fullName} ditandai ditolak.`
+            : `Data ${item.fullName} dikembalikan ke antrean verifikasi.`
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (item: AdminAlumniDTO) => {
+    if (!confirm(`Hapus permanen data tracer study milik "${item.fullName}"?`)) return;
+    setBusyId(item.id);
+    try {
+      const res = await fetch(`/api/tracer-study/${item.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        alert(json.error || 'Gagal menghapus data alumni');
+        return;
+      }
+      await loadData();
+      showNotice(`Data ${item.fullName} berhasil dihapus.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openAddModal = () => {
+    setEditingItem(null);
+    setModalError('');
+    setFFullName('');
+    setFAlumniType('lulus');
+    setFGraduationYear(currentYear);
+    setFEntryYear(String(currentYear - 3));
+    setFLastClass('');
+    setFPhone('');
+    setFEmail('');
+    setFNisn('');
+    setFCurrentStatus('kuliah');
+    setFInstitutionName('');
+    setFMajorOrRole('');
+    setFEducationLevel('S1 / Sarjana');
+    setFAdmissionPath('');
+    setFWorkSector('');
+    setFDomicileRegion('Bali');
+    setFDomicileCity('');
+    setFSchoolRating(5);
+    setFTestimonial('');
+    setFSuggestion('');
+    setFShowInDirectory(true);
+    setFModStatus('verified');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (item: AdminAlumniDTO) => {
+    setEditingItem(item);
+    setModalError('');
+    setFFullName(item.fullName);
+    setFAlumniType(item.alumniType);
+    setFGraduationYear(item.graduationYear);
+    setFEntryYear(item.entryYear ? String(item.entryYear) : '');
+    setFLastClass(item.lastClass);
+    setFPhone(item.phone);
+    setFEmail(item.email);
+    setFNisn(item.nisn);
+    setFCurrentStatus(item.currentStatus);
+    setFInstitutionName(item.institutionName);
+    setFMajorOrRole(item.majorOrRole);
+    setFEducationLevel(item.educationLevel);
+    setFAdmissionPath(item.admissionPath);
+    setFWorkSector(item.workSector);
+    setFDomicileRegion(item.domicileRegion);
+    setFDomicileCity(item.domicileCity);
+    setFSchoolRating(item.schoolRating);
+    setFTestimonial(item.testimonial);
+    setFSuggestion(item.suggestion);
+    setFShowInDirectory(item.showInDirectory);
+    setFModStatus(item.status);
+    setModalOpen(true);
+  };
+
+  const handleSaveModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError('');
+    setSavingModal(true);
+    try {
+      const payload = {
+        fullName: fFullName.trim(),
+        alumniType: fAlumniType,
+        graduationYear: fGraduationYear,
+        entryYear: fEntryYear.trim() ? Number(fEntryYear.trim()) : null,
+        lastClass: fLastClass.trim(),
+        phone: fPhone.trim(),
+        email: fEmail.trim(),
+        nisn: fNisn.trim(),
+        currentStatus: fCurrentStatus,
+        institutionName: fInstitutionName.trim(),
+        majorOrRole: fMajorOrRole.trim(),
+        educationLevel: fEducationLevel,
+        admissionPath: fAdmissionPath,
+        workSector: fWorkSector,
+        domicileRegion: fDomicileRegion,
+        domicileCity: fDomicileCity.trim(),
+        schoolRating: fSchoolRating,
+        testimonial: fTestimonial.trim(),
+        suggestion: fSuggestion.trim(),
+        showInDirectory: fShowInDirectory,
+        status: fModStatus,
+      };
+      const res = await fetch(
+        editingItem ? `/api/tracer-study/${editingItem.id}` : '/api/tracer-study',
+        {
+          method: editingItem ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setModalError(json.error || 'Gagal menyimpan data alumni.');
+        return;
+      }
+      setModalOpen(false);
+      await loadData();
+      showNotice(editingItem ? 'Data alumni diperbarui.' : 'Data alumni baru ditambahkan.');
+    } catch {
+      setModalError('Kesalahan jaringan saat menyimpan data.');
+    } finally {
+      setSavingModal(false);
+    }
+  };
+
+  const exportUrl = useMemo(() => {
+    const qs = new URLSearchParams();
+    if (yearFilter) qs.set('year', yearFilter);
+    if (activityFilter !== 'semua') qs.set('status', activityFilter);
+    if (modFilter !== 'semua') qs.set('moderation', modFilter);
+    const query = qs.toString();
+    return `/api/tracer-study/export${query ? `?${query}` : ''}`;
+  }, [yearFilter, activityFilter, modFilter]);
+
+  const formShareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/tracer-study?tab=form&tahun=${shareYear}`
+      : `https://sman1-gianyar.sch.id/tracer-study?tab=form&tahun=${shareYear}`;
+
+  const yearOptions = useMemo(() => {
+    const arr: number[] = [];
+    for (let y = currentYear + 1; y >= MIN_GRADUATION_YEAR; y--) arr.push(y);
+    return arr;
+  }, [currentYear]);
+
+  return (
+    <div className="space-y-5">
+      {notice && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800">
+          {notice}
+        </div>
+      )}
+
+      {/* Header & Summary */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#058fd3] flex items-center justify-center">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-base sm:text-lg text-[#16163f]">
+                Kelola Tracer Study Alumni
+              </h2>
+              <p className="text-xs text-slate-500">
+                Verifikasi ajuan alumni, kelola direktori publik, dan ekspor rekap Excel (.csv) untuk Guru BK &amp; akreditasi.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/tracer-study"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Buka /tracer-study</span>
+            </a>
+            <a
+              href={exportUrl}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-bold transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Excel (.csv)</span>
+            </a>
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white px-3.5 py-2 text-xs font-bold transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tambah Manual</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="text-[11px] font-semibold text-slate-500">Total Masuk</div>
+            <div className="text-xl font-extrabold text-[#16163f] mt-0.5">{counts.total}</div>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <div className="text-[11px] font-semibold text-amber-800">Menunggu Verifikasi</div>
+            <div className="text-xl font-extrabold text-amber-900 mt-0.5">{counts.pending}</div>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <div className="text-[11px] font-semibold text-emerald-800">Terverifikasi</div>
+            <div className="text-xl font-extrabold text-emerald-900 mt-0.5">{counts.verified}</div>
+          </div>
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+            <div className="text-[11px] font-semibold text-rose-800">Ditolak</div>
+            <div className="text-xl font-extrabold text-rose-900 mt-0.5">{counts.rejected}</div>
+          </div>
+        </div>
+
+        {/* Share link per tahun */}
+        <div className="rounded-xl border border-sky-200 bg-[#F4F9FF] p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-700">
+            <strong className="text-[#16163f]">Bagikan Link Form ke Grup WA Angkatan:</strong> pilih tahun lulus agar form otomatis terisi.
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={shareYear}
+              onChange={(e) => setShareYear(Number(e.target.value))}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+            >
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  Lulusan {y}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(formShareUrl);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 2500);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{copiedLink ? 'Tersalin!' : `Salin Link (?tahun=${shareYear})`}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters & List */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama, kampus/instansi, WA, email, atau kota..."
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm"
+            />
+          </div>
+          <select
+            value={modFilter}
+            onChange={(e) => setModFilter(e.target.value as 'semua' | TracerModerationStatus)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+          >
+            <option value="semua">Semua Status Moderasi</option>
+            <option value="pending">Menunggu Verifikasi</option>
+            <option value="verified">Terverifikasi</option>
+            <option value="rejected">Ditolak</option>
+          </select>
+          <select
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+          >
+            <option value="">Semua Tahun Lulus</option>
+            {availableYears.map((y) => (
+              <option key={y} value={String(y)}>
+                Lulusan {y}
+              </option>
+            ))}
+          </select>
+          <select
+            value={activityFilter}
+            onChange={(e) => setActivityFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+          >
+            <option value="semua">Semua Aktivitas</option>
+            {ALUMNI_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Memuat data tracer study...</span>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="py-10 text-center text-sm text-slate-500">
+            Belum ada data tracer study yang cocok dengan filter saat ini.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredItems.map((item) => {
+              const waUrl = toWhatsappUrl(item.phone);
+              const isBusy = busyId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-slate-200 p-4 hover:border-slate-300 transition space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-sm sm:text-base text-[#16163f]">
+                          {item.fullName}
+                        </h3>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                          {item.alumniType === 'pindah'
+                            ? `Angkatan ${item.graduationYear} (Pindah)`
+                            : `Lulusan ${item.graduationYear}`}
+                        </span>
+                        {item.lastClass && (
+                          <span className="text-xs text-slate-500">{item.lastClass}</span>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                            item.status === 'verified'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : item.status === 'rejected'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {item.status === 'verified'
+                            ? 'Terverifikasi'
+                            : item.status === 'rejected'
+                              ? 'Ditolak'
+                              : 'Menunggu Verifikasi'}
+                        </span>
+                        {!item.showInDirectory && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                            Privat (Statistik saja)
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-xs text-slate-700 font-medium">
+                        <span className="font-bold text-[#015F91]">
+                          {getStatusShortLabel(item.currentStatus)}
+                        </span>
+                        {item.institutionName ? ` · ${item.institutionName}` : ''}
+                        {item.majorOrRole ? ` (${item.majorOrRole})` : ''}
+                        {item.domicileCity ? ` · ${item.domicileCity}` : ''}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                        {item.phone && (
+                          <span>
+                            WA:{' '}
+                            {waUrl ? (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-semibold text-emerald-700 hover:underline"
+                              >
+                                {item.phone}
+                              </a>
+                            ) : (
+                              item.phone
+                            )}
+                          </span>
+                        )}
+                        {item.email && <span>Email: {item.email}</span>}
+                        {item.nisn && <span>NISN: {item.nisn}</span>}
+                        <span>Rating: {item.schoolRating}/5</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {item.status !== 'verified' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleModerate(item, 'verified')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Verifikasi</span>
+                        </button>
+                      )}
+                      {item.status !== 'rejected' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleModerate(item, 'rejected')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Tolak</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openEditModal(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDelete(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:bg-red-50 text-red-600 px-2.5 py-1.5 text-xs font-semibold"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {(item.testimonial || item.suggestion) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+                      {item.testimonial && (
+                        <div>
+                          <strong className="text-slate-600">Testimoni:</strong>{' '}
+                          <span className="text-slate-600 italic">{item.testimonial}</span>
+                        </div>
+                      )}
+                      {item.suggestion && (
+                        <div>
+                          <strong className="text-slate-600">Saran Internal:</strong>{' '}
+                          <span className="text-slate-600">{item.suggestion}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h3 className="font-bold text-base text-[#16163f]">
+                {editingItem ? `Edit Data: ${editingItem.fullName}` : 'Tambah Data Alumni Manual'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveModal} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+              {modalError && (
+                <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 font-semibold text-red-700">
+                  {modalError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+                  <input
+                    type="text"
+                    required
+                    value={fFullName}
+                    onChange={(e) => setFFullName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Status Alumni</label>
+                  <select
+                    value={fAlumniType}
+                    onChange={(e) => setFAlumniType(e.target.value as AlumniType)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="lulus">Lulusan SMAN 1 Gianyar</option>
+                    <option value="pindah">Pernah Bersekolah / Pindah Keluar</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Tahun Lulus *</label>
+                  <select
+                    value={fGraduationYear}
+                    onChange={(e) => setFGraduationYear(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    {yearOptions.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Tahun Masuk</label>
+                  <input
+                    type="number"
+                    value={fEntryYear}
+                    onChange={(e) => setFEntryYear(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Kelas Terakhir</label>
+                  <input
+                    type="text"
+                    value={fLastClass}
+                    onChange={(e) => setFLastClass(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">No. WhatsApp</label>
+                  <input
+                    type="text"
+                    value={fPhone}
+                    onChange={(e) => setFPhone(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={fEmail}
+                    onChange={(e) => setFEmail(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">NISN</label>
+                  <input
+                    type="text"
+                    value={fNisn}
+                    onChange={(e) => setFNisn(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Aktivitas Saat Ini</label>
+                  <select
+                    value={fCurrentStatus}
+                    onChange={(e) => setFCurrentStatus(e.target.value as AlumniActivityStatus)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    {ALUMNI_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Kampus / Perusahaan / Usaha
+                  </label>
+                  <input
+                    type="text"
+                    value={fInstitutionName}
+                    onChange={(e) => setFInstitutionName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Prodi / Jabatan</label>
+                  <input
+                    type="text"
+                    value={fMajorOrRole}
+                    onChange={(e) => setFMajorOrRole(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Jenjang</label>
+                  <select
+                    value={fEducationLevel}
+                    onChange={(e) => setFEducationLevel(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="">-</option>
+                    {EDUCATION_LEVEL_OPTIONS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Jalur Masuk</label>
+                  <select
+                    value={fAdmissionPath}
+                    onChange={(e) => setFAdmissionPath(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="">-</option>
+                    {ADMISSION_PATH_OPTIONS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Bidang Pekerjaan</label>
+                  <select
+                    value={fWorkSector}
+                    onChange={(e) => setFWorkSector(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="">-</option>
+                    {WORK_SECTOR_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Wilayah</label>
+                  <select
+                    value={fDomicileRegion}
+                    onChange={(e) => setFDomicileRegion(e.target.value as DomicileRegion)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    {DOMICILE_REGION_OPTIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Kota Domisili</label>
+                  <input
+                    type="text"
+                    value={fDomicileCity}
+                    onChange={(e) => setFDomicileCity(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Status Moderasi</label>
+                  <select
+                    value={fModStatus}
+                    onChange={(e) => setFModStatus(e.target.value as TracerModerationStatus)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="verified">Terverifikasi</option>
+                    <option value="pending">Menunggu Verifikasi</option>
+                    <option value="rejected">Ditolak</option>
+                  </select>
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={fShowInDirectory}
+                      onChange={(e) => setFShowInDirectory(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>Tampilkan di Direktori Alumni Publik</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingModal}
+                  className="rounded-lg bg-[#058fd3] hover:bg-[#16163f] text-white font-bold px-5 py-2 disabled:opacity-60"
+                >
+                  {savingModal ? 'Menyimpan...' : 'Simpan Data'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -34,6 +34,7 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
     { label: 'Galeri Dokumentasi', href: '/galeri' },
     { label: 'Pusat Unduhan & SPMB', href: '/unduhan' },
     { label: 'Sebaran Lulusan PTN', href: '/sebaran-ptn' },
+    { label: 'Tracer Study Alumni', href: '/tracer-study' },
   ];
 
   return (

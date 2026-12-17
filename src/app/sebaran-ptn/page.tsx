@@ -53,6 +53,27 @@ export default async function SebaranPtnPage() {
             </div>
 
             <PtnStatsClient records={records} />
+
+            <div className="mt-4 rounded-2xl border border-sky-200 bg-gradient-to-r from-[#F4F9FF] via-white to-amber-50/60 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-brand-blue-dark">
+                  Jejak Alumni SMAN 1 Gianyar
+                </p>
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-brand-night">
+                  Sudah Lulus dari DOSMAN? Isi Tracer Study Alumni!
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Bantu adik kelas dan sekolah memetakan jejak studi, karier, dan wirausaha alumni lintas tahun lulus (kurang dari 2 menit tanpa login).
+                </p>
+              </div>
+              <Link
+                href="/tracer-study"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-night hover:bg-brand-blue-dark text-white font-bold text-xs sm:text-sm px-5 py-3 shrink-0 transition-colors"
+              >
+                <GraduationCap className="w-4 h-4 text-brand-gold-light" />
+                <span>Buka Tracer Study Alumni</span>
+              </Link>
+            </div>
           </div>
         </div>
       </main>
