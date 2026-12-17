@@ -8,6 +8,12 @@ import { requireAdmin } from '@/lib/auth';
 import { canManageGlobalAdmin } from '@/lib/roles';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { buildSimakApiUrl } from '@/lib/simak';
+import { parseExtraOrg } from '@/lib/studentOrg';
+import {
+  normalizeStudentPhotoNameKey,
+  resolveStudentPhotoWithManualPriority,
+  type SimakStudentPhotoRef,
+} from '@/lib/simakStudentPhotos';
 
 interface SimakExtraItem {
   external_id: string;
@@ -22,7 +28,112 @@ interface SimakExtraItem {
 
 interface SimakExtraPayload {
   extracurriculars: SimakExtraItem[];
+  student_photos?: SimakStudentPhotoRef[];
   synced_at?: string;
+}
+
+async function syncExtraStructurePhotos(params: {
+  extra: {
+    id?: number;
+    name: string;
+    description?: string | null;
+    pembinaNames?: string | null;
+    ketuaName?: string | null;
+    logoUrl?: string | null;
+    structureJson?: string | null;
+  };
+  studentPhotoMap: Map<string, SimakStudentPhotoRef>;
+  memoryCache: Map<string, string | null>;
+}): Promise<{ structureJson: string | undefined; updatedCount: number }> {
+  const { extra, studentPhotoMap, memoryCache } = params;
+  if (studentPhotoMap.size === 0) {
+    return { structureJson: undefined, updatedCount: 0 };
+  }
+
+  const hasExistingStructure = Boolean(String(extra.structureJson || '').trim());
+  const ketuaKey = normalizeStudentPhotoNameKey(extra.ketuaName);
+  if (!hasExistingStructure && (!ketuaKey || !studentPhotoMap.has(ketuaKey))) {
+    return { structureJson: undefined, updatedCount: 0 };
+  }
+
+  const parsed = parseExtraOrg({
+    id: extra.id ?? 0,
+    name: extra.name,
+    description: extra.description || '',
+    pembinaNames: extra.pembinaNames || '',
+    ketuaName: extra.ketuaName || '',
+    logoUrl: extra.logoUrl || '',
+    structureJson: extra.structureJson || '',
+  });
+
+  let updatedCount = 0;
+
+  for (const exec of parsed.executives) {
+    const key = normalizeStudentPhotoNameKey(exec.name);
+    const ref = key ? studentPhotoMap.get(key) || null : null;
+    if (!ref) continue;
+    const nextPhoto = await resolveStudentPhotoWithManualPriority({
+      existingPhotoUrl: exec.photoUrl,
+      simakPhoto: ref,
+      memoryCache,
+    });
+    if (nextPhoto !== (exec.photoUrl || '')) {
+      exec.photoUrl = nextPhoto;
+      updatedCount++;
+    }
+  }
+
+  for (const div of parsed.divisions) {
+    const coordKey = normalizeStudentPhotoNameKey(div.coordinatorName);
+    const coordRef = coordKey ? studentPhotoMap.get(coordKey) || null : null;
+    if (coordRef) {
+      const nextCoordPhoto = await resolveStudentPhotoWithManualPriority({
+        existingPhotoUrl: div.coordinatorPhoto,
+        simakPhoto: coordRef,
+        memoryCache,
+      });
+      if (nextCoordPhoto !== (div.coordinatorPhoto || '')) {
+        div.coordinatorPhoto = nextCoordPhoto;
+        updatedCount++;
+      }
+    }
+
+    for (const m of div.members || []) {
+      const mKey = normalizeStudentPhotoNameKey(m.name);
+      const mRef = mKey ? studentPhotoMap.get(mKey) || null : null;
+      if (!mRef) continue;
+      const nextMemberPhoto = await resolveStudentPhotoWithManualPriority({
+        existingPhotoUrl: m.photoUrl,
+        simakPhoto: mRef,
+        memoryCache,
+      });
+      if (nextMemberPhoto !== (m.photoUrl || '')) {
+        m.photoUrl = nextMemberPhoto;
+        updatedCount++;
+      }
+    }
+  }
+
+  for (const rm of parsed.rosterMembers || []) {
+    const rKey = normalizeStudentPhotoNameKey(rm.name);
+    const rRef = rKey ? studentPhotoMap.get(rKey) || null : null;
+    if (!rRef) continue;
+    const nextRosterPhoto = await resolveStudentPhotoWithManualPriority({
+      existingPhotoUrl: rm.photoUrl,
+      simakPhoto: rRef,
+      memoryCache,
+    });
+    if (nextRosterPhoto !== (rm.photoUrl || '')) {
+      rm.photoUrl = nextRosterPhoto;
+      updatedCount++;
+    }
+  }
+
+  if (updatedCount === 0) {
+    return { structureJson: undefined, updatedCount: 0 };
+  }
+
+  return { structureJson: JSON.stringify(parsed), updatedCount };
 }
 
 const MAX_ATTEMPTS = 3;
@@ -164,6 +275,18 @@ export async function POST() {
     let updated = 0;
     let deactivated = 0;
     let logosUpdated = 0;
+    let studentPhotosUpdated = 0;
+
+    const studentPhotoMap = new Map<string, SimakStudentPhotoRef>();
+    if (Array.isArray(body.student_photos)) {
+      for (const sp of body.student_photos) {
+        const key = normalizeStudentPhotoNameKey(sp?.name);
+        if (key && sp?.external_id && sp?.photo_url) {
+          studentPhotoMap.set(key, sp);
+        }
+      }
+    }
+    const studentPhotoCache = new Map<string, string | null>();
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -285,34 +408,74 @@ export async function POST() {
       }
 
       if (existing) {
+        const nextName = item.name.trim();
+        const nextDesc = String(item.description || '').trim() || existing.description;
+        const nextPembina = String(item.pembina_names || '').trim();
+        const nextKetua = String(item.ketua_name || '').trim();
+        const photoSync = await syncExtraStructurePhotos({
+          extra: {
+            id: existing.id,
+            name: nextName,
+            description: nextDesc,
+            pembinaNames: nextPembina,
+            ketuaName: nextKetua,
+            logoUrl: nextLogoUrl,
+            structureJson: existing.structureJson,
+          },
+          studentPhotoMap,
+          memoryCache: studentPhotoCache,
+        });
+        studentPhotosUpdated += photoSync.updatedCount;
+
         await prisma.extracurricularItem.update({
           where: { id: existing.id },
           data: {
-            name: item.name.trim(),
-            description: String(item.description || '').trim() || existing.description,
-            pembinaNames: String(item.pembina_names || '').trim(),
-            ketuaName: String(item.ketua_name || '').trim(),
+            name: nextName,
+            description: nextDesc,
+            pembinaNames: nextPembina,
+            ketuaName: nextKetua,
             logoUrl: nextLogoUrl,
             simakLogoKey: nextLogoKey,
             simakId: extId,
             isActive: item.is_active !== false,
             lastSyncedAt: syncedAt,
+            ...(photoSync.structureJson ? { structureJson: photoSync.structureJson } : {}),
           },
         });
         updated++;
       } else {
+        const nextName = item.name.trim();
+        const nextDesc = String(item.description || '').trim();
+        const nextPembina = String(item.pembina_names || '').trim();
+        const nextKetua = String(item.ketua_name || '').trim();
+        const photoSync = await syncExtraStructurePhotos({
+          extra: {
+            id: 0,
+            name: nextName,
+            description: nextDesc,
+            pembinaNames: nextPembina,
+            ketuaName: nextKetua,
+            logoUrl: nextLogoUrl,
+            structureJson: '',
+          },
+          studentPhotoMap,
+          memoryCache: studentPhotoCache,
+        });
+        studentPhotosUpdated += photoSync.updatedCount;
+
         await prisma.extracurricularItem.create({
           data: {
-            name: item.name.trim(),
-            description: String(item.description || '').trim(),
-            pembinaNames: String(item.pembina_names || '').trim(),
-            ketuaName: String(item.ketua_name || '').trim(),
+            name: nextName,
+            description: nextDesc,
+            pembinaNames: nextPembina,
+            ketuaName: nextKetua,
             logoUrl: nextLogoUrl,
             simakLogoKey: nextLogoKey,
             simakId: extId,
             isActive: item.is_active !== false,
             lastSyncedAt: syncedAt,
             sortOrder: 0,
+            ...(photoSync.structureJson ? { structureJson: photoSync.structureJson } : {}),
           },
         });
         created++;
@@ -334,6 +497,7 @@ export async function POST() {
       updated,
       deactivated,
       logosUpdated,
+      studentPhotosUpdated,
       totalSimak: list.length,
       syncedAt: body.synced_at || syncedAt.toISOString(),
     });

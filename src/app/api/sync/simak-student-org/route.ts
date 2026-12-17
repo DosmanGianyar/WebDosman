@@ -7,6 +7,10 @@ import { getSiteSettings } from '@/lib/data';
 import { buildSimakApiUrl } from '@/lib/simak';
 import { normalizeStaffName } from '@/lib/staff';
 import {
+  isManualWebPhoto,
+  resolveStudentPhotoWithManualPriority,
+} from '@/lib/simakStudentPhotos';
+import {
   createStudentOrgArchiveEntry,
   hasFilledStudentOrgMembers,
   parseStudentOrg,
@@ -34,6 +38,8 @@ interface SimakOrgMember {
   position?: string;
   division?: string;
   period?: string;
+  photo_key?: string | null;
+  photo_url?: string | null;
 }
 
 interface SimakStudentOrgPayload {
@@ -167,16 +173,27 @@ export async function POST(req: Request) {
     const settings = await getSiteSettings();
     const existing = parseStudentOrg(settings[settingKey], orgType);
 
-    // Kumpulkan foto yang sudah pernah diunggah manual agar tidak hilang saat sinkron
+    // Kumpulkan foto yang sudah ada di Web (prioritaskan foto manual yang diunggah lewat Web)
     const photoByName = new Map<string, string>();
-    for (const m of [...existing.advisors, ...existing.executives]) {
-      if (m.name && m.photoUrl) photoByName.set(normKey(m.name), m.photoUrl);
+    const rememberPhoto = (name?: string | null, url?: string | null) => {
+      const key = name ? normKey(name) : '';
+      const cleanUrl = String(url || '').trim();
+      if (!key || !cleanUrl) return;
+      const prev = photoByName.get(key);
+      if (!prev || (isManualWebPhoto(cleanUrl) && !isManualWebPhoto(prev))) {
+        photoByName.set(key, cleanUrl);
+      }
+    };
+    for (const m of [...existing.advisors, ...existing.executives, ...(existing.rosterMembers || [])]) {
+      rememberPhoto(m.name, m.photoUrl);
     }
     for (const d of existing.divisions) {
-      if (d.coordinatorName && d.coordinatorPhoto) {
-        photoByName.set(normKey(d.coordinatorName), d.coordinatorPhoto);
+      rememberPhoto(d.coordinatorName, d.coordinatorPhoto);
+      for (const dm of d.members || []) {
+        rememberPhoto(dm.name, dm.photoUrl);
       }
     }
+    const photoDownloadCache = new Map<string, string | null>();
 
     const simakAdvisors = Array.isArray(payload.advisors) ? payload.advisors : [];
     const topAdvisors: StudentOrgMember[] = [];
@@ -227,6 +244,18 @@ export async function POST(req: Request) {
       if (!member.name?.trim()) continue;
       const tier = classifyExecutiveTier(member);
       if (tier) {
+        const resolvedPhoto = await resolveStudentPhotoWithManualPriority({
+          existingPhotoUrl: photoByName.get(normKey(member.name)) || '',
+          simakPhoto: member.photo_url
+            ? {
+                external_id: member.external_id,
+                name: member.name,
+                photo_key: member.photo_key,
+                photo_url: member.photo_url,
+              }
+            : null,
+          memoryCache: photoDownloadCache,
+        });
         executives.push({
           id: `${orgType}-exec-${member.external_id}`,
           roleTitle:
@@ -238,7 +267,7 @@ export async function POST(req: Request) {
                 : 'Pengurus Inti'),
           name: member.name.trim(),
           className: member.class_name?.trim() || '',
-          photoUrl: photoByName.get(normKey(member.name)) || '',
+          photoUrl: resolvedPhoto,
           tier,
         });
       } else {
@@ -286,6 +315,44 @@ export async function POST(req: Request) {
       const matchKey = extractDivisionMatchKey(rawDivName);
       const matchedAdvisors = divisionAdvisorMap.get(matchKey) || [];
 
+      const coordPhoto = coord?.name
+        ? await resolveStudentPhotoWithManualPriority({
+            existingPhotoUrl: photoByName.get(normKey(coord.name)) || '',
+            simakPhoto: coord.photo_url
+              ? {
+                  external_id: coord.external_id,
+                  name: coord.name,
+                  photo_key: coord.photo_key,
+                  photo_url: coord.photo_url,
+                }
+              : null,
+            memoryCache: photoDownloadCache,
+          })
+        : '';
+
+      const mappedMembers = [];
+      for (const m of others) {
+        const mPhoto = await resolveStudentPhotoWithManualPriority({
+          existingPhotoUrl: photoByName.get(normKey(m.name)) || '',
+          simakPhoto: m.photo_url
+            ? {
+                external_id: m.external_id,
+                name: m.name,
+                photo_key: m.photo_key,
+                photo_url: m.photo_url,
+              }
+            : null,
+          memoryCache: photoDownloadCache,
+        });
+        mappedMembers.push({
+          id: `${orgType}-m-${m.external_id}`,
+          roleTitle: m.position?.trim() || 'Anggota',
+          name: m.name.trim(),
+          className: m.class_name?.trim() || '',
+          photoUrl: mPhoto,
+        });
+      }
+
       divisions.push({
         id: `${orgType}-div-${matchKey || divisions.length + 1}`,
         name: cleanName,
@@ -295,13 +362,8 @@ export async function POST(req: Request) {
         coordinatorRole:
           coord?.position?.trim() || (orgType === 'mpk' ? 'Ketua Komisi' : 'Ketua Sekbid'),
         coordinatorClass: coord?.class_name?.trim() || '',
-        coordinatorPhoto: coord?.name ? photoByName.get(normKey(coord.name)) || '' : '',
-        members: others.map((m) => ({
-          id: `${orgType}-m-${m.external_id}`,
-          roleTitle: m.position?.trim() || 'Anggota',
-          name: m.name.trim(),
-          className: m.class_name?.trim() || '',
-        })),
+        coordinatorPhoto: coordPhoto,
+        members: mappedMembers,
       });
     }
 
