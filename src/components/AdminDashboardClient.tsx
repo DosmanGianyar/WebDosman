@@ -91,12 +91,14 @@ import {
   canManageEditorialAndOrgs,
   canManageGlobalAdmin,
   getAllowedPostCategories,
+  getMaxArticlePhotos,
   isArticleAdmin,
   isOsisOrMpkUnit,
   isOsisUnit,
   isScopedPembina,
   resolvePostUnit as resolveScopedPostUnit,
 } from '@/lib/roles';
+import { countArticlePhotos } from '@/lib/slideshow';
 import type { GalleryDTO, PostDTO, SiteSettingsMap } from '@/lib/data';
 import { matchesAnyUnit, parseUnits } from '@/lib/simak';
 import { compressImageForUpload } from '@/lib/imageClient';
@@ -239,6 +241,7 @@ export default function AdminDashboardClient({
   const isArticleAdminUser = isArticleAdmin(adminRole, adminExternalRole);
   const canEditEditorial = canManageEditorialAndOrgs(adminRole, adminUnit, adminExternalRole);
   const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
+  const maxArticlePhotos = getMaxArticlePhotos(adminRole, adminUnit, adminExternalRole);
   const canEditOsisScoped = !canEditEditorial && matchesAnyUnit(adminUnit, 'OSIS');
   const canEditMpkScoped = !canEditEditorial && matchesAnyUnit(adminUnit, 'MPK');
   const canEditEkstraScoped =
@@ -640,6 +643,15 @@ export default function AdminDashboardClient({
     if (!postContent.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(postContent)) {
       alert(isAchievementMode ? 'Deskripsi prestasi wajib diisi.' : 'Isi berita wajib diisi.');
       return;
+    }
+    if (maxArticlePhotos !== null) {
+      const photoCount = countArticlePhotos(postContent);
+      if (photoCount > maxArticlePhotos) {
+        alert(
+          `Maksimal ${maxArticlePhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`
+        );
+        return;
+      }
     }
     setSavingPost(true);
     try {
@@ -2280,6 +2292,7 @@ export default function AdminDashboardClient({
                   onChange={setPostContent}
                   resetKey={`${editingPostId ?? 'new'}-${tab}-${editorKey}`}
                   onUploadImage={uploadSingleFile}
+                  maxPhotos={maxArticlePhotos}
                   placeholder={
                     isAchievementTab
                       ? 'Tuliskan peraih prestasi (nama & kelas), tingkat kejuaraan, penyelenggara, pembina, dan catatan kegiatan...'
@@ -4058,6 +4071,7 @@ export default function AdminDashboardClient({
         <StudentArticleReviewPanel
           post={reviewingPost}
           galleries={galleries}
+          maxPhotos={maxArticlePhotos}
           categories={getAllowedPostCategories({
             role: adminRole,
             unit: adminUnit,

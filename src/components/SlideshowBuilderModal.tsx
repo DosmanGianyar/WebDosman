@@ -22,6 +22,7 @@ import {
 interface SlideshowBuilderModalProps {
   open: boolean;
   initialConfig?: SlideshowConfig | null;
+  maxSlides?: number | null;
   onClose: () => void;
   onSave: (config: SlideshowConfig) => void;
   onUploadImage: (file: File) => Promise<string | null>;
@@ -30,6 +31,7 @@ interface SlideshowBuilderModalProps {
 export default function SlideshowBuilderModal({
   open,
   initialConfig,
+  maxSlides = null,
   onClose,
   onSave,
   onUploadImage,
@@ -56,10 +58,29 @@ export default function SlideshowBuilderModal({
 
   if (!open) return null;
 
+  const remainingSlots = maxSlides != null ? maxSlides - slides.length : null;
+  const quotaExceeded = maxSlides != null && slides.length > maxSlides;
+  const quotaFull = remainingSlots !== null && remainingSlots <= 0;
+
   const handleFilesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const list = Array.from(files);
-    setErrorMsg('');
+    let list = Array.from(files);
+    let partialWarning = '';
+
+    if (maxSlides != null && remainingSlots !== null) {
+      if (remainingSlots <= 0) {
+        setErrorMsg(
+          `Batas maksimal foto artikel tercapai (${maxSlides} foto tersedia untuk slideshow ini). Hapus foto lain terlebih dahulu.`
+        );
+        return;
+      }
+      if (list.length > remainingSlots) {
+        list = list.slice(0, remainingSlots);
+        partialWarning = `Hanya ${remainingSlots} foto pertama yang diunggah karena batas maksimal 10 foto per artikel (sisa kuota untuk slideshow ini: ${maxSlides} foto).`;
+      }
+    }
+
+    setErrorMsg(partialWarning);
     setUploading(true);
     try {
       const added: SlideshowSlide[] = [];
@@ -73,7 +94,7 @@ export default function SlideshowBuilderModal({
       }
       if (added.length > 0) {
         setSlides((prev) => [...prev, ...added]);
-      } else {
+      } else if (!partialWarning) {
         setErrorMsg('Gagal mengunggah foto yang dipilih.');
       }
     } finally {
@@ -85,6 +106,12 @@ export default function SlideshowBuilderModal({
   const handleAddUrl = () => {
     const trimmed = urlInput.trim();
     if (!trimmed) return;
+    if (maxSlides != null && slides.length >= maxSlides) {
+      setErrorMsg(
+        `Batas maksimal foto artikel tercapai (${maxSlides} foto tersedia untuk slideshow ini). Hapus foto lain terlebih dahulu.`
+      );
+      return;
+    }
     if (!isSafeSlideUrl(trimmed)) {
       setErrorMsg('Alamat foto harus diawali https://, http://, atau /uploads/...');
       return;
@@ -128,6 +155,12 @@ export default function SlideshowBuilderModal({
       });
     if (cleaned.length === 0) {
       setErrorMsg('Tidak ada URL foto valid.');
+      return;
+    }
+    if (maxSlides != null && cleaned.length > maxSlides) {
+      setErrorMsg(
+        `Jumlah foto slideshow (${cleaned.length}) melebihi sisa batas foto artikel (${maxSlides} foto). Hapus ${cleaned.length - maxSlides} foto terlebih dahulu.`
+      );
       return;
     }
     onSave({
@@ -185,12 +218,18 @@ export default function SlideshowBuilderModal({
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   Format JPG, PNG, atau WebP &bull; Otomatis dikompres agar ringan dimuat.
+                  {maxSlides != null && (
+                    <span className={quotaFull ? ' font-semibold text-amber-700' : ' font-semibold text-[#015F91]'}>
+                      {' '}
+                      &bull; Sisa kuota untuk slideshow ini: {Math.max(0, remainingSlots ?? 0)} dari maks. {maxSlides} foto.
+                    </span>
+                  )}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                disabled={uploading}
+                disabled={uploading || quotaFull}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#058fd3] hover:bg-[#015F91] text-white text-xs font-bold shadow-xs transition disabled:opacity-60"
               >
                 {uploading ? (
@@ -237,7 +276,8 @@ export default function SlideshowBuilderModal({
               <button
                 type="button"
                 onClick={handleAddUrl}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+                disabled={quotaFull}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah URL</span>
@@ -259,8 +299,10 @@ export default function SlideshowBuilderModal({
           ) : (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#16163f]">
-                  Daftar Slide ({slides.length} Foto)
+                <span className={`font-bold ${quotaExceeded ? 'text-red-600' : 'text-[#16163f]'}`}>
+                  {maxSlides != null
+                    ? `Daftar Slide (${slides.length}/${maxSlides} Foto)`
+                    : `Daftar Slide (${slides.length} Foto)`}
                 </span>
                 {slides.length === 1 && (
                   <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
@@ -372,7 +414,7 @@ export default function SlideshowBuilderModal({
           <button
             type="button"
             onClick={handleSave}
-            disabled={uploading || slides.length === 0}
+            disabled={uploading || slides.length === 0 || quotaExceeded}
             className="px-5 py-2 rounded-xl bg-[#058fd3] hover:bg-[#015F91] text-white text-xs font-bold shadow-xs transition disabled:opacity-50"
           >
             {isEditing ? 'Simpan Perubahan Slideshow' : 'Sisipkan Slideshow ke Artikel'}

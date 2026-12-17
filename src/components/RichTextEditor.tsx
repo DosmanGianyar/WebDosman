@@ -66,6 +66,8 @@ interface RichTextEditorProps {
   resetKey: string | number;
   onUploadImage?: (file: File) => Promise<string | null>;
   placeholder?: string;
+  /** Batas maksimal foto (inline + slideshow) di artikel; null/undefined = tanpa batas. */
+  maxPhotos?: number | null;
 }
 
 /** Node TipTap khusus agar <iframe> (PDF / Google Drive / YouTube) tetap utuh di Editor Visual. */
@@ -396,6 +398,7 @@ export default function RichTextEditor({
   resetKey,
   onUploadImage,
   placeholder = 'Tulis isi konten di sini...',
+  maxPhotos = null,
 }: RichTextEditorProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLInputElement | null>(null);
@@ -507,8 +510,39 @@ export default function RichTextEditor({
     editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
   };
 
+  let photoCount = 0;
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'image' && node.attrs?.src) {
+      photoCount += 1;
+    } else if (node.type.name === 'photoSlideshow') {
+      const slides = Array.isArray(node.attrs?.slides) ? node.attrs.slides : [];
+      photoCount += slides.length;
+    }
+  });
+  const photoLimitReached = maxPhotos != null && photoCount >= maxPhotos;
+  const photoLimitExceeded = maxPhotos != null && photoCount > maxPhotos;
+
+  const notifyPhotoLimitReached = () => {
+    if (maxPhotos == null) return;
+    alert(
+      `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler (termasuk foto di dalam slideshow). Hapus foto lama terlebih dahulu jika ingin menambah foto baru.`
+    );
+  };
+
+  const slideshowMaxSlides =
+    maxPhotos == null
+      ? null
+      : Math.max(
+          0,
+          maxPhotos - (photoCount - (editingSlideshow ? editingSlideshow.config.slides.length : 0))
+        );
+
   const handleImage = async (file: File) => {
     if (!onUploadImage) return;
+    if (maxPhotos != null && photoCount >= maxPhotos) {
+      notifyPhotoLimitReached();
+      return;
+    }
     setUploading(true);
     try {
       const url = await onUploadImage(file);
@@ -730,7 +764,13 @@ export default function RichTextEditor({
               title="Sisipkan foto"
               aria-label="Sisipkan foto"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => {
+                if (photoLimitReached) {
+                  notifyPhotoLimitReached();
+                  return;
+                }
+                fileRef.current?.click();
+              }}
               disabled={uploading}
               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-slate-600 hover:bg-white hover:text-[#058fd3] hover:shadow-sm transition disabled:opacity-50"
             >
@@ -758,6 +798,10 @@ export default function RichTextEditor({
           aria-label="Sisipkan Foto Slideshow"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
+            if (photoLimitReached) {
+              notifyPhotoLimitReached();
+              return;
+            }
             setEditingSlideshow(null);
             setSlideshowModalOpen(true);
           }}
@@ -836,16 +880,35 @@ export default function RichTextEditor({
 
       <EditorContent editor={editor} />
 
-      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
         <span>Ketik teks langsung &mdash; tidak perlu kode HTML.</span>
-        <span className="tabular-nums">
-          {words} kata &bull; {characters} karakter
-        </span>
+        <div className="flex items-center gap-3 tabular-nums">
+          <span
+            className={
+              maxPhotos != null
+                ? photoLimitExceeded
+                  ? 'font-bold text-red-600'
+                  : photoLimitReached
+                    ? 'font-semibold text-amber-700'
+                    : 'text-slate-600 font-medium'
+                : 'text-slate-500'
+            }
+          >
+            {maxPhotos != null
+              ? `Foto: ${photoCount}/${maxPhotos}`
+              : `Foto: ${photoCount} (tanpa batas)`}
+          </span>
+          <span aria-hidden="true">&bull;</span>
+          <span>
+            {words} kata &bull; {characters} karakter
+          </span>
+        </div>
       </div>
 
       <SlideshowBuilderModal
         open={slideshowModalOpen}
         initialConfig={editingSlideshow?.config ?? null}
+        maxSlides={slideshowMaxSlides}
         onClose={() => {
           setSlideshowModalOpen(false);
           setEditingSlideshow(null);

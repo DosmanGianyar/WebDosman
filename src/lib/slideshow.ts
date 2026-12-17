@@ -134,3 +134,32 @@ export function splitHtmlWithSlideshows(html: string): HtmlContentSegment[] {
 
   return segments;
 }
+
+const INLINE_IMG_SRC_RE = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi;
+
+/**
+ * Menghitung total foto di dalam isi artikel HTML:
+ * gabungan tag <img> inline dan seluruh slide pada blok slideshow.
+ */
+export function countArticlePhotos(html: string): number {
+  const segments = splitHtmlWithSlideshows(html || '');
+  let count = 0;
+
+  for (const segment of segments) {
+    if (segment.type === 'slideshow') {
+      count += segment.config.slides.length;
+      continue;
+    }
+
+    INLINE_IMG_SRC_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = INLINE_IMG_SRC_RE.exec(segment.html)) !== null) {
+      const src = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+      if (src) {
+        count += 1;
+      }
+    }
+  }
+
+  return count;
+}

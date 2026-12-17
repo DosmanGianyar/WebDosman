@@ -47,10 +47,12 @@ import {
   canManageGlobalAdmin,
   canModerateAllContent,
   getAllowedPostCategories,
+  getMaxArticlePhotos,
   isOsisOrMpkUnit,
   isOsisUnit,
   isScopedPembina,
 } from '@/lib/roles';
+import { countArticlePhotos } from '@/lib/slideshow';
 import { parseUnits } from '@/lib/simak';
 import {
   DEFAULT_POST_CATEGORIES,
@@ -176,6 +178,7 @@ export default function ContentEditorClient({
   const isGlobalAdmin = canManageGlobalAdmin(adminRole, adminUnit, adminExternalRole);
   const hasFullCategoryAccess = canModerateAllContent(adminRole, adminUnit, adminExternalRole);
   const canCreateAchievement = canManageAchievementPosts(adminRole, adminUnit, adminExternalRole);
+  const maxArticlePhotos = getMaxArticlePhotos(adminRole, adminUnit, adminExternalRole);
   const unitOptions = useMemo(() => parseUnits(adminUnit), [adminUnit]);
   const basePath = canApprove ? '/admin' : '/kontributor';
   const isEditing = Boolean(initialPost);
@@ -462,6 +465,15 @@ export default function ContentEditorClient({
     if (!plainContent) {
       setError('Isi konten wajib diisi.');
       return;
+    }
+    if (maxArticlePhotos !== null) {
+      const photoCount = countArticlePhotos(content);
+      if (photoCount > maxArticlePhotos) {
+        setError(
+          `Maksimal ${maxArticlePhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`
+        );
+        return;
+      }
     }
     if (uploading || saving) return;
 
@@ -1032,6 +1044,7 @@ export default function ContentEditorClient({
                 value={content}
                 onChange={setContent}
                 resetKey={`${postId ?? 'new'}-${editorKey}`}
+                maxPhotos={maxArticlePhotos}
                 onUploadImage={async (file) => {
                   try {
                     const prepared = await compressImageForUpload(file);

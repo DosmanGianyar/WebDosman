@@ -99,6 +99,21 @@ export function canModerateAllContent(
   );
 }
 
+export const MAX_EXTRA_ARTICLE_PHOTOS = 10;
+
+/**
+ * Batas jumlah foto di dalam isi artikel (foto inline + foto di slideshow).
+ * Admin Sekolah (superadmin, admin_guru global, admin_artikel) tidak dibatasi (null).
+ * Akun ekstrakurikuler / OSIS / MPK (kontributor siswa & pembina ekstra) dibatasi 10 foto per artikel.
+ */
+export function getMaxArticlePhotos(
+  role?: string | null,
+  unit?: string | null,
+  externalRole?: string | null
+): number | null {
+  return canModerateAllContent(role, unit, externalRole) ? null : MAX_EXTRA_ARTICLE_PHOTOS;
+}
+
 /**
  * Admin sekolah global ATAU Guru Admin Artikel: berwenang mengedit Halaman Navigasi
  * dan semua Struktur Organisasi (Sekolah, OSIS, MPK, serta seluruh Ekstrakurikuler).

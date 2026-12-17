@@ -11,7 +11,13 @@ import {
   normalizeRole,
   requireAdmin,
 } from '@/lib/auth';
-import { canModerateAllContent, isOsisOrMpkUnit, isPostCategoryAllowed } from '@/lib/roles';
+import {
+  canModerateAllContent,
+  getMaxArticlePhotos,
+  isOsisOrMpkUnit,
+  isPostCategoryAllowed,
+} from '@/lib/roles';
+import { countArticlePhotos } from '@/lib/slideshow';
 import { normalizePostCategory } from '@/lib/categories';
 import {
   getTodayDateInput,
@@ -93,6 +99,19 @@ export async function POST(req: Request) {
 
     if (!title || !content) {
       return NextResponse.json({ error: 'Judul dan isi berita wajib diisi' }, { status: 400 });
+    }
+
+    const maxPhotos = getMaxArticlePhotos(admin.role, admin.unit, admin.externalRole);
+    if (maxPhotos !== null) {
+      const photoCount = countArticlePhotos(content);
+      if (photoCount > maxPhotos) {
+        return NextResponse.json(
+          {
+            error: `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const baseSlug = slugify(String(body.slug || title)) || `berita-${Date.now()}`;

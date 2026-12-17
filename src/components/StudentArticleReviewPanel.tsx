@@ -9,6 +9,7 @@ import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import type { GalleryDTO, PostDTO } from '@/lib/data';
 import { formatEventDateRange, toDateInputValue } from '@/lib/eventDate';
+import { countArticlePhotos } from '@/lib/slideshow';
 import {
   parsePostSocialLinks,
   sanitizePostSocialLinks,
@@ -28,6 +29,7 @@ export default function StudentArticleReviewPanel({
   post,
   galleries,
   categories,
+  maxPhotos = null,
   onClose,
   onSaved,
   onDeleted,
@@ -37,6 +39,7 @@ export default function StudentArticleReviewPanel({
   post: PostDTO;
   galleries: GalleryDTO[];
   categories: string[];
+  maxPhotos?: number | null;
   onClose: () => void;
   onSaved: (post: PostDTO, message: string) => void;
   onDeleted: (id: number) => void;
@@ -91,6 +94,15 @@ export default function StudentArticleReviewPanel({
     if (!content.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(content)) {
       alert('Isi artikel wajib diisi.');
       return;
+    }
+    if (maxPhotos != null && content !== post.content) {
+      const photoCount = countArticlePhotos(content);
+      if (photoCount > maxPhotos) {
+        alert(
+          `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`
+        );
+        return;
+      }
     }
     if (status === 'rejected' && (note || '').trim().length < 5) {
       alert('Catatan revisi untuk siswa wajib diisi minimal 5 karakter.');
@@ -375,6 +387,7 @@ export default function StudentArticleReviewPanel({
                   onChange={setContent}
                   resetKey={`${post.id}-${editorKey}`}
                   onUploadImage={onUploadImage}
+                  maxPhotos={maxPhotos}
                   placeholder="Perbaiki isi artikel siswa di sini..."
                 />
                 <button

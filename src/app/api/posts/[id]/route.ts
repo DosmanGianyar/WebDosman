@@ -12,7 +12,8 @@ import {
   requireAdmin,
   resolvePostUnit,
 } from '@/lib/auth';
-import { isPostCategoryAllowed } from '@/lib/roles';
+import { getMaxArticlePhotos, isPostCategoryAllowed } from '@/lib/roles';
+import { countArticlePhotos } from '@/lib/slideshow';
 import { normalizePostCategory } from '@/lib/categories';
 import { isAchievementCategory } from '@/lib/data';
 import {
@@ -246,6 +247,18 @@ export async function PUT(
           : 'pending';
 
       const effectiveContent = content || existing.content;
+      const maxPhotos = getMaxArticlePhotos(admin.role, admin.unit, admin.externalRole);
+      if (maxPhotos !== null && content && !(isApprover && content === existing.content)) {
+        const photoCount = countArticlePhotos(content);
+        if (photoCount > maxPhotos) {
+          return NextResponse.json(
+            {
+              error: `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
       const rawExcerpt = String(body.excerpt || '').trim();
       const plainText = effectiveContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const excerpt =
@@ -426,6 +439,18 @@ export async function PUT(
         : 'pending';
 
     const effectiveContent = content || existing.content;
+    const maxPhotos = getMaxArticlePhotos(admin.role, admin.unit, admin.externalRole);
+    if (maxPhotos !== null && content && !(isApprover && content === existing.content)) {
+      const photoCount = countArticlePhotos(content);
+      if (photoCount > maxPhotos) {
+        return NextResponse.json(
+          {
+            error: `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
     const rawExcerpt = String(body.excerpt || '').trim();
     const plainText = effectiveContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     const excerpt =
