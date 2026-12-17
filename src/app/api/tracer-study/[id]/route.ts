@@ -9,6 +9,7 @@ import {
   toPublicAlumniDTO,
   validateTracerPayload,
 } from '@/lib/tracerStudy';
+import { findDuplicateMatch } from '@/lib/tracerDuplicates';
 import {
   generateEditToken,
   hashEditToken,
@@ -105,6 +106,19 @@ export async function PATCH(
         return NextResponse.json({ error: validated.error }, { status: 400 });
       }
 
+      if (!isAdminEditor) {
+        const dupMatch = findDuplicateMatch(validated.data, list, { excludeId: numId });
+        if (dupMatch.kind === 'hard') {
+          return NextResponse.json(
+            {
+              error: `${dupMatch.reason} Periksa kembali data Anda atau hubungi Admin/BK sekolah.`,
+              code: 'DUPLICATE_ALUMNI',
+            },
+            { status: 409 }
+          );
+        }
+      }
+
       const nextStatus = isAdminEditor
         ? normalizeModerationStatus(body.status ?? existing.status)
         : 'pending';
@@ -183,6 +197,31 @@ export async function PATCH(
     );
     if (!validated.ok) {
       return NextResponse.json({ error: validated.error }, { status: 400 });
+    }
+
+    if (!isAdminEditor) {
+      const activeRows = await prisma.alumniTracer.findMany({
+        where: { status: { not: 'rejected' } },
+        select: {
+          id: true,
+          fullName: true,
+          graduationYear: true,
+          phone: true,
+          email: true,
+          nisn: true,
+          status: true,
+        },
+      });
+      const dupMatch = findDuplicateMatch(validated.data, activeRows, { excludeId: numId });
+      if (dupMatch.kind === 'hard') {
+        return NextResponse.json(
+          {
+            error: `${dupMatch.reason} Periksa kembali data Anda atau hubungi Admin/BK sekolah.`,
+            code: 'DUPLICATE_ALUMNI',
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const nextStatus = isAdminEditor

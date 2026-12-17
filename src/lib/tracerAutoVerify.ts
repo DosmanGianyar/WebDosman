@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from './localStore';
+import { detectDuplicateGroups } from './tracerDuplicates';
 
 export const TRACER_AUTO_VERIFY_SETTING_KEY = 'tracerAutoVerifyConfig';
 export const TRACER_AUTO_VERIFY_INTERVAL_MINUTES = 5;
@@ -177,13 +178,19 @@ export async function runTracerAutoVerifyCycle(options?: {
   state.running = true;
   const nowIso = new Date().toISOString();
   let verifiedCount = 0;
+  let skippedDuplicateCount = 0;
 
   try {
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const list = store.alumniTracers || [];
+      const dupMap = detectDuplicateGroups(list);
       const updatedList = list.map((item) => {
         if (item.status !== 'pending') return item;
+        if (dupMap.has(item.id)) {
+          skippedDuplicateCount += 1;
+          return item;
+        }
         verifiedCount += 1;
         return {
           ...item,
@@ -198,15 +205,42 @@ export async function runTracerAutoVerifyCycle(options?: {
         writeLocalStore(store);
       }
     } else {
-      const result = await prisma.alumniTracer.updateMany({
-        where: { status: 'pending' },
-        data: {
-          status: 'verified',
-          reviewedBy: 'Cron Auto-Verif (5 Menit)',
-          reviewedAt: new Date(nowIso),
+      const activeRows = await prisma.alumniTracer.findMany({
+        where: { status: { not: 'rejected' } },
+        select: {
+          id: true,
+          fullName: true,
+          graduationYear: true,
+          phone: true,
+          email: true,
+          nisn: true,
+          status: true,
         },
       });
-      verifiedCount = result.count;
+      const dupMap = detectDuplicateGroups(activeRows);
+      const pendingRows = activeRows.filter((r) => r.status === 'pending');
+      const safePendingIds = pendingRows
+        .filter((r) => !dupMap.has(r.id))
+        .map((r) => r.id);
+      skippedDuplicateCount = pendingRows.length - safePendingIds.length;
+
+      if (safePendingIds.length > 0) {
+        const result = await prisma.alumniTracer.updateMany({
+          where: { id: { in: safePendingIds }, status: 'pending' },
+          data: {
+            status: 'verified',
+            reviewedBy: 'Cron Auto-Verif (5 Menit)',
+            reviewedAt: new Date(nowIso),
+          },
+        });
+        verifiedCount = result.count;
+      }
+    }
+
+    if (skippedDuplicateCount > 0) {
+      console.log(
+        `[TracerAutoVerify] Skipped ${skippedDuplicateCount} pending record(s) due to potential duplicate detection.`
+      );
     }
 
     const nextConfig: TracerAutoVerifyConfig = {

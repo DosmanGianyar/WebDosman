@@ -1,3 +1,5 @@
+import type { DuplicateWarningInfo } from './tracerDuplicates';
+
 export type AlumniType = 'lulus' | 'pindah';
 export type AlumniActivityStatus =
   | 'kuliah'
@@ -95,6 +97,7 @@ export interface AdminAlumniDTO extends PublicAlumniDTO {
   hasEditCode: boolean;
   source: string;
   updatedAt: string;
+  duplicateWarning?: DuplicateWarningInfo | null;
 }
 
 export interface TracerStatsSummary {

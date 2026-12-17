@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -51,6 +52,7 @@ interface CountsSummary {
   pending: number;
   verified: number;
   rejected: number;
+  duplicates?: number;
 }
 
 interface AutoVerifyCronState {
@@ -148,7 +150,8 @@ export default function TracerStudyAdminTab() {
   const [runningCronNow, setRunningCronNow] = useState(false);
 
   // Filters
-  const [modFilter, setModFilter] = useState<'semua' | TracerModerationStatus>('semua');
+  const [modFilter, setModFilter] = useState<'semua' | 'duplicates' | TracerModerationStatus>('semua');
+  const [compareTarget, setCompareTarget] = useState<AdminAlumniDTO | null>(null);
   const [yearFilter, setYearFilter] = useState<string>('');
   const [activityFilter, setActivityFilter] = useState<string>('semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -350,7 +353,11 @@ export default function TracerStudyAdminTab() {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      if (modFilter !== 'semua' && item.status !== modFilter) return false;
+      if (modFilter === 'duplicates') {
+        if (!item.duplicateWarning) return false;
+      } else if (modFilter !== 'semua' && item.status !== modFilter) {
+        return false;
+      }
       if (yearFilter && String(item.graduationYear) !== yearFilter) return false;
       if (activityFilter !== 'semua' && item.currentStatus !== activityFilter) return false;
       if (q) {
@@ -439,7 +446,15 @@ export default function TracerStudyAdminTab() {
       setSelectedIds([]);
       await loadData({ silent: true });
       const updated = typeof json.updatedCount === 'number' ? json.updatedCount : counts.pending;
-      void swalSuccess(`${updated} data alumni berhasil diverifikasi sekaligus.`);
+      const skipped = typeof json.skippedDuplicateCount === 'number' ? json.skippedDuplicateCount : 0;
+      if (skipped > 0) {
+        void swalInfo(
+          'Verifikasi Massal Selesai dengan Pengaman',
+          `${updated} data alumni berhasil diverifikasi. Sebanyak ${skipped} data berpotensi ganda dilewati agar dapat diperiksa manual di filter "Potensi Ganda".`
+        );
+      } else {
+        void swalSuccess(`${updated} data alumni berhasil diverifikasi sekaligus.`);
+      }
     } finally {
       setBulkBusy(false);
     }
@@ -796,7 +811,7 @@ export default function TracerStudyAdminTab() {
     const qs = new URLSearchParams();
     if (yearFilter) qs.set('year', yearFilter);
     if (activityFilter !== 'semua') qs.set('status', activityFilter);
-    if (modFilter !== 'semua') qs.set('moderation', modFilter);
+    if (modFilter !== 'semua' && modFilter !== 'duplicates') qs.set('moderation', modFilter);
     const query = qs.toString();
     return `/api/tracer-study/export${query ? `?${query}` : ''}`;
   }, [yearFilter, activityFilter, modFilter]);
@@ -859,7 +874,7 @@ export default function TracerStudyAdminTab() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <button
             type="button"
             onClick={() => {
@@ -919,6 +934,26 @@ export default function TracerStudyAdminTab() {
           >
             <div className="text-[11px] font-semibold text-rose-800">Ditolak</div>
             <div className="text-xl font-extrabold text-rose-900 mt-0.5">{counts.rejected}</div>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setModFilter('duplicates');
+              setActiveSubTab('alumni');
+            }}
+            className={`col-span-2 sm:col-span-1 text-left rounded-xl border border-orange-200 bg-orange-50 p-3 transition hover:border-orange-300 ${
+              activeSubTab === 'alumni' && modFilter === 'duplicates'
+                ? 'ring-2 ring-orange-500 ring-offset-1'
+                : ''
+            }`}
+          >
+            <div className="flex items-center gap-1 text-[11px] font-semibold text-orange-800">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>Potensi Ganda</span>
+            </div>
+            <div className="text-xl font-extrabold text-orange-900 mt-0.5">
+              {counts.duplicates ?? 0}
+            </div>
           </button>
         </div>
 
@@ -1441,13 +1476,16 @@ export default function TracerStudyAdminTab() {
           </div>
           <select
             value={modFilter}
-            onChange={(e) => setModFilter(e.target.value as 'semua' | TracerModerationStatus)}
+            onChange={(e) =>
+              setModFilter(e.target.value as 'semua' | 'duplicates' | TracerModerationStatus)
+            }
             className="rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
           >
             <option value="semua">Semua Status Moderasi</option>
             <option value="pending">Menunggu Verifikasi</option>
             <option value="verified">Terverifikasi</option>
             <option value="rejected">Ditolak</option>
+            <option value="duplicates">Potensi Ganda ({counts.duplicates ?? 0})</option>
           </select>
           <select
             value={yearFilter}
@@ -1567,6 +1605,21 @@ export default function TracerStudyAdminTab() {
                               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                                 Privat
                               </span>
+                            )}
+                            {item.duplicateWarning && (
+                              <button
+                                type="button"
+                                onClick={() => setCompareTarget(item)}
+                                title={item.duplicateWarning.reasons.join('; ')}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                                  item.duplicateWarning.severity === 'high'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                                    : 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100'
+                                }`}
+                              >
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
+                                <span>Bandingkan Ganda</span>
+                              </button>
                             )}
                           </div>
                           {(item.testimonial || item.suggestion) && (
@@ -1875,6 +1928,21 @@ export default function TracerStudyAdminTab() {
                                 ? 'Ditolak'
                                 : 'Menunggu'}
                           </span>
+                          {item.duplicateWarning && (
+                            <button
+                              type="button"
+                              onClick={() => setCompareTarget(item)}
+                              title={item.duplicateWarning.reasons.join('; ')}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                item.duplicateWarning.severity === 'high'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-orange-50 text-orange-800 border-orange-200'
+                              }`}
+                            >
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Bandingkan Ganda</span>
+                            </button>
+                          )}
                         </div>
 
                         <div className="text-xs text-slate-700 font-medium">
@@ -2514,6 +2582,151 @@ export default function TracerStudyAdminTab() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Bandingkan & Bersihkan Potensi Data Ganda */}
+      {compareTarget && compareTarget.duplicateWarning && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setCompareTarget(null)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-orange-50/70">
+              <div className="flex items-start gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-[#16163f]">
+                    Bandingkan &amp; Bersihkan Data Berpotensi Ganda
+                  </h3>
+                  <p className="text-xs text-orange-900 mt-0.5">
+                    Indikasi: {compareTarget.duplicateWarning.reasons.join(' • ')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareTarget(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {[
+                compareTarget,
+                ...items.filter((row) =>
+                  compareTarget.duplicateWarning?.matchedIds.includes(row.id)
+                ),
+              ].map((entry, idx) => {
+                const entryBusy = busyId === entry.id;
+                return (
+                  <div
+                    key={entry.id}
+                    className={`rounded-xl border p-4 space-y-2.5 ${
+                      idx === 0
+                        ? 'border-[#058fd3]/50 bg-sky-50/30'
+                        : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <span className="font-bold text-sm text-[#16163f]">
+                        #{entry.id} &bull; {entry.fullName}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold border ${
+                          entry.status === 'verified'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : entry.status === 'rejected'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {entry.status === 'verified'
+                          ? 'Terverifikasi'
+                          : entry.status === 'rejected'
+                            ? 'Ditolak'
+                            : 'Menunggu'}
+                      </span>
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11.5px]">
+                      <div>
+                        <dt className="text-slate-400">Tahun Lulus</dt>
+                        <dd className="font-semibold text-slate-800">
+                          {entry.graduationYear} {entry.lastClass ? `(${entry.lastClass})` : ''}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-400">No. WhatsApp</dt>
+                        <dd className="font-semibold text-slate-800">{entry.phone || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-400">Email</dt>
+                        <dd className="font-semibold text-slate-800 break-all">
+                          {entry.email || '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-400">NISN</dt>
+                        <dd className="font-semibold text-slate-800">{entry.nisn || '—'}</dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-slate-400">Aktivitas &amp; Kampus / Instansi</dt>
+                        <dd className="font-semibold text-slate-800">
+                          {getStatusShortLabel(entry.currentStatus)}
+                          {entry.institutionName ? ` — ${entry.institutionName}` : ''}
+                          {entry.majorOrRole ? ` (${entry.majorOrRole})` : ''}
+                          {entry.workInstitution
+                            ? ` | Kerja: ${entry.workInstitution}${entry.workRole ? ` (${entry.workRole})` : ''}`
+                            : ''}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-slate-400">Tanggal Input</dt>
+                        <dd className="text-slate-600">{formatShortDateTime(entry.createdAt)}</dd>
+                      </div>
+                    </dl>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                      {entry.status !== 'verified' && (
+                        <button
+                          type="button"
+                          disabled={entryBusy}
+                          onClick={async () => {
+                            await handleModerate(entry, 'verified');
+                            setCompareTarget(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 font-bold disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Verifikasi Ini</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={entryBusy}
+                        onClick={async () => {
+                          await handleDelete(entry);
+                          setCompareTarget(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3 py-1.5 font-bold disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus Duplikat</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

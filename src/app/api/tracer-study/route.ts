@@ -11,7 +11,14 @@ import {
   validateTracerPayload,
 } from '@/lib/tracerStudy';
 import {
+  canonicalizeName,
+  canonicalizePhoneId,
+  detectDuplicateGroups,
+  findDuplicateMatch,
+} from '@/lib/tracerDuplicates';
+import {
   checkRateLimit,
+  claimSubmitLock,
   generateEditToken,
   getAllAlumniForAdmin,
   getClientIp,
@@ -36,12 +43,17 @@ export async function GET(req: Request) {
     }
 
     const allRows = await getAllAlumniForAdmin();
-    const items = allRows.map((row) => toAdminAlumniDTO(row));
+    const dupMap = detectDuplicateGroups(allRows);
+    const items = allRows.map((row) => ({
+      ...toAdminAlumniDTO(row),
+      duplicateWarning: dupMap.get(row.id) || null,
+    }));
     const counts = {
       total: items.length,
       pending: items.filter((i) => i.status === 'pending').length,
       verified: items.filter((i) => i.status === 'verified').length,
       rejected: items.filter((i) => i.status === 'rejected').length,
+      duplicates: items.filter((i) => Boolean(i.duplicateWarning)).length,
     };
     const verifiedRows = allRows.filter((row) => row.status === 'verified');
     const stats = buildTracerStats(verifiedRows);
@@ -127,24 +139,38 @@ export async function POST(req: Request) {
         ? admin?.name || admin?.username || 'Admin'
         : '';
 
+    let softReviewNote = '';
+    if (!isAdminCreate) {
+      const fingerprint = `${canonicalizeName(data.fullName)}|${data.graduationYear}|${canonicalizePhoneId(data.phone)}`;
+      if (!claimSubmitLock(fingerprint, 15_000)) {
+        return NextResponse.json(
+          {
+            error:
+              'Data Anda sedang diproses. Mohon tunggu beberapa detik dan jangan klik tombol kirim berulang kali.',
+          },
+          { status: 429 }
+        );
+      }
+    }
+
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const list = store.alumniTracers || [];
       if (!isAdminCreate) {
-        const dup = list.find(
-          (row) =>
-            row.graduationYear === data.graduationYear &&
-            (row.fullName.trim().toLowerCase() === data.fullName.toLowerCase() ||
-              (data.phone && row.phone === data.phone))
-        );
-        if (dup) {
+        const dupMatch = findDuplicateMatch(data, list);
+        if (dupMatch.kind === 'hard') {
           return NextResponse.json(
             {
-              error:
-                'Data alumni dengan nama atau nomor WhatsApp yang sama pada tahun lulus tersebut sudah pernah dikirim. Gunakan fitur "Perbarui Data" dengan kode Anda atau hubungi admin sekolah.',
+              error: `${dupMatch.reason} Gunakan fitur "Perbarui Data dengan Kode" untuk mengubah data Anda, atau klik "Lupa Kode? Hubungi Admin".`,
+              code: 'DUPLICATE_ALUMNI',
+              duplicateField: dupMatch.field,
+              duplicateYear: dupMatch.matched?.graduationYear ?? data.graduationYear,
             },
             { status: 409 }
           );
+        }
+        if (dupMatch.kind === 'soft' && dupMatch.reason) {
+          softReviewNote = `[Auto-Cek Duplikat] ${dupMatch.reason}`;
         }
       }
 
@@ -153,7 +179,7 @@ export async function POST(req: Request) {
         id: store.nextIds.alumniTracer ?? Math.max(1, ...list.map((i) => i.id + 1)),
         ...data,
         status: initialStatus,
-        reviewNote: '',
+        reviewNote: softReviewNote,
         reviewedBy,
         reviewedAt: isAdminCreate && initialStatus === 'verified' ? now : null,
         editCode: editToken,
@@ -184,23 +210,32 @@ export async function POST(req: Request) {
     }
 
     if (!isAdminCreate) {
-      const sameYear = await prisma.alumniTracer.findMany({
-        where: { graduationYear: data.graduationYear },
-        select: { id: true, fullName: true, phone: true },
+      const activeRows = await prisma.alumniTracer.findMany({
+        where: { status: { not: 'rejected' } },
+        select: {
+          id: true,
+          fullName: true,
+          graduationYear: true,
+          phone: true,
+          email: true,
+          nisn: true,
+          status: true,
+        },
       });
-      const dup = sameYear.find(
-        (row) =>
-          row.fullName.trim().toLowerCase() === data.fullName.toLowerCase() ||
-          (data.phone && row.phone === data.phone)
-      );
-      if (dup) {
+      const dupMatch = findDuplicateMatch(data, activeRows);
+      if (dupMatch.kind === 'hard') {
         return NextResponse.json(
           {
-            error:
-              'Data alumni dengan nama atau nomor WhatsApp yang sama pada tahun lulus tersebut sudah terdaftar. Gunakan menu "Perbarui Data" dengan kode pribadi Anda atau hubungi Admin/BK sekolah.',
+            error: `${dupMatch.reason} Gunakan fitur "Perbarui Data dengan Kode" untuk mengubah data Anda, atau klik "Lupa Kode? Hubungi Admin".`,
+            code: 'DUPLICATE_ALUMNI',
+            duplicateField: dupMatch.field,
+            duplicateYear: dupMatch.matched?.graduationYear ?? data.graduationYear,
           },
           { status: 409 }
         );
+      }
+      if (dupMatch.kind === 'soft' && dupMatch.reason) {
+        softReviewNote = `[Auto-Cek Duplikat] ${dupMatch.reason}`;
       }
     }
 
@@ -208,7 +243,7 @@ export async function POST(req: Request) {
       data: {
         ...data,
         status: initialStatus,
-        reviewNote: '',
+        reviewNote: softReviewNote,
         reviewedBy,
         reviewedAt: isAdminCreate && initialStatus === 'verified' ? new Date() : null,
         editCode: editToken,
@@ -276,16 +311,24 @@ export async function PATCH(req: Request) {
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const list = store.alumniTracers || [];
+      const dupMap = scope === 'all_pending' ? detectDuplicateGroups(list) : new Map();
       const idSet = new Set(ids);
       const now = new Date().toISOString();
       let updatedCount = 0;
+      let skippedDuplicateCount = 0;
 
       const updatedList = list.map((item) => {
-        const matches =
-          scope === 'all_pending'
-            ? item.status === 'pending'
-            : idSet.has(item.id) && (onlyPending ? item.status === 'pending' : item.status !== nextStatus);
-        if (!matches) return item;
+        if (scope === 'all_pending') {
+          if (item.status !== 'pending') return item;
+          if (dupMap.has(item.id)) {
+            skippedDuplicateCount += 1;
+            return item;
+          }
+        } else {
+          const matches =
+            idSet.has(item.id) && (onlyPending ? item.status === 'pending' : item.status !== nextStatus);
+          if (!matches) return item;
+        }
         updatedCount += 1;
         return {
           ...item,
@@ -301,16 +344,50 @@ export async function PATCH(req: Request) {
         writeLocalStore(store);
       }
 
-      return NextResponse.json({ ok: true, updatedCount, status: nextStatus });
+      return NextResponse.json({
+        ok: true,
+        updatedCount,
+        skippedDuplicateCount,
+        status: nextStatus,
+      });
     }
 
-    const whereClause =
-      scope === 'all_pending'
-        ? { status: 'pending' }
-        : {
-            id: { in: ids },
-            status: onlyPending ? 'pending' : { not: nextStatus },
-          };
+    let skippedDuplicateCount = 0;
+    let whereClause: Record<string, unknown>;
+    if (scope === 'all_pending') {
+      const activeRows = await prisma.alumniTracer.findMany({
+        where: { status: { not: 'rejected' } },
+        select: {
+          id: true,
+          fullName: true,
+          graduationYear: true,
+          phone: true,
+          email: true,
+          nisn: true,
+          status: true,
+        },
+      });
+      const dupMap = detectDuplicateGroups(activeRows);
+      const pendingRows = activeRows.filter((r) => r.status === 'pending');
+      const safePendingIds = pendingRows
+        .filter((r) => !dupMap.has(r.id))
+        .map((r) => r.id);
+      skippedDuplicateCount = pendingRows.length - safePendingIds.length;
+      if (safePendingIds.length === 0) {
+        return NextResponse.json({
+          ok: true,
+          updatedCount: 0,
+          skippedDuplicateCount,
+          status: nextStatus,
+        });
+      }
+      whereClause = { id: { in: safePendingIds }, status: 'pending' };
+    } else {
+      whereClause = {
+        id: { in: ids },
+        status: onlyPending ? 'pending' : { not: nextStatus },
+      };
+    }
 
     const result = await prisma.alumniTracer.updateMany({
       where: whereClause,
@@ -321,7 +398,12 @@ export async function PATCH(req: Request) {
       },
     });
 
-    return NextResponse.json({ ok: true, updatedCount: result.count, status: nextStatus });
+    return NextResponse.json({
+      ok: true,
+      updatedCount: result.count,
+      skippedDuplicateCount,
+      status: nextStatus,
+    });
   } catch (err) {
     console.error('Bulk moderate tracer study error:', err);
     return NextResponse.json({ error: 'Gagal memproses verifikasi massal tracer study.' }, { status: 500 });

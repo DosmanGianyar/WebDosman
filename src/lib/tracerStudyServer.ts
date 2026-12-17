@@ -4,6 +4,20 @@ import { isLocalFallbackMode, readLocalStore } from './localStore';
 import type { AlumniTracerRecordLike } from './tracerStudy';
 
 const RATE_LIMIT_MAP = new Map<string, number[]>();
+const SUBMIT_LOCK_MAP = new Map<string, number>();
+
+export function claimSubmitLock(fingerprint: string, ttlMs = 15_000): boolean {
+  const now = Date.now();
+  for (const [k, exp] of SUBMIT_LOCK_MAP.entries()) {
+    if (exp <= now) SUBMIT_LOCK_MAP.delete(k);
+  }
+  const existingExp = SUBMIT_LOCK_MAP.get(fingerprint);
+  if (existingExp && existingExp > now) {
+    return false;
+  }
+  SUBMIT_LOCK_MAP.set(fingerprint, now + ttlMs);
+  return true;
+}
 
 export function generateEditToken(): string {
   return `DOSMAN-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;

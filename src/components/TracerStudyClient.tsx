@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   Award,
   Briefcase,
   Building2,
@@ -187,6 +188,10 @@ export default function TracerStudyClient({
   };
 
   const [formError, setFormError] = useState('');
+  const [duplicateConflict, setDuplicateConflict] = useState<{
+    message: string;
+    year?: number;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedInfo, setSubmittedInfo] = useState<{
     isUpdate: boolean;
@@ -473,6 +478,7 @@ export default function TracerStudyClient({
     if (!validateStep1() || !validateStep2()) return;
     setSubmitting(true);
     setFormError('');
+    setDuplicateConflict(null);
 
     const payload = {
       fullName: fullName.trim(),
@@ -522,7 +528,15 @@ export default function TracerStudyClient({
       );
       const json = await res.json();
       if (!res.ok) {
-        setFormError(json.error || 'Gagal menyimpan data tracer study.');
+        if (res.status === 409 && json.code === 'DUPLICATE_ALUMNI') {
+          setDuplicateConflict({
+            message: String(json.error || 'Data alumni sudah terdaftar.'),
+            year: typeof json.duplicateYear === 'number' ? json.duplicateYear : graduationYear,
+          });
+          setFormError('');
+        } else {
+          setFormError(json.error || 'Gagal menyimpan data tracer study.');
+        }
         return;
       }
 
@@ -558,6 +572,7 @@ export default function TracerStudyClient({
     setSuggestion('');
     setPhotoUrl('');
     setFormError('');
+    setDuplicateConflict(null);
   };
 
   const siteOrigin =
@@ -1331,6 +1346,7 @@ export default function TracerStudyClient({
                       setEditingRecordId(null);
                       setActiveEditToken('');
                       setFormError('');
+                      setDuplicateConflict(null);
                     }}
                     className={`rounded-lg px-3 py-1.5 transition ${
                       formMode === 'create'
@@ -1345,6 +1361,7 @@ export default function TracerStudyClient({
                     onClick={() => {
                       setFormMode('update');
                       setFormError('');
+                      setDuplicateConflict(null);
                     }}
                     className={`rounded-lg px-3 py-1.5 transition ${
                       formMode === 'update'
@@ -1430,6 +1447,53 @@ export default function TracerStudyClient({
                       </button>
                     ))}
                   </div>
+
+                  {duplicateConflict && (
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                      <div className="flex items-start gap-2.5 text-amber-950">
+                        <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <div className="text-xs sm:text-sm font-bold">
+                            Data Alumni Sudah Terdaftar
+                          </div>
+                          <p className="text-xs text-amber-900 leading-relaxed">
+                            {duplicateConflict.message}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pl-7">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormMode('update');
+                            setDuplicateConflict(null);
+                            setFormError('');
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-night hover:bg-brand-blue-dark text-white text-xs font-bold px-3.5 py-2 transition"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          <span>Perbarui Data dengan Kode</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHelpFullName(fullName.trim());
+                            setHelpYear(String(duplicateConflict.year || graduationYear));
+                            setHelpPhone(phone.trim());
+                            setHelpEmail(email.trim());
+                            setHelpMessage(
+                              'Saya mendapati data saya sudah terdaftar saat mengisi Tracer Study dan membutuhkan kode pembaruan.'
+                            );
+                            openHelpModal('lupa_kode');
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-100 text-amber-950 text-xs font-bold px-3.5 py-2 transition"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5" />
+                          <span>Lupa Kode? Hubungi Admin</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {formError && (
                     <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
