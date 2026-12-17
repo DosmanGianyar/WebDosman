@@ -32,6 +32,7 @@ import {
   Link2Off,
   ImagePlus,
   Images,
+  Video,
   FileText,
   Globe,
   Table2,
@@ -276,6 +277,83 @@ const PhotoSlideshow = Node.create<PhotoSlideshowOptions>({
   },
 });
 
+const VideoNodeView: React.FC<ReactNodeViewProps> = ({ node, deleteNode, selected }) => {
+  const src = String(node.attrs.src || '');
+  const title = String(node.attrs.title || '');
+
+  return (
+    <NodeViewWrapper
+      className={`my-4 not-prose rounded-xl border bg-slate-50 overflow-hidden transition ${
+        selected ? 'border-[#058fd3] ring-2 ring-[#058fd3]/25' : 'border-slate-300'
+      }`}
+      contentEditable={false}
+    >
+      <div className="px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#058fd3]/10 text-[#015F91] px-2.5 py-0.5 text-[11px] font-bold shrink-0">
+            <Video className="w-3.5 h-3.5" />
+            Video Artikel
+          </span>
+          {title && <span className="text-xs text-slate-600 truncate">{title}</span>}
+        </div>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => deleteNode()}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[11px] font-semibold text-red-600 shrink-0"
+        >
+          <Trash2 className="w-3 h-3" />
+          <span>Hapus</span>
+        </button>
+      </div>
+      {src ? (
+        <video
+          src={src}
+          controls
+          playsInline
+          preload="metadata"
+          className="w-full max-h-[380px] bg-slate-950 block"
+        />
+      ) : (
+        <div className="p-6 text-center text-xs text-slate-500">URL video kosong.</div>
+      )}
+    </NodeViewWrapper>
+  );
+};
+
+const VideoBlock = Node.create({
+  name: 'videoBlock',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      src: { default: null },
+      title: { default: '' },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'video[src]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'video',
+      mergeAttributes(
+        {
+          controls: 'true',
+          playsinline: 'true',
+          preload: 'metadata',
+          class: 'dosman-article-video',
+        },
+        HTMLAttributes
+      ),
+    ];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(VideoNodeView);
+  },
+});
+
 function normalizeEmbedUrl(rawUrl: string): string {
   const url = rawUrl.trim();
   // Google Drive file link: https://drive.google.com/file/d/<ID>/view... -> .../preview
@@ -320,10 +398,13 @@ export default function RichTextEditor({
   placeholder = 'Tulis isi konten di sini...',
 }: RichTextEditorProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLInputElement | null>(null);
   const pdfRef = useRef<HTMLInputElement | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const [uploading, setUploading] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [slideshowModalOpen, setSlideshowModalOpen] = useState(false);
   const [editingSlideshow, setEditingSlideshow] = useState<{
@@ -370,6 +451,7 @@ export default function RichTextEditor({
       }),
       Image.configure({ HTMLAttributes: { loading: 'lazy' } }),
       IframeEmbed,
+      VideoBlock,
       PhotoSlideshow.configure({
         onEdit: (payload: { pos: number; config: SlideshowConfig }) =>
           editSlideshowRef.current(payload),
@@ -463,6 +545,67 @@ export default function RichTextEditor({
       });
     }
     editor.chain().focus().insertContent(nodes).run();
+  };
+
+  const handleVideoUpload = async (file: File) => {
+    const maxBytes = 50 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      alert(
+        'Ukuran video maksimal 50 MB. Untuk video yang lebih besar, unggah ke YouTube/Google Drive lalu gunakan tombol "Embed Link".'
+      );
+      return;
+    }
+
+    setUploadingVideo(true);
+    setVideoProgress(0);
+    try {
+      const url = await new Promise<string | null>((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/upload');
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            setVideoProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+          }
+        };
+        xhr.onload = () => {
+          try {
+            const json = JSON.parse(xhr.responseText || '{}');
+            if (xhr.status >= 200 && xhr.status < 300 && json.url) {
+              setVideoProgress(100);
+              resolve(String(json.url));
+            } else {
+              alert(json.error || 'Gagal mengunggah video');
+              resolve(null);
+            }
+          } catch {
+            alert('Gagal memproses respons upload video.');
+            resolve(null);
+          }
+        };
+        xhr.onerror = () => {
+          alert('Terjadi kesalahan jaringan saat mengunggah video.');
+          resolve(null);
+        };
+        const fd = new FormData();
+        fd.append('file', file);
+        xhr.send(fd);
+      });
+
+      if (url) {
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '');
+        editor
+          .chain()
+          .focus()
+          .insertContent([
+            { type: 'videoBlock', attrs: { src: url, title: cleanTitle } },
+            { type: 'paragraph' },
+          ])
+          .run();
+      }
+    } finally {
+      setUploadingVideo(false);
+      setVideoProgress(null);
+    }
   };
 
   const handlePdfUpload = async (file: File) => {
@@ -623,6 +766,31 @@ export default function RichTextEditor({
           <Images className="w-4 h-4" />
           <span className="text-[11px] font-semibold">Slideshow</span>
         </button>
+        <button
+          type="button"
+          title="Upload Video (MP4 / WebM / MOV, maks. 50 MB)"
+          aria-label="Upload Video"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => videoRef.current?.click()}
+          disabled={uploadingVideo}
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-slate-600 hover:bg-white hover:text-[#058fd3] hover:shadow-sm transition disabled:opacity-50"
+        >
+          {uploadingVideo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
+          <span className="text-[11px] font-semibold">
+            {uploadingVideo && videoProgress !== null ? `${videoProgress}%` : 'Video'}
+          </span>
+        </button>
+        <input
+          ref={videoRef}
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void handleVideoUpload(f);
+          }}
+        />
         <button
           type="button"
           title="Upload & Embed PDF (maks. 12 MB)"

@@ -561,7 +561,7 @@ export default function ContentEditorClient({
             <img src={coverImage} alt={title || 'Pratinjau cover'} className="max-h-[420px] w-full object-cover" />
           </div>
         )}
-        {plainContent || content.includes('data-dosman-slideshow') ? (
+        {plainContent || content.includes('data-dosman-slideshow') || content.includes('<video') ? (
           <ArticleHtmlContent html={content} className="wp-content" />
         ) : (
           <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">

@@ -5,9 +5,20 @@ import sharp from 'sharp';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 
-const ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg', '.pdf']);
+const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.m4v']);
+const ALLOWED_EXTS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.svg',
+  '.pdf',
+  ...VIDEO_EXTS,
+]);
 const COMPRESS_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-const MAX_BYTES = 12 * 1024 * 1024; // 12 MB
+const MAX_IMAGE_PDF_BYTES = 12 * 1024 * 1024; // 12 MB
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export async function POST(req: Request) {
   const admin = await requireAdmin();
@@ -22,13 +33,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
     }
 
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json({ error: 'Ukuran file maksimal 12 MB' }, { status: 400 });
-    }
-
     const ext = path.extname(file.name).toLowerCase();
     if (!ALLOWED_EXTS.has(ext)) {
-      return NextResponse.json({ error: 'Tipe file tidak diizinkan' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Tipe file tidak diizinkan (gunakan JPG, PNG, WebP, GIF, SVG, PDF, atau MP4/WebM/MOV)' },
+        { status: 400 }
+      );
+    }
+
+    const isVideo = VIDEO_EXTS.has(ext);
+    const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_PDF_BYTES;
+    if (file.size > maxBytes) {
+      return NextResponse.json(
+        { error: isVideo ? 'Ukuran video maksimal 50 MB' : 'Ukuran file maksimal 12 MB' },
+        { status: 400 }
+      );
     }
 
     const now = new Date();
@@ -65,6 +84,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       url: `/uploads/${year}/${month}/${fileName}`,
       bytes: outBuffer.length,
+      kind: isVideo ? 'video' : ext === '.pdf' ? 'pdf' : 'image',
     });
   } catch (err) {
     console.error('Upload error:', err);
