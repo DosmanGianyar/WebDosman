@@ -1,4 +1,5 @@
 import React from 'react';
+import ArticleHtmlContent from '@/components/ArticleHtmlContent';
 import {
   Award,
   Building2,
@@ -96,9 +97,9 @@ export default function AchievementArticleView({ html }: AchievementArticleViewP
 
   if (!parsed) {
     return (
-      <div
+      <ArticleHtmlContent
+        html={html}
         className="wp-content dosman-page-content"
-        dangerouslySetInnerHTML={{ __html: html }}
       />
     );
   }
@@ -158,9 +159,9 @@ export default function AchievementArticleView({ html }: AchievementArticleViewP
 
       {/* Editorial Lead Paragraph */}
       {parsed.introHtml && (
-        <div
+        <ArticleHtmlContent
+          html={parsed.introHtml}
           className="rounded-2xl border-l-4 border-brand-blue bg-gradient-to-r from-sky-50/70 via-white to-white px-5 py-4 text-[15.5px] leading-relaxed text-slate-700 text-justify [&_strong]:text-brand-night [&_strong]:font-bold [&_p]:m-0"
-          dangerouslySetInnerHTML={{ __html: parsed.introHtml }}
         />
       )}
 
@@ -248,9 +249,9 @@ export default function AchievementArticleView({ html }: AchievementArticleViewP
 
       {/* Catatan Kegiatan (jika ada) */}
       {parsed.notesHtml && (
-        <div
+        <ArticleHtmlContent
+          html={parsed.notesHtml}
           className="wp-content dosman-page-content rounded-2xl border border-slate-200/80 bg-slate-50/50 p-5"
-          dangerouslySetInnerHTML={{ __html: parsed.notesHtml }}
         />
       )}
 

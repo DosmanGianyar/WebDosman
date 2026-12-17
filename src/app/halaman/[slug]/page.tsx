@@ -10,6 +10,7 @@ import StaffDirectoryClient from '@/components/StaffDirectoryClient';
 import ExtracurricularDirectoryClient from '@/components/ExtracurricularDirectoryClient';
 import StudentOrgChart from '@/components/StudentOrgChart';
 import PembinaOsisChart from '@/components/PembinaOsisChart';
+import ArticleHtmlContent from '@/components/ArticleHtmlContent';
 import { getMenuTree, getPageBySlug, getSiteSettings } from '@/lib/data';
 import { parseOrgStructure } from '@/lib/orgStructure';
 import { getStaffProfiles, normalizeStaffName } from '@/lib/staff';
@@ -292,9 +293,9 @@ export default async function StaticPageView({
               <div className="w-16 h-1 rounded-full bg-gradient-to-r from-brand-blue to-brand-gold" />
             </div>
 
-            <div
+            <ArticleHtmlContent
+              html={cleanedHtml}
               className="wp-content dosman-page-content"
-              dangerouslySetInnerHTML={{ __html: cleanedHtml }}
             />
           </div>
         </div>

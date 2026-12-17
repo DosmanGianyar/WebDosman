@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Check, Crop, Eye, Pencil, Trash2, X, ZoomIn } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
+import ArticleHtmlContent from '@/components/ArticleHtmlContent';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
@@ -244,9 +245,9 @@ export default function StudentArticleReviewPanel({
                 <h3 className="text-xl font-bold text-[#16163f]">{title}</h3>
                 {excerpt && <p className="mt-1 text-sm text-slate-600">{excerpt}</p>}
               </div>
-              <div
+              <ArticleHtmlContent
+                html={content}
                 className="wp-content dosman-page-content text-sm"
-                dangerouslySetInnerHTML={{ __html: content }}
               />
               {sanitizePostSocialLinks(socialLinks).length > 0 && (
                 <PostSocialLinksBox

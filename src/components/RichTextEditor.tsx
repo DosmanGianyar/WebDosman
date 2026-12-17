@@ -1,7 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import {
+  useEditor,
+  EditorContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type ReactNodeViewProps,
+} from '@tiptap/react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -25,6 +31,7 @@ import {
   Link2,
   Link2Off,
   ImagePlus,
+  Images,
   FileText,
   Globe,
   Table2,
@@ -39,7 +46,17 @@ import {
   Rows3,
   Columns3,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
 } from 'lucide-react';
+import SlideshowBuilderModal from '@/components/SlideshowBuilderModal';
+import {
+  normalizeInterval,
+  parseSlideshowSlides,
+  type SlideshowConfig,
+  type SlideshowSlide,
+} from '@/lib/slideshow';
 
 interface RichTextEditorProps {
   value: string;
@@ -72,6 +89,190 @@ const IframeEmbed = Node.create({
   },
   renderHTML({ HTMLAttributes }) {
     return ['iframe', mergeAttributes(HTMLAttributes)];
+  },
+});
+
+const SlideshowNodeView: React.FC<ReactNodeViewProps> = ({
+  node,
+  extension,
+  getPos,
+  deleteNode,
+  selected,
+}) => {
+  const slides = Array.isArray(node.attrs.slides)
+    ? (node.attrs.slides as SlideshowSlide[])
+    : parseSlideshowSlides(String(node.attrs.slides || ''));
+  const autoplay = node.attrs.autoplay !== false;
+  const interval = normalizeInterval(node.attrs.interval);
+  const [idx, setIdx] = useState(0);
+
+  const safeIdx = slides.length > 0 ? idx % slides.length : 0;
+  const current = slides[safeIdx];
+
+  const handleEdit = () => {
+    const pos = typeof getPos === 'function' ? getPos() : undefined;
+    if (typeof pos !== 'number') return;
+    const opts = extension.options as {
+      onEdit?: (payload: { pos: number; config: SlideshowConfig }) => void;
+    };
+    opts.onEdit?.({
+      pos,
+      config: { slides, autoplay, interval },
+    });
+  };
+
+  return (
+    <NodeViewWrapper
+      className={`my-4 not-prose rounded-xl border bg-slate-50 overflow-hidden transition ${
+        selected ? 'border-[#058fd3] ring-2 ring-[#058fd3]/25' : 'border-slate-300'
+      }`}
+      contentEditable={false}
+    >
+      <div className="px-3 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#058fd3]/10 text-[#015F91] px-2.5 py-0.5 text-[11px] font-bold">
+            <Images className="w-3.5 h-3.5" />
+            Slideshow Foto ({slides.length} Foto)
+          </span>
+          <span className="text-[11px] text-slate-500">
+            {autoplay ? `Autoplay ${Math.round(interval / 1000)} dtk` : 'Manual'}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleEdit}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+          >
+            <Pencil className="w-3 h-3" />
+            <span>Edit Slideshow</span>
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => deleteNode()}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[11px] font-semibold text-red-600"
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>Hapus</span>
+          </button>
+        </div>
+      </div>
+
+      {current ? (
+        <div className="p-3 space-y-2">
+          <div className="relative rounded-lg bg-slate-900 flex items-center justify-center h-56 overflow-hidden">
+            <img
+              src={current.src}
+              alt={current.caption || `Slide ${safeIdx + 1}`}
+              className="max-h-full max-w-full object-contain"
+            />
+            {slides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setIdx((p) => (p - 1 + slides.length) % slides.length)}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 text-slate-800 shadow flex items-center justify-center hover:bg-[#058fd3] hover:text-white"
+                  aria-label="Slide sebelumnya"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setIdx((p) => (p + 1) % slides.length)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 text-slate-800 shadow flex items-center justify-center hover:bg-[#058fd3] hover:text-white"
+                  aria-label="Slide berikutnya"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
+            <span className="absolute top-2 left-2 rounded-full bg-black/65 text-white text-[11px] font-bold px-2.5 py-0.5">
+              {safeIdx + 1} / {slides.length}
+            </span>
+          </div>
+
+          {current.caption && (
+            <p className="text-xs text-slate-600 text-center font-medium">{current.caption}</p>
+          )}
+
+          {slides.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+              {slides.map((s, i) => (
+                <button
+                  key={`${s.src}-${i}`}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setIdx(i)}
+                  className={`shrink-0 w-14 h-10 rounded border-2 overflow-hidden ${
+                    i === safeIdx ? 'border-[#058fd3]' : 'border-slate-200 opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  <img src={s.src} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="p-6 text-center text-xs text-slate-500">
+          Slideshow kosong. Klik <strong>Edit Slideshow</strong> untuk menambahkan foto.
+        </div>
+      )}
+    </NodeViewWrapper>
+  );
+};
+
+interface PhotoSlideshowOptions {
+  onEdit?: (payload: { pos: number; config: SlideshowConfig }) => void;
+}
+
+const PhotoSlideshow = Node.create<PhotoSlideshowOptions>({
+  name: 'photoSlideshow',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addOptions() {
+    return {
+      onEdit: undefined,
+    };
+  },
+  addAttributes() {
+    return {
+      slides: {
+        default: [],
+        parseHTML: (el) => parseSlideshowSlides(el.getAttribute('data-slides')),
+        renderHTML: (attrs) => ({
+          'data-slides': JSON.stringify(Array.isArray(attrs.slides) ? attrs.slides : []),
+        }),
+      },
+      autoplay: {
+        default: true,
+        parseHTML: (el) => el.getAttribute('data-autoplay') !== 'false',
+        renderHTML: (attrs) => ({
+          'data-autoplay': attrs.autoplay === false ? 'false' : 'true',
+        }),
+      },
+      interval: {
+        default: 4000,
+        parseHTML: (el) => normalizeInterval(el.getAttribute('data-interval')),
+        renderHTML: (attrs) => ({
+          'data-interval': String(normalizeInterval(attrs.interval)),
+        }),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-dosman-slideshow]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-dosman-slideshow': 'true' })];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(SlideshowNodeView);
   },
 });
 
@@ -124,6 +325,36 @@ export default function RichTextEditor({
   onChangeRef.current = onChange;
   const [uploading, setUploading] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [slideshowModalOpen, setSlideshowModalOpen] = useState(false);
+  const [editingSlideshow, setEditingSlideshow] = useState<{
+    pos: number;
+    config: SlideshowConfig;
+  } | null>(null);
+  const editSlideshowRef = useRef<(payload: { pos: number; config: SlideshowConfig }) => void>(
+    () => {}
+  );
+  editSlideshowRef.current = (payload) => {
+    setEditingSlideshow(payload);
+    setSlideshowModalOpen(true);
+  };
+
+  const uploadImageFile = async (file: File): Promise<string | null> => {
+    if (onUploadImage) return onUploadImage(file);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const json = await res.json();
+      if (!res.ok || !json.url) {
+        alert(json.error || 'Gagal mengunggah gambar');
+        return null;
+      }
+      return String(json.url);
+    } catch {
+      alert('Terjadi kesalahan jaringan saat mengunggah gambar.');
+      return null;
+    }
+  };
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -139,6 +370,10 @@ export default function RichTextEditor({
       }),
       Image.configure({ HTMLAttributes: { loading: 'lazy' } }),
       IframeEmbed,
+      PhotoSlideshow.configure({
+        onEdit: (payload: { pos: number; config: SlideshowConfig }) =>
+          editSlideshowRef.current(payload),
+      }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight,
       Table.configure({ resizable: false }),
@@ -376,6 +611,20 @@ export default function RichTextEditor({
         <Divider />
         <button
           type="button"
+          title="Sisipkan Foto Slideshow (banyak foto sekaligus)"
+          aria-label="Sisipkan Foto Slideshow"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setEditingSlideshow(null);
+            setSlideshowModalOpen(true);
+          }}
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-slate-600 hover:bg-white hover:text-[#058fd3] hover:shadow-sm transition"
+        >
+          <Images className="w-4 h-4" />
+          <span className="text-[11px] font-semibold">Slideshow</span>
+        </button>
+        <button
+          type="button"
           title="Upload & Embed PDF (maks. 12 MB)"
           aria-label="Upload & Embed PDF"
           onMouseDown={(e) => e.preventDefault()}
@@ -425,6 +674,35 @@ export default function RichTextEditor({
           {words} kata &bull; {characters} karakter
         </span>
       </div>
+
+      <SlideshowBuilderModal
+        open={slideshowModalOpen}
+        initialConfig={editingSlideshow?.config ?? null}
+        onClose={() => {
+          setSlideshowModalOpen(false);
+          setEditingSlideshow(null);
+        }}
+        onUploadImage={uploadImageFile}
+        onSave={(config) => {
+          if (editingSlideshow && editingSlideshow.pos >= 0) {
+            editor
+              .chain()
+              .focus()
+              .setNodeSelection(editingSlideshow.pos)
+              .updateAttributes('photoSlideshow', config)
+              .run();
+          } else {
+            editor
+              .chain()
+              .focus()
+              .insertContent([
+                { type: 'photoSlideshow', attrs: config },
+                { type: 'paragraph' },
+              ])
+              .run();
+          }
+        }}
+      />
     </div>
   );
 }

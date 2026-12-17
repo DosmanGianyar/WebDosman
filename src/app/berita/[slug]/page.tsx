@@ -23,6 +23,7 @@ import PostGalleryGrid from '@/components/PostGalleryGrid';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import AchievementArticleView from '@/components/AchievementArticleView';
+import ArticleHtmlContent from '@/components/ArticleHtmlContent';
 import ShareArticleButtons from '@/components/ShareArticleButtons';
 import SchoolSocialLinks from '@/components/SchoolSocialLinks';
 import { getGalleries, getMenuTree, getPostBySlug, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
@@ -265,9 +266,9 @@ export default async function BeritaDetailPage({
             {isAchievement ? (
               <AchievementArticleView html={post.content} />
             ) : (
-              <div
+              <ArticleHtmlContent
+                html={post.content}
                 className="wp-content dosman-page-content"
-                dangerouslySetInnerHTML={{ __html: post.content }}
               />
             )}
 

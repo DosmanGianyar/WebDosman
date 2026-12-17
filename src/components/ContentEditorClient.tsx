@@ -23,6 +23,7 @@ import {
   Upload,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
+import ArticleHtmlContent from '@/components/ArticleHtmlContent';
 import InstagramEmbedList from '@/components/InstagramEmbedList';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
@@ -560,8 +561,8 @@ export default function ContentEditorClient({
             <img src={coverImage} alt={title || 'Pratinjau cover'} className="max-h-[420px] w-full object-cover" />
           </div>
         )}
-        {plainContent ? (
-          <div className="wp-content" dangerouslySetInnerHTML={{ __html: content }} />
+        {plainContent || content.includes('data-dosman-slideshow') ? (
+          <ArticleHtmlContent html={content} className="wp-content" />
         ) : (
           <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
             Isi berita akan muncul di sini saat Anda mengetik.
