@@ -115,7 +115,17 @@ export default function TracerStudyClient({
   const [directoryStatusFilter, setDirectoryStatusFilter] = useState<string>('semua');
   const [directoryQuery, setDirectoryQuery] = useState('');
   const [directoryPage, setDirectoryPage] = useState(1);
+  const [selectedAlumni, setSelectedAlumni] = useState<PublicAlumniDTO | null>(null);
   const directoryTopRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!selectedAlumni) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedAlumni(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedAlumni]);
 
   // Form wizard states
   const [formMode, setFormMode] = useState<'create' | 'update'>(
@@ -976,138 +986,174 @@ export default function TracerStudyClient({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {directoryPagination.pageItems.map((alumni) => (
-                <article
-                  key={alumni.id}
-                  className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3.5">
-                      {alumni.photoUrl ? (
-                        <img
-                          src={alumni.photoUrl}
-                          alt={alumni.fullName}
-                          className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-night to-brand-blue-dark text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
-                          {getInitials(alumni.fullName)}
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-display font-bold text-brand-night text-sm sm:text-base leading-snug truncate">
-                          {alumni.fullName}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700">
-                            {alumni.alumniType === 'pindah'
-                              ? `Angkatan ${alumni.graduationYear} (Pindah)`
-                              : `Lulusan ${alumni.graduationYear}`}
-                          </span>
-                          {alumni.lastClass && (
-                            <span className="text-[10.5px] text-slate-500 font-medium">
-                              &bull; {alumni.lastClass}
-                            </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+                {directoryPagination.pageItems.map((alumni) => {
+                  const isLongTestimonial =
+                    Boolean(alumni.testimonial) &&
+                    (alumni.testimonial.length > 110 || alumni.testimonial.includes('\n'));
+                  const visibleEdu = (alumni.educationHistory || []).slice(0, 2);
+                  const hiddenEduCount = Math.max(0, (alumni.educationHistory || []).length - 2);
+                  return (
+                    <article
+                      key={alumni.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedAlumni(alumni)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedAlumni(alumni);
+                        }
+                      }}
+                      className="group h-full bg-white rounded-2xl border border-slate-200/90 hover:border-brand-blue/45 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start gap-3.5">
+                          {alumni.photoUrl ? (
+                            <img
+                              src={alumni.photoUrl}
+                              alt={alumni.fullName}
+                              className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-night to-brand-blue-dark text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
+                              {getInitials(alumni.fullName)}
+                            </div>
                           )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getStatusBadgeClasses(
-                          alumni.currentStatus
-                        )}`}
-                      >
-                        {getStatusShortLabel(alumni.currentStatus)}
-                        {alumni.educationLevel ? ` · ${alumni.educationLevel}` : ''}
-                      </span>
-
-                      {alumni.institutionName && (
-                        <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
-                          {alumni.institutionName}
-                        </p>
-                      )}
-                      {alumni.majorOrRole && (
-                        <p className="text-xs text-slate-600">{alumni.majorOrRole}</p>
-                      )}
-                      {alumni.currentStatus === 'kuliah_bekerja' &&
-                        (alumni.workInstitution || alumni.workRole) && (
-                          <div className="flex items-start gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 text-xs">
-                            <Briefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
-                            <div className="min-w-0 leading-snug">
-                              {alumni.workInstitution && (
-                                <span className="font-bold text-slate-800">
-                                  {alumni.workInstitution}
-                                </span>
-                              )}
-                              {alumni.workRole && (
-                                <span className="text-slate-600">
-                                  {alumni.workInstitution ? ` · ${alumni.workRole}` : alumni.workRole}
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-display font-bold text-brand-night text-sm sm:text-base leading-snug truncate group-hover:text-brand-blue-dark transition-colors">
+                              {alumni.fullName}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700">
+                                {alumni.alumniType === 'pindah'
+                                  ? `Angkatan ${alumni.graduationYear} (Pindah)`
+                                  : `Lulusan ${alumni.graduationYear}`}
+                              </span>
+                              {alumni.lastClass && (
+                                <span className="text-[10.5px] text-slate-500 font-medium">
+                                  &bull; {alumni.lastClass}
                                 </span>
                               )}
                             </div>
                           </div>
-                        )}
-                      {alumni.educationHistory && alumni.educationHistory.length > 0 && (
-                        <div className="pt-1.5 space-y-1">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Riwayat Pendidikan Tinggi
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {alumni.educationHistory.map((edu, idx) => (
-                              <span
-                                key={edu.id || idx}
-                                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50/70 px-2 py-0.5 text-[10.5px] font-semibold text-[#015F91]"
-                                title={[
-                                  edu.level,
-                                  edu.institution,
-                                  edu.major,
-                                  edu.isGraduated
-                                    ? edu.graduationYear
-                                      ? `Lulus ${edu.graduationYear}`
-                                      : 'Lulus'
-                                    : 'Sedang Kuliah',
-                                ]
-                                  .filter(Boolean)
-                                  .join(' • ')}
-                              >
-                                <GraduationCap className="w-3 h-3 shrink-0" />
-                                <span>
-                                  {getEducationShortLevel(edu.level)} · {edu.institution}
-                                  {edu.isGraduated && edu.graduationYear
-                                    ? ` (${edu.graduationYear})`
-                                    : !edu.isGraduated
-                                      ? ' (Aktif)'
-                                      : ''}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getStatusBadgeClasses(
+                              alumni.currentStatus
+                            )}`}
+                          >
+                            {getStatusShortLabel(alumni.currentStatus)}
+                            {alumni.educationLevel ? ` · ${alumni.educationLevel}` : ''}
+                          </span>
+
+                          {alumni.institutionName && (
+                            <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug line-clamp-2">
+                              {alumni.institutionName}
+                            </p>
+                          )}
+                          {alumni.majorOrRole && (
+                            <p className="text-xs text-slate-600 line-clamp-1">{alumni.majorOrRole}</p>
+                          )}
+                          {alumni.currentStatus === 'kuliah_bekerja' &&
+                            (alumni.workInstitution || alumni.workRole) && (
+                              <div className="flex items-start gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 text-xs">
+                                <Briefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                                <div className="min-w-0 leading-snug line-clamp-1">
+                                  {alumni.workInstitution && (
+                                    <span className="font-bold text-slate-800">
+                                      {alumni.workInstitution}
+                                    </span>
+                                  )}
+                                  {alumni.workRole && (
+                                    <span className="text-slate-600">
+                                      {alumni.workInstitution ? ` · ${alumni.workRole}` : alumni.workRole}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          {visibleEdu.length > 0 && (
+                            <div className="pt-1 flex flex-wrap gap-1.5">
+                              {visibleEdu.map((edu, idx) => (
+                                <span
+                                  key={edu.id || idx}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50/70 px-2 py-0.5 text-[10.5px] font-semibold text-[#015F91] max-w-full"
+                                  title={[
+                                    edu.level,
+                                    edu.institution,
+                                    edu.major,
+                                    edu.isGraduated
+                                      ? edu.graduationYear
+                                        ? `Lulus ${edu.graduationYear}`
+                                        : 'Lulus'
+                                      : 'Sedang Kuliah',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' • ')}
+                                >
+                                  <GraduationCap className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">
+                                    {getEducationShortLevel(edu.level)} · {edu.institution}
+                                  </span>
+                                </span>
+                              ))}
+                              {hiddenEduCount > 0 && (
+                                <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                                  +{hiddenEduCount} lainnya
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 pt-0.5">
+                            {alumni.workSector && <span className="truncate">{alumni.workSector}</span>}
+                            {(alumni.domicileCity || alumni.domicileRegion) && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                                <span className="truncate">
+                                  {alumni.domicileCity
+                                    ? `${alumni.domicileCity} (${alumni.domicileRegion})`
+                                    : alumni.domicileRegion}
                                 </span>
                               </span>
-                            ))}
+                            )}
                           </div>
                         </div>
-                      )}
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 pt-0.5">
-                        {alumni.workSector && <span>{alumni.workSector}</span>}
-                        {(alumni.domicileCity || alumni.domicileRegion) && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-slate-400" />
-                            {alumni.domicileCity
-                              ? `${alumni.domicileCity} (${alumni.domicileRegion})`
-                              : alumni.domicileRegion}
-                          </span>
+                      </div>
+
+                      <div className="space-y-2 pt-1">
+                        {alumni.testimonial ? (
+                          <div className="rounded-xl bg-[#F6FAFF] border border-sky-100 px-3.5 py-2.5 text-xs text-slate-600 space-y-1.5">
+                            <p className="italic leading-relaxed line-clamp-3">
+                              &ldquo;{alumni.testimonial}&rdquo;
+                            </p>
+                            {isLongTestimonial && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedAlumni(alumni);
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-blue-dark hover:text-brand-night hover:underline"
+                              >
+                                <span>Baca selengkapnya &rarr;</span>
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+                            <span>Profil terverifikasi</span>
+                            <span className="font-semibold text-brand-blue-dark group-hover:underline">
+                              Lihat detail &rarr;
+                            </span>
+                          </div>
                         )}
                       </div>
-                    </div>
-                  </div>
-
-                  {alumni.testimonial && (
-                    <blockquote className="rounded-xl bg-[#F6FAFF] border border-sky-100 px-3.5 py-2.5 text-xs text-slate-600 italic leading-relaxed">
-                      &ldquo;{alumni.testimonial}&rdquo;
-                    </blockquote>
-                  )}
-                </article>
-              ))}
+                    </article>
+                  );
+                })}
               </div>
 
               <Pagination
@@ -2205,6 +2251,198 @@ export default function TracerStudyClient({
             closeCropModal();
           }}
         />
+      )}
+
+      {/* Modal Detail Profil & Pesan Alumni */}
+      {selectedAlumni && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelectedAlumni(null)}
+        >
+          <div
+            className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="px-5 sm:px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-[#F4F9FF] to-white flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3.5 min-w-0">
+                {selectedAlumni.photoUrl ? (
+                  <img
+                    src={selectedAlumni.photoUrl}
+                    alt={selectedAlumni.fullName}
+                    className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-night to-brand-blue-dark text-white font-display font-bold text-base flex items-center justify-center shrink-0">
+                    {getInitials(selectedAlumni.fullName)}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h3 className="font-display font-extrabold text-brand-night text-base sm:text-lg leading-snug">
+                    {selectedAlumni.fullName}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                      {selectedAlumni.alumniType === 'pindah'
+                        ? `Angkatan ${selectedAlumni.graduationYear} (Pindah)`
+                        : `Lulusan ${selectedAlumni.graduationYear}`}
+                    </span>
+                    {selectedAlumni.entryYear && (
+                      <span className="text-[11px] text-slate-500 font-medium">
+                        &bull; Masuk {selectedAlumni.entryYear}
+                      </span>
+                    )}
+                    {selectedAlumni.lastClass && (
+                      <span className="text-[11px] text-slate-500 font-medium">
+                        &bull; {selectedAlumni.lastClass}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAlumni(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
+                aria-label="Tutup detail alumni"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 text-sm">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-bold ${getStatusBadgeClasses(
+                      selectedAlumni.currentStatus
+                    )}`}
+                  >
+                    {getStatusLabel(selectedAlumni.currentStatus)}
+                  </span>
+                  {selectedAlumni.educationLevel && (
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                      {selectedAlumni.educationLevel}
+                    </span>
+                  )}
+                  {selectedAlumni.admissionPath && (
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                      Jalur {selectedAlumni.admissionPath}
+                    </span>
+                  )}
+                </div>
+
+                {selectedAlumni.institutionName && (
+                  <div className="pt-1">
+                    <p className="font-display font-bold text-base text-brand-night leading-snug">
+                      {selectedAlumni.institutionName}
+                    </p>
+                    {selectedAlumni.majorOrRole && (
+                      <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                        {selectedAlumni.majorOrRole}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {selectedAlumni.currentStatus === 'kuliah_bekerja' &&
+                  (selectedAlumni.workInstitution || selectedAlumni.workRole) && (
+                    <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs sm:text-sm">
+                      <Briefcase className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                          Tempat Bekerja / Magang
+                        </div>
+                        <div className="font-bold text-slate-800">
+                          {selectedAlumni.workInstitution || '-'}
+                        </div>
+                        {selectedAlumni.workRole && (
+                          <div className="text-slate-600">{selectedAlumni.workRole}</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-1">
+                  {selectedAlumni.workSector && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                      <Briefcase className="w-3.5 h-3.5 text-slate-500" />
+                      {selectedAlumni.workSector}
+                    </span>
+                  )}
+                  {(selectedAlumni.domicileCity || selectedAlumni.domicileRegion) && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                      {selectedAlumni.domicileCity
+                        ? `${selectedAlumni.domicileCity} (${selectedAlumni.domicileRegion})`
+                        : selectedAlumni.domicileRegion}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {selectedAlumni.educationHistory && selectedAlumni.educationHistory.length > 0 && (
+                <div className="rounded-2xl border border-sky-100 bg-sky-50/40 p-4 space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#015F91]">
+                    Riwayat Pendidikan Tinggi
+                  </div>
+                  <div className="space-y-2">
+                    {selectedAlumni.educationHistory.map((edu, idx) => (
+                      <div
+                        key={edu.id || idx}
+                        className="flex items-start gap-2 text-xs text-slate-700 bg-white rounded-xl border border-sky-100 px-3 py-2"
+                      >
+                        <GraduationCap className="w-4 h-4 text-[#058fd3] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="font-bold text-brand-night">
+                            {edu.level} &bull; {edu.institution}
+                          </div>
+                          <div className="text-slate-600">
+                            {[
+                              edu.major,
+                              edu.admissionPath ? `Jalur ${edu.admissionPath}` : '',
+                              edu.isGraduated
+                                ? edu.graduationYear
+                                  ? `Lulus ${edu.graduationYear}`
+                                  : 'Lulus'
+                                : 'Sedang Kuliah',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedAlumni.testimonial && (
+                <div className="rounded-2xl border border-sky-200/80 bg-[#F6FAFF] p-4 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-brand-blue-dark">
+                    <MessageSquareHeart className="w-4 h-4" />
+                    <span>Pesan untuk Adik Kelas DOSMAN</span>
+                  </div>
+                  <blockquote className="text-xs sm:text-sm text-slate-700 italic leading-relaxed whitespace-pre-line">
+                    &ldquo;{selectedAlumni.testimonial}&rdquo;
+                  </blockquote>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedAlumni(null)}
+                className="rounded-xl bg-brand-night hover:bg-brand-blue-dark text-white font-bold text-xs px-5 py-2 transition-colors"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
