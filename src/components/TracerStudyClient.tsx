@@ -11,6 +11,7 @@ import {
   Globe,
   GraduationCap,
   HeartHandshake,
+  HelpCircle,
   KeyRound,
   Loader2,
   MapPin,
@@ -25,6 +26,7 @@ import {
   Upload,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
 import {
@@ -178,6 +180,58 @@ export default function TracerStudyClient({
 
   const [remoteStats, setRemoteStats] = useState<TracerStatsSummary | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
+
+  // Help / Contact Admin Modal State
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [helpType, setHelpType] = useState<'lupa_kode' | 'koreksi_data' | 'lainnya'>('lupa_kode');
+  const [helpFullName, setHelpFullName] = useState('');
+  const [helpYear, setHelpYear] = useState<string>(String(currentYear));
+  const [helpPhone, setHelpPhone] = useState('');
+  const [helpEmail, setHelpEmail] = useState('');
+  const [helpMessage, setHelpMessage] = useState('');
+  const [helpHoneypot, setHelpHoneypot] = useState('');
+  const [helpSubmitting, setHelpSubmitting] = useState(false);
+  const [helpError, setHelpError] = useState('');
+  const [helpSuccess, setHelpSuccess] = useState(false);
+
+  const openHelpModal = (type: 'lupa_kode' | 'koreksi_data' | 'lainnya' = 'lupa_kode') => {
+    setHelpType(type);
+    setHelpError('');
+    setHelpSuccess(false);
+    setHelpModalOpen(true);
+  };
+
+  const handleSubmitHelp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setHelpError('');
+    setHelpSubmitting(true);
+    try {
+      const res = await fetch('/api/tracer-study/help', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: helpFullName.trim(),
+          graduationYear: Number(helpYear),
+          phone: helpPhone.trim(),
+          email: helpEmail.trim(),
+          requestType: helpType,
+          message: helpMessage.trim(),
+          website: helpHoneypot,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setHelpError(json.error || 'Gagal mengirim permintaan bantuan.');
+        return;
+      }
+      setHelpSuccess(true);
+      setHelpMessage('');
+    } catch {
+      setHelpError('Gagal terhubung ke server. Coba lagi sebentar.');
+    } finally {
+      setHelpSubmitting(false);
+    }
+  };
 
   const handleSelectStatsYear = async (year: number | null) => {
     setStatsYearFilter(year);
@@ -1128,6 +1182,17 @@ export default function TracerStudyClient({
                       <span>Cari Data Saya</span>
                     </button>
                   </div>
+                  <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-sky-200/70 text-[11.5px] text-slate-600">
+                    <span>Lupa atau tidak menyimpan kode pembaruan Anda?</span>
+                    <button
+                      type="button"
+                      onClick={() => openHelpModal('lupa_kode')}
+                      className="inline-flex items-center gap-1 font-bold text-brand-blue hover:text-brand-night hover:underline"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>Minta Kode ke Admin Sekolah</span>
+                    </button>
+                  </div>
                 </form>
               )}
 
@@ -1695,7 +1760,220 @@ export default function TracerStudyClient({
               )}
             </div>
           )}
+
+          {/* Footer bantuan kontak admin */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div className="flex items-center gap-2.5">
+              <HelpCircle className="w-4 h-4 text-brand-blue shrink-0" />
+              <span>
+                Mengalami kendala, lupa kode pembaruan, atau perlu koreksi data alumni?
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => openHelpModal('lupa_kode')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-brand-blue-dark font-bold px-3.5 py-2 transition"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Hubungi Admin Sekolah</span>
+            </button>
+          </div>
         </section>
+      )}
+
+      {/* Modal Bantuan / Hubungi Admin */}
+      {helpModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setHelpModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-[#F4F9FF]">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-brand-blue" />
+                <div>
+                  <h3 className="font-bold text-sm sm:text-base text-brand-night">
+                    Hubungi Admin / BK SMAN 1 Gianyar
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Permintaan Anda langsung masuk ke panel Admin untuk dibalas via WhatsApp/Email.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHelpModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {helpSuccess ? (
+              <div className="p-6 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <h4 className="font-bold text-base text-brand-night">
+                  Permintaan Bantuan Terkirim!
+                </h4>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Terima kasih, <strong>{helpFullName}</strong>. Permintaan Anda sudah tercatat di
+                  Admin Sekolah / BK SMAN 1 Gianyar. Admin akan memverifikasi data Anda dan
+                  mengirimkan kode pembaruan atau balasan ke kontak yang Anda cantumkan.
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Layanan TU/Admin: Senin–Jumat 07:30–14:00 WITA · Email resmi:{' '}
+                  <a
+                    href="mailto:sman1.gianyar1963@gmail.com"
+                    className="text-brand-blue hover:underline"
+                  >
+                    sman1.gianyar1963@gmail.com
+                  </a>
+                </p>
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setHelpModalOpen(false)}
+                    className="rounded-xl bg-brand-blue hover:bg-brand-night text-white font-bold text-xs px-5 py-2.5"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitHelp} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+                {helpError && (
+                  <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 font-semibold text-red-700">
+                    {helpError}
+                  </div>
+                )}
+
+                {/* Honeypot */}
+                <input
+                  type="text"
+                  name="website"
+                  value={helpHoneypot}
+                  onChange={(e) => setHelpHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  className="hidden"
+                />
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Keperluan Bantuan</label>
+                  <select
+                    value={helpType}
+                    onChange={(e) =>
+                      setHelpType(e.target.value as 'lupa_kode' | 'koreksi_data' | 'lainnya')
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white text-xs sm:text-sm"
+                  >
+                    <option value="lupa_kode">Lupa Kode Pembaruan Data (DOSMAN-...)</option>
+                    <option value="koreksi_data">Minta Koreksi / Hapus Data Duplikat</option>
+                    <option value="lainnya">Pertanyaan / Bantuan Lainnya</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Nama Lengkap (sesuai saat sekolah) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={helpFullName}
+                      onChange={(e) => setHelpFullName(e.target.value)}
+                      placeholder="Contoh: I Made Aditya Pratama"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Tahun Lulus <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={MIN_GRADUATION_YEAR}
+                      max={currentYear + 1}
+                      value={helpYear}
+                      onChange={(e) => setHelpYear(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Nomor WhatsApp Aktif <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required={!helpEmail.trim()}
+                      value={helpPhone}
+                      onChange={(e) => setHelpPhone(e.target.value)}
+                      placeholder="08xxxxxxxxxx"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Email (opsional)
+                    </label>
+                    <input
+                      type="email"
+                      value={helpEmail}
+                      onChange={(e) => setHelpEmail(e.target.value)}
+                      placeholder="nama@email.com"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Pesan / Keterangan Tambahan (opsional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={helpMessage}
+                    onChange={(e) => setHelpMessage(e.target.value)}
+                    placeholder="Contoh: Saya lulusan kelas XII MIPA 2, ingin memperbarui data kampus/pekerjaan terbaru namun lupa kodenya."
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setHelpModalOpen(false)}
+                    className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={helpSubmitting}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-blue hover:bg-brand-night text-white font-bold px-5 py-2 disabled:opacity-60"
+                  >
+                    {helpSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>{helpSubmitting ? 'Mengirim...' : 'Kirim ke Admin'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

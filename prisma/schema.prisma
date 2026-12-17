@@ -241,3 +241,22 @@ model AlumniTracer {
   @@index([graduationYear, fullName])
   @@index([editTokenHash])
 }
+
+model AlumniHelpRequest {
+  id              Int       @id @default(autoincrement())
+  fullName        String
+  graduationYear  Int
+  phone           String    @default("")
+  email           String    @default("")
+  requestType     String    @default("lupa_kode") // "lupa_kode" | "koreksi_data" | "lainnya"
+  message         String    @default("") @db.Text
+  status          String    @default("open") // "open" | "resolved"
+  matchedAlumniId Int?
+  resolvedBy      String    @default("")
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([graduationYear, fullName])
+}

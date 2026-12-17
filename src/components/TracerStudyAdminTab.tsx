@@ -9,8 +9,10 @@ import {
   Edit3,
   ExternalLink,
   GraduationCap,
+  HelpCircle,
   KeyRound,
   Loader2,
+  MessageCircle,
   Plus,
   RefreshCw,
   Search,
@@ -41,9 +43,48 @@ interface CountsSummary {
   rejected: number;
 }
 
+interface HelpRequestDTO {
+  id: number;
+  fullName: string;
+  graduationYear: number;
+  phone: string;
+  email: string;
+  requestType: string;
+  message: string;
+  status: 'open' | 'resolved' | string;
+  matchedAlumniId: number | null;
+  resolvedBy: string;
+  resolvedAt: string | null;
+  createdAt: string;
+  matchedAlumni: {
+    id: number;
+    fullName: string;
+    graduationYear: number;
+    phone: string;
+    editCode: string;
+    status: string;
+  } | null;
+}
+
+function getHelpTypeLabel(type: string): string {
+  if (type === 'lupa_kode') return 'Lupa Kode Pembaruan';
+  if (type === 'koreksi_data') return 'Koreksi / Duplikat Data';
+  return 'Bantuan Lainnya';
+}
+
+function buildWaReplyUrl(phone: string, text: string): string {
+  const base = toWhatsappUrl(phone);
+  if (!base) return '';
+  return `${base}?text=${encodeURIComponent(text)}`;
+}
+
 export default function TracerStudyAdminTab() {
   const currentYear = new Date().getFullYear();
   const [items, setItems] = useState<AdminAlumniDTO[]>([]);
+  const [helpRequests, setHelpRequests] = useState<HelpRequestDTO[]>([]);
+  const [openHelpCount, setOpenHelpCount] = useState(0);
+  const [activeSubTab, setActiveSubTab] = useState<'alumni' | 'help'>('alumni');
+  const [helpBusyId, setHelpBusyId] = useState<number | null>(null);
   const [counts, setCounts] = useState<CountsSummary>({
     total: 0,
     pending: 0,
@@ -94,11 +135,19 @@ export default function TracerStudyAdminTab() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/tracer-study?admin=1', { cache: 'no-store' });
-      const json = await res.json();
-      if (res.ok) {
+      const [alumniRes, helpRes] = await Promise.all([
+        fetch('/api/tracer-study?admin=1', { cache: 'no-store' }),
+        fetch('/api/tracer-study/help', { cache: 'no-store' }),
+      ]);
+      const json = await alumniRes.json().catch(() => ({}));
+      if (alumniRes.ok) {
         setItems(Array.isArray(json.items) ? json.items : []);
         if (json.counts) setCounts(json.counts);
+      }
+      const helpJson = await helpRes.json().catch(() => ({}));
+      if (helpRes.ok) {
+        setHelpRequests(Array.isArray(helpJson.items) ? helpJson.items : []);
+        setOpenHelpCount(typeof helpJson.openCount === 'number' ? helpJson.openCount : 0);
       }
     } finally {
       setLoading(false);
@@ -215,6 +264,46 @@ export default function TracerStudyAdminTab() {
       }
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleToggleHelpStatus = async (req: HelpRequestDTO) => {
+    const nextStatus = req.status === 'resolved' ? 'open' : 'resolved';
+    setHelpBusyId(req.id);
+    try {
+      const res = await fetch(`/api/tracer-study/help/${req.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        alert('Gagal memperbarui status permintaan bantuan.');
+        return;
+      }
+      await loadData();
+      showNotice(
+        nextStatus === 'resolved'
+          ? `Permintaan bantuan dari ${req.fullName} ditandai selesai.`
+          : `Permintaan bantuan dari ${req.fullName} dibuka kembali.`
+      );
+    } finally {
+      setHelpBusyId(null);
+    }
+  };
+
+  const handleDeleteHelp = async (req: HelpRequestDTO) => {
+    if (!confirm(`Hapus permintaan bantuan dari "${req.fullName}"?`)) return;
+    setHelpBusyId(req.id);
+    try {
+      const res = await fetch(`/api/tracer-study/help/${req.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        alert('Gagal menghapus permintaan bantuan.');
+        return;
+      }
+      await loadData();
+      showNotice(`Permintaan bantuan dari ${req.fullName} dihapus.`);
+    } finally {
+      setHelpBusyId(null);
     }
   };
 
@@ -465,8 +554,245 @@ export default function TracerStudyAdminTab() {
         </div>
       </div>
 
-      {/* Filters & List */}
+      {/* Sub-tab Switcher + Content */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('alumni')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                activeSubTab === 'alumni'
+                  ? 'bg-white text-[#16163f] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>Data Alumni ({counts.total})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('help')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                activeSubTab === 'help'
+                  ? 'bg-white text-[#16163f] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <HelpCircle className="w-4 h-4" />
+              <span>Permintaan Bantuan</span>
+              {openHelpCount > 0 ? (
+                <span className="ml-0.5 rounded-full bg-rose-600 text-white px-2 py-0.5 text-[10px] font-extrabold">
+                  {openHelpCount} baru
+                </span>
+              ) : (
+                <span className="text-[11px] font-semibold text-slate-400">
+                  ({helpRequests.length})
+                </span>
+              )}
+            </button>
+          </div>
+          {activeSubTab === 'help' && (
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Muat Ulang</span>
+            </button>
+          )}
+        </div>
+
+        {activeSubTab === 'help' ? (
+          helpRequests.length === 0 ? (
+            <div className="py-12 text-center space-y-1.5">
+              <p className="text-sm font-semibold text-slate-700">
+                Belum ada permintaan bantuan dari alumni.
+              </p>
+              <p className="text-xs text-slate-500">
+                Jika alumni lupa kode pembaruan dan mengisi form &ldquo;Hubungi Admin Sekolah&rdquo; di halaman Tracer Study, permintaannya akan muncul di sini.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <th className="py-3 px-3 min-w-[190px]">Alumni &amp; Waktu</th>
+                    <th className="py-3 px-3 min-w-[200px]">Keperluan &amp; Pesan</th>
+                    <th className="py-3 px-3 min-w-[155px]">Kontak Balasan</th>
+                    <th className="py-3 px-3 min-w-[210px]">Data Cocok &amp; Kode</th>
+                    <th className="py-3 px-3 w-[110px]">Status</th>
+                    <th className="py-3 px-3 min-w-[210px] text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {helpRequests.map((req) => {
+                    const isBusy = helpBusyId === req.id;
+                    const matched = req.matchedAlumni;
+                    const matchedItemFull = matched
+                      ? items.find((i) => i.id === matched.id) || null
+                      : null;
+                    const liveCode = matchedItemFull?.editCode || matched?.editCode || '';
+                    const waSendCodeUrl =
+                      req.phone && liveCode
+                        ? buildWaReplyUrl(
+                            req.phone,
+                            `Halo ${req.fullName}, ini dari Admin/BK SMA Negeri 1 Gianyar.\n\nBerikut Kode Pembaruan Data Tracer Study Anda:\n${liveCode}\n\nSilakan gunakan kode tersebut di menu "Perbarui dengan Kode" pada https://sman1-gianyar.sch.id/tracer-study\n\nTerima kasih.`
+                          )
+                        : req.phone
+                          ? buildWaReplyUrl(
+                              req.phone,
+                              `Halo ${req.fullName}, ini dari Admin/BK SMA Negeri 1 Gianyar menanggapi permintaan bantuan Tracer Study Anda.`
+                            )
+                          : '';
+                    return (
+                      <tr key={req.id} className="hover:bg-slate-50/70 align-top">
+                        <td className="py-3 px-3 space-y-1">
+                          <div className="font-bold text-sm text-[#16163f]">{req.fullName}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
+                              Lulusan {req.graduationYear}
+                            </span>
+                            <span className="text-[10.5px] text-slate-400">
+                              {new Date(req.createdAt).toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 space-y-1">
+                          <span className="inline-flex rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10.5px] font-bold text-[#015F91]">
+                            {getHelpTypeLabel(req.requestType)}
+                          </span>
+                          {req.message ? (
+                            <p className="text-[11.5px] text-slate-600 leading-snug">{req.message}</p>
+                          ) : (
+                            <p className="text-[11px] italic text-slate-400">(Tanpa catatan tambahan)</p>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 space-y-1 text-[11px] text-slate-600">
+                          {req.phone ? (
+                            <div>
+                              <span className="text-slate-400">WA: </span>
+                              <span className="font-semibold text-slate-800">{req.phone}</span>
+                            </div>
+                          ) : null}
+                          {req.email ? (
+                            <div className="truncate max-w-[170px]" title={req.email}>
+                              <span className="text-slate-400">Email: </span>
+                              <a
+                                href={`mailto:${req.email}`}
+                                className="text-[#058fd3] hover:underline"
+                              >
+                                {req.email}
+                              </a>
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="py-3 px-3 space-y-1.5">
+                          {matched ? (
+                            <>
+                              <div className="text-[11px] font-semibold text-emerald-700">
+                                Cocok: {matched.fullName} ({matched.graduationYear})
+                              </div>
+                              {liveCode ? (
+                                <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2 py-1 font-mono text-[11px] font-bold text-[#16163f]">
+                                  <KeyRound className="w-3 h-3 text-amber-700" />
+                                  <span>{liveCode}</span>
+                                </div>
+                              ) : matchedItemFull ? (
+                                <button
+                                  type="button"
+                                  disabled={busyId === matchedItemFull.id}
+                                  onClick={() => void handleRegenerateEditCode(matchedItemFull)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900"
+                                >
+                                  <KeyRound className="w-3 h-3" />
+                                  <span>Buat Kode Baru</span>
+                                </button>
+                              ) : null}
+                            </>
+                          ) : (
+                            <div className="space-y-1">
+                              <div className="text-[11px] text-slate-400 italic">
+                                Belum cocok otomatis
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSearchQuery(req.fullName);
+                                  setActiveSubTab('alumni');
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#058fd3] hover:underline"
+                              >
+                                <Search className="w-3 h-3" />
+                                <span>Cari di Data Alumni</span>
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-bold border ${
+                              req.status === 'resolved'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                            }`}
+                          >
+                            {req.status === 'resolved' ? 'Selesai' : 'Baru'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {waSendCodeUrl && (
+                              <a
+                                href={waSendCodeUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-[11px] font-bold"
+                                title={
+                                  liveCode
+                                    ? 'Buka WhatsApp dengan pesan kode pembaruan siap kirim'
+                                    : 'Balas alumni lewat WhatsApp'
+                                }
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>{liveCode ? 'Kirim Kode WA' : 'Balas WA'}</span>
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleHelpStatus(req)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{req.status === 'resolved' ? 'Buka Lagi' : 'Selesai'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleDeleteHelp(req)}
+                              className="inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-red-50 text-red-600 p-1.5"
+                              title="Hapus permintaan"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : (
+          <>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -920,6 +1246,8 @@ export default function TracerStudyAdminTab() {
                 );
               })}
             </div>
+          </>
+        )}
           </>
         )}
       </div>

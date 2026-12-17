@@ -173,6 +173,22 @@ export interface LocalAlumniTracerRecord {
   updatedAt: string;
 }
 
+export interface LocalAlumniHelpRequestRecord {
+  id: number;
+  fullName: string;
+  graduationYear: number;
+  phone: string;
+  email: string;
+  requestType: string;
+  message: string;
+  status: string;
+  matchedAlumniId: number | null;
+  resolvedBy: string;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LocalCmsStoreData {
   users: LocalUserRecord[];
   sessions: LocalSessionRecord[];
@@ -184,6 +200,7 @@ export interface LocalCmsStoreData {
   staffProfiles?: LocalStaffRecord[];
   extracurriculars?: LocalExtracurricularRecord[];
   alumniTracers?: LocalAlumniTracerRecord[];
+  alumniHelpRequests?: LocalAlumniHelpRequestRecord[];
   nextIds: {
     user: number;
     post: number;
@@ -192,6 +209,7 @@ export interface LocalCmsStoreData {
     staff?: number;
     extracurricular?: number;
     alumniTracer?: number;
+    alumniHelpRequest?: number;
   };
 }
 
