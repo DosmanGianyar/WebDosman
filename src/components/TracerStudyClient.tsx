@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
@@ -32,6 +32,8 @@ import {
 import { compressImageForUpload } from '@/lib/imageClient';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import AlumniEducationHistoryEditor from '@/components/AlumniEducationHistoryEditor';
+import Pagination from '@/components/Pagination';
+import { paginateItems } from '@/lib/pagination';
 import {
   ADMISSION_PATH_OPTIONS,
   ALUMNI_STATUS_OPTIONS,
@@ -112,6 +114,8 @@ export default function TracerStudyClient({
   const [directoryYearFilter, setDirectoryYearFilter] = useState<number | null>(initialYearFilter);
   const [directoryStatusFilter, setDirectoryStatusFilter] = useState<string>('semua');
   const [directoryQuery, setDirectoryQuery] = useState('');
+  const [directoryPage, setDirectoryPage] = useState(1);
+  const directoryTopRef = useRef<HTMLElement>(null);
 
   // Form wizard states
   const [formMode, setFormMode] = useState<'create' | 'update'>(
@@ -302,6 +306,16 @@ export default function TracerStudyClient({
       return true;
     });
   }, [initialDirectory, directoryYearFilter, directoryStatusFilter, directoryQuery]);
+
+  useEffect(() => {
+    setDirectoryPage(1);
+  }, [directoryYearFilter, directoryStatusFilter, directoryQuery]);
+
+  const directoryPageSize = 12;
+  const directoryPagination = useMemo(
+    () => paginateItems(filteredDirectory, directoryPage, directoryPageSize),
+    [filteredDirectory, directoryPage]
+  );
 
   const totalByStatus = Math.max(1, displayStats.totalVerified);
   const maxInstitutionCount = Math.max(1, ...displayStats.topInstitutions.map((c) => c.count));
@@ -893,7 +907,7 @@ export default function TracerStudyClient({
 
       {/* TAB 2: DIREKTORI ALUMNI */}
       {activeTab === 'direktori' && (
-        <section className="space-y-5">
+        <section ref={directoryTopRef} className="space-y-5">
           <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4">
             <div className="flex flex-col md:flex-row gap-3">
               <div className="relative flex-1">
@@ -961,8 +975,9 @@ export default function TracerStudyClient({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredDirectory.map((alumni) => (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {directoryPagination.pageItems.map((alumni) => (
                 <article
                   key={alumni.id}
                   className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between gap-4"
@@ -1093,7 +1108,21 @@ export default function TracerStudyClient({
                   )}
                 </article>
               ))}
-            </div>
+              </div>
+
+              <Pagination
+                currentPage={directoryPagination.currentPage}
+                totalPages={directoryPagination.totalPages}
+                totalItems={directoryPagination.totalItems}
+                pageSize={directoryPageSize}
+                itemLabel="alumni"
+                onPageChange={(nextPage) => {
+                  setDirectoryPage(nextPage);
+                  directoryTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="bg-white rounded-2xl border border-slate-200/90 px-4 sm:px-5 py-3.5 shadow-2xs"
+              />
+            </>
           )}
         </section>
       )}

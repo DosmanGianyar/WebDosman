@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Search, Sparkles, UserCheck, Users } from 'lucide-react';
 import type { ExtracurricularDTO } from '@/lib/extracurriculars';
+import Pagination from '@/components/Pagination';
+import { paginateItems } from '@/lib/pagination';
 
 interface ExtracurricularDirectoryClientProps {
   items: ExtracurricularDTO[];
@@ -12,7 +14,9 @@ interface ExtracurricularDirectoryClientProps {
 export default function ExtracurricularDirectoryClient({
   items,
 }: ExtracurricularDirectoryClientProps) {
+  const topRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -26,8 +30,18 @@ export default function ExtracurricularDirectoryClient({
     );
   }, [items, search]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  const ekstraPageSize = 12;
+  const ekstraPagination = useMemo(
+    () => paginateItems(filtered, currentPage, ekstraPageSize),
+    [filtered, currentPage]
+  );
+
   return (
-    <div className="space-y-6">
+    <div ref={topRef} className="space-y-6">
       <div className="space-y-3 border-b border-slate-200/90 pb-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
@@ -79,8 +93,9 @@ export default function ExtracurricularDirectoryClient({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((item) => (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {ekstraPagination.pageItems.map((item) => (
             <Link
               key={item.id}
               href={`/ekstrakurikuler/${item.id}`}
@@ -155,7 +170,20 @@ export default function ExtracurricularDirectoryClient({
               </div>
             </Link>
           ))}
-        </div>
+          </div>
+
+          <Pagination
+            currentPage={ekstraPagination.currentPage}
+            totalPages={ekstraPagination.totalPages}
+            totalItems={ekstraPagination.totalItems}
+            pageSize={ekstraPageSize}
+            itemLabel="ekstrakurikuler"
+            onPageChange={(nextPage) => {
+              setCurrentPage(nextPage);
+              topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          />
+        </>
       )}
     </div>
   );

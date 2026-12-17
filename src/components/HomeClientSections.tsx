@@ -37,6 +37,8 @@ import {
 } from 'lucide-react';
 import type { AppShortcutDTO, GalleryDTO, SiteSettingsMap, StatSlide } from '@/lib/data';
 import { groupGalleriesIntoFolders, type GalleryFolder } from '@/lib/galleryFolders';
+import Pagination from '@/components/Pagination';
+import { paginateItems } from '@/lib/pagination';
 
 interface AppVisualMeta {
   Icon: React.ComponentType<{ className?: string }>;
@@ -734,8 +736,10 @@ export function GallerySection({
     ? currentYear
     : availableYears[0] ?? currentYear;
 
+  const sectionRef = useRef<HTMLElement>(null);
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(initialYear);
   const [selectedAlbum, setSelectedAlbum] = useState<string>('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
   const [activeFolder, setActiveFolder] = useState<GalleryFolder | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
 
@@ -795,7 +799,17 @@ export function GallerySection({
     [yearFilteredFolders, effectiveAlbum]
   );
 
-  const visibleFolders = mode === 'home' ? filteredFolders.slice(0, 8) : filteredFolders;
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedYear, effectiveAlbum]);
+
+  const galleryPageSize = 12;
+  const galleryPagination = useMemo(
+    () => paginateItems(filteredFolders, currentPage, galleryPageSize),
+    [filteredFolders, currentPage]
+  );
+  const visibleFolders =
+    mode === 'home' ? filteredFolders.slice(0, 8) : galleryPagination.pageItems;
   const folderPhotos = activeFolder?.photos ?? [];
   const safePhotoIdx =
     folderPhotos.length > 0 ? Math.min(activePhotoIdx, folderPhotos.length - 1) : 0;
@@ -826,7 +840,10 @@ export function GallerySection({
   };
 
   return (
-    <section className="relative py-16 sm:py-20 bg-gradient-to-b from-[#F4F9FF] via-white to-[#F8FBFF] border-t border-slate-200/70 overflow-hidden">
+    <section
+      ref={sectionRef}
+      className="relative py-16 sm:py-20 bg-gradient-to-b from-[#F4F9FF] via-white to-[#F8FBFF] border-t border-slate-200/70 overflow-hidden"
+    >
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none bg-patra-light opacity-40"
@@ -1080,6 +1097,21 @@ export function GallerySection({
               );
             })}
           </div>
+        )}
+
+        {mode === 'archive' && filteredFolders.length > 0 && (
+          <Pagination
+            currentPage={galleryPagination.currentPage}
+            totalPages={galleryPagination.totalPages}
+            totalItems={galleryPagination.totalItems}
+            pageSize={galleryPageSize}
+            itemLabel="album"
+            onPageChange={(nextPage) => {
+              setCurrentPage(nextPage);
+              sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="bg-white/95 rounded-2xl border border-slate-200/85 px-4 sm:px-5 py-3.5 shadow-2xs"
+          />
         )}
 
         {mode === 'home' && filteredFolders.length > 3 && (

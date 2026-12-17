@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Users, Award, BookOpen, X, ArrowRightLeft, Calendar } from 'lucide-react';
 import type { StaffCategory, StaffProfileDTO, StaffStatus } from '@/lib/staffTypes';
+import Pagination from '@/components/Pagination';
+import { paginateItems } from '@/lib/pagination';
 
 interface StaffDirectoryClientProps {
   category: StaffCategory | 'all';
@@ -115,9 +117,11 @@ export default function StaffDirectoryClient({
       // ignore
     }
   }, [activeTab, tabHydrated]);
+  const topRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | StaffCategory>('all');
+  const [currentPage, setCurrentPage] = useState(1);
   const [lightboxItem, setLightboxItem] = useState<StaffProfileDTO | null>(null);
 
   const isUnified = category === 'all';
@@ -179,8 +183,18 @@ export default function StaffDirectoryClient({
     });
   }, [categoryFilteredItems, search, selectedSubject]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, categoryFilter, selectedSubject, search]);
+
+  const staffPageSize = 16;
+  const staffPagination = useMemo(
+    () => paginateItems(filteredItems, currentPage, staffPageSize),
+    [filteredItems, currentPage]
+  );
+
   return (
-    <div className="space-y-6">
+    <div ref={topRef} className="space-y-6">
       {/* Header Title */}
       <div className="space-y-3 border-b border-slate-200/90 pb-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -386,8 +400,9 @@ export default function StaffDirectoryClient({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-          {filteredItems.map((person) => (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {staffPagination.pageItems.map((person) => (
             <article
               key={person.id}
               className="group rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md hover:border-brand-blue/40 transition-all flex flex-col"
@@ -457,7 +472,20 @@ export default function StaffDirectoryClient({
               </div>
             </article>
           ))}
-        </div>
+          </div>
+
+          <Pagination
+            currentPage={staffPagination.currentPage}
+            totalPages={staffPagination.totalPages}
+            totalItems={staffPagination.totalItems}
+            pageSize={staffPageSize}
+            itemLabel="profil"
+            onPageChange={(nextPage) => {
+              setCurrentPage(nextPage);
+              topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          />
+        </>
       )}
 
       {/* Lightbox Foto */}

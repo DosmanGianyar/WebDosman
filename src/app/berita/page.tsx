@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { Calendar, Search, ArrowRight, Newspaper, Trophy, Award } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import Pagination from '@/components/Pagination';
 import { getMenuTree, getPosts, getSiteSettings, isAchievementCategory } from '@/lib/data';
 import { formatEventDateRange } from '@/lib/eventDate';
+import { paginateItems, parsePageParam } from '@/lib/pagination';
 import { DEFAULT_POST_COVER_IMAGE } from '@/lib/postDefaults';
 import { getPostOrgBadgeMeta } from '@/lib/postOrgStyle';
 
@@ -18,14 +20,17 @@ export const metadata: Metadata = {
   alternates: { canonical: '/berita' },
 };
 
+const POSTS_PER_PAGE = 12;
+
 export default async function BeritaListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; kategori?: string }>;
+  searchParams: Promise<{ q?: string; kategori?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const q = params.q || '';
   const kategori = params.kategori || 'Semua';
+  const requestedPage = parsePageParam(params.page);
 
   const isAchievementView = isAchievementCategory(kategori);
 
@@ -33,16 +38,27 @@ export default async function BeritaListPage({
     getSiteSettings(),
     isAchievementView
       ? Promise.resolve([])
-      : getPosts({ excludeCategory: 'Prestasi', limit: 200 }),
+      : getPosts({ excludeCategory: 'Prestasi', limit: 1000 }),
     isAchievementView
-      ? getPosts({ q, categoryContains: 'Prestasi', limit: 200 })
+      ? getPosts({ q, categoryContains: 'Prestasi', limit: 1000 })
       : getPosts({
           q,
           category: kategori,
           excludeCategory: 'Prestasi',
-          limit: 200,
+          limit: 1000,
         }),
   ]);
+
+  const pagination = paginateItems(filteredPosts, requestedPage, POSTS_PER_PAGE);
+
+  const buildPageHref = (page: number) => {
+    const qs = new URLSearchParams();
+    if (kategori && kategori !== 'Semua') qs.set('kategori', kategori);
+    if (q.trim()) qs.set('q', q.trim());
+    if (page > 1) qs.set('page', String(page));
+    const query = qs.toString();
+    return query ? `/berita?${query}` : '/berita';
+  };
 
   const rawCategories = Array.from(
     new Set(allPosts.map((p) => p.category).filter((c) => !isAchievementCategory(c)))
@@ -138,19 +154,20 @@ export default async function BeritaListPage({
             )}
           </div>
 
-          {filteredPosts.length === 0 ? (
+          {pagination.pageItems.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
               Tidak ada berita yang cocok dengan pencarian Anda.
             </div>
           ) : (
-            <div
-              className={
-                isAchievementView
-                  ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6'
-                  : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'
-              }
-            >
-              {filteredPosts.map((post) => {
+            <>
+              <div
+                className={
+                  isAchievementView
+                    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6'
+                    : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'
+                }
+              >
+                {pagination.pageItems.map((post) => {
                 const coverSrc =
                   post.coverImage || DEFAULT_POST_COVER_IMAGE;
                 const orgMeta = getPostOrgBadgeMeta(post);
@@ -243,7 +260,18 @@ export default async function BeritaListPage({
                 </article>
                 );
               })}
-            </div>
+              </div>
+
+              <Pagination
+                currentPage={pagination.currentPage}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.totalItems}
+                pageSize={POSTS_PER_PAGE}
+                itemLabel={isAchievementView ? 'prestasi' : 'artikel'}
+                getPageHref={buildPageHref}
+                className="bg-white rounded-2xl border border-slate-200/90 px-4 sm:px-5 py-3.5 shadow-2xs"
+              />
+            </>
           )}
         </div>
       </main>

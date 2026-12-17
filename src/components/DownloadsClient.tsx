@@ -1,16 +1,20 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, ExternalLink, FileText, Search } from 'lucide-react';
 import { DOWNLOAD_CATEGORIES, type DownloadDocumentItem } from '@/lib/downloads';
+import Pagination from '@/components/Pagination';
+import { paginateItems } from '@/lib/pagination';
 
 interface DownloadsClientProps {
   items: DownloadDocumentItem[];
 }
 
 export default function DownloadsClient({ items }: DownloadsClientProps) {
+  const topRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const availableCategories = useMemo(() => {
     const used = new Set(items.map((i) => i.category));
@@ -35,8 +39,18 @@ export default function DownloadsClient({ items }: DownloadsClientProps) {
     });
   }, [items, search, category]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, category]);
+
+  const docsPageSize = 10;
+  const docsPagination = useMemo(
+    () => paginateItems(filtered, currentPage, docsPageSize),
+    [filtered, currentPage]
+  );
+
   return (
-    <div className="space-y-6">
+    <div ref={topRef} className="space-y-6">
       {/* Filter & Search */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -78,8 +92,9 @@ export default function DownloadsClient({ items }: DownloadsClientProps) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filtered.map((doc) => {
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {docsPagination.pageItems.map((doc) => {
             const isExternal = /^https?:\/\//i.test(doc.fileUrl);
             const isPdf = doc.fileUrl.toLowerCase().includes('.pdf');
             return (
@@ -139,7 +154,20 @@ export default function DownloadsClient({ items }: DownloadsClientProps) {
               </div>
             );
           })}
-        </div>
+          </div>
+
+          <Pagination
+            currentPage={docsPagination.currentPage}
+            totalPages={docsPagination.totalPages}
+            totalItems={docsPagination.totalItems}
+            pageSize={docsPageSize}
+            itemLabel="dokumen"
+            onPageChange={(nextPage) => {
+              setCurrentPage(nextPage);
+              topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          />
+        </>
       )}
     </div>
   );
