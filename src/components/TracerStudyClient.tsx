@@ -28,6 +28,7 @@ import {
   UserCheck,
   Users,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { compressImageForUpload } from '@/lib/imageClient';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
@@ -116,16 +117,27 @@ export default function TracerStudyClient({
   const [directoryQuery, setDirectoryQuery] = useState('');
   const [directoryPage, setDirectoryPage] = useState(1);
   const [selectedAlumni, setSelectedAlumni] = useState<PublicAlumniDTO | null>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{
+    url: string;
+    name: string;
+    subtitle: string;
+  } | null>(null);
   const directoryTopRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!selectedAlumni) return;
+    if (!selectedAlumni && !lightboxPhoto) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedAlumni(null);
+      if (e.key === 'Escape') {
+        if (lightboxPhoto) {
+          setLightboxPhoto(null);
+        } else {
+          setSelectedAlumni(null);
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedAlumni]);
+  }, [selectedAlumni, lightboxPhoto]);
 
   // Form wizard states
   const [formMode, setFormMode] = useState<'create' | 'update'>(
@@ -1010,11 +1022,35 @@ export default function TracerStudyClient({
                       <div className="space-y-3">
                         <div className="flex items-start gap-3.5">
                           {alumni.photoUrl ? (
-                            <img
-                              src={alumni.photoUrl}
-                              alt={alumni.fullName}
-                              className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLightboxPhoto({
+                                  url: alumni.photoUrl,
+                                  name: alumni.fullName,
+                                  subtitle:
+                                    alumni.alumniType === 'pindah'
+                                      ? `Angkatan ${alumni.graduationYear} (Pindah)`
+                                      : `Lulusan ${alumni.graduationYear}`,
+                                });
+                              }}
+                              title="Klik untuk memperbesar foto"
+                              aria-label={`Perbesar foto ${alumni.fullName}`}
+                              className="relative group/photo w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-brand-blue"
+                            >
+                              <img
+                                src={alumni.photoUrl}
+                                alt={alumni.fullName}
+                                className="w-full h-full object-cover group-hover/photo:scale-110 transition-transform duration-200"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className="absolute inset-0 bg-slate-900/35 opacity-0 group-hover/photo:opacity-100 transition-opacity flex items-center justify-center text-white"
+                              >
+                                <ZoomIn className="w-4 h-4" />
+                              </span>
+                            </button>
                           ) : (
                             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-night to-brand-blue-dark text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
                               {getInitials(alumni.fullName)}
@@ -2267,11 +2303,34 @@ export default function TracerStudyClient({
             <div className="px-5 sm:px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-[#F4F9FF] to-white flex items-start justify-between gap-3">
               <div className="flex items-start gap-3.5 min-w-0">
                 {selectedAlumni.photoUrl ? (
-                  <img
-                    src={selectedAlumni.photoUrl}
-                    alt={selectedAlumni.fullName}
-                    className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
-                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: selectedAlumni.photoUrl,
+                        name: selectedAlumni.fullName,
+                        subtitle:
+                          selectedAlumni.alumniType === 'pindah'
+                            ? `Angkatan ${selectedAlumni.graduationYear} (Pindah)`
+                            : `Lulusan ${selectedAlumni.graduationYear}`,
+                      })
+                    }
+                    title="Klik untuk memperbesar foto"
+                    aria-label={`Perbesar foto ${selectedAlumni.fullName}`}
+                    className="relative group/photo w-14 h-14 rounded-2xl overflow-hidden border border-slate-200 shrink-0 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-brand-blue"
+                  >
+                    <img
+                      src={selectedAlumni.photoUrl}
+                      alt={selectedAlumni.fullName}
+                      className="w-full h-full object-cover group-hover/photo:scale-110 transition-transform duration-200"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-slate-900/35 opacity-0 group-hover/photo:opacity-100 transition-opacity flex items-center justify-center text-white"
+                    >
+                      <ZoomIn className="w-4 h-4" />
+                    </span>
+                  </button>
                 ) : (
                   <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-night to-brand-blue-dark text-white font-display font-bold text-base flex items-center justify-center shrink-0">
                     {getInitials(selectedAlumni.fullName)}
@@ -2440,6 +2499,39 @@ export default function TracerStudyClient({
               >
                 Tutup
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Lightbox Foto Alumni */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div
+            className="relative max-w-3xl w-full flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxPhoto(null)}
+              aria-label="Tutup foto"
+              className="self-end inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white px-3.5 py-1.5 text-xs font-bold border border-white/20 transition"
+            >
+              <X className="w-4 h-4" />
+              <span>Tutup</span>
+            </button>
+            <img
+              src={lightboxPhoto.url}
+              alt={lightboxPhoto.name}
+              className="max-w-[90vw] max-h-[78vh] w-auto h-auto rounded-2xl object-contain shadow-2xl border border-white/15 bg-slate-900"
+            />
+            <div className="text-center text-white space-y-0.5">
+              <div className="font-display font-bold text-sm sm:text-base">
+                {lightboxPhoto.name}
+              </div>
+              <div className="text-xs text-slate-300">{lightboxPhoto.subtitle}</div>
             </div>
           </div>
         </div>
