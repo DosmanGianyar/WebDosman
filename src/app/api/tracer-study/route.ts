@@ -71,6 +71,8 @@ export async function GET(req: Request) {
         row.institutionName,
         row.majorOrRole,
         row.workSector,
+        row.workInstitution || '',
+        row.workRole || '',
         row.domicileCity,
         row.lastClass,
         String(row.graduationYear),

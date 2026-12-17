@@ -183,6 +183,8 @@ export default function TracerStudyAdminTab() {
   const [fEducationLevel, setFEducationLevel] = useState('S1 / Sarjana');
   const [fAdmissionPath, setFAdmissionPath] = useState('');
   const [fWorkSector, setFWorkSector] = useState('');
+  const [fWorkInstitution, setFWorkInstitution] = useState('');
+  const [fWorkRole, setFWorkRole] = useState('');
   const [fEducationHistory, setFEducationHistory] = useState<AlumniEducationRecord[]>([]);
   const [fDomicileRegion, setFDomicileRegion] = useState<DomicileRegion>('Bali');
   const [fDomicileCity, setFDomicileCity] = useState('');
@@ -357,6 +359,8 @@ export default function TracerStudyAdminTab() {
           revealedCodes[item.id] || '',
           item.institutionName,
           item.majorOrRole,
+          item.workInstitution,
+          item.workRole,
           ...(item.educationHistory || []).flatMap((e) => [e.level, e.institution, e.major]),
           item.phone,
           item.email,
@@ -691,6 +695,8 @@ export default function TracerStudyAdminTab() {
     setFEducationLevel('S1 / Sarjana');
     setFAdmissionPath('');
     setFWorkSector('');
+    setFWorkInstitution('');
+    setFWorkRole('');
     setFEducationHistory([]);
     setFDomicileRegion('Bali');
     setFDomicileCity('');
@@ -719,6 +725,8 @@ export default function TracerStudyAdminTab() {
     setFEducationLevel(item.educationLevel);
     setFAdmissionPath(item.admissionPath);
     setFWorkSector(item.workSector);
+    setFWorkInstitution(item.workInstitution || '');
+    setFWorkRole(item.workRole || '');
     setFEducationHistory(Array.isArray(item.educationHistory) ? item.educationHistory : []);
     setFDomicileRegion(item.domicileRegion);
     setFDomicileCity(item.domicileCity);
@@ -750,6 +758,8 @@ export default function TracerStudyAdminTab() {
         educationLevel: fEducationLevel,
         admissionPath: fAdmissionPath,
         workSector: fWorkSector,
+        workInstitution: fCurrentStatus === 'kuliah_bekerja' ? fWorkInstitution.trim() : '',
+        workRole: fCurrentStatus === 'kuliah_bekerja' ? fWorkRole.trim() : '',
         educationHistory: fEducationHistory,
         domicileRegion: fDomicileRegion,
         domicileCity: fDomicileCity.trim(),
@@ -1584,6 +1594,13 @@ export default function TracerStudyAdminTab() {
                           {item.majorOrRole && (
                             <div className="text-[11px] text-slate-600">{item.majorOrRole}</div>
                           )}
+                          {item.currentStatus === 'kuliah_bekerja' &&
+                            (item.workInstitution || item.workRole) && (
+                              <div className="text-[11px] font-semibold text-emerald-700">
+                                Kerja: {item.workInstitution || '-'}
+                                {item.workRole ? ` (${item.workRole})` : ''}
+                              </div>
+                            )}
                           {item.domicileCity && (
                             <div className="text-[11px] text-slate-400">
                               {item.domicileCity} ({item.domicileRegion})
@@ -1866,6 +1883,9 @@ export default function TracerStudyAdminTab() {
                           </span>
                           {item.institutionName ? ` · ${item.institutionName}` : ''}
                           {item.majorOrRole ? ` (${item.majorOrRole})` : ''}
+                          {item.currentStatus === 'kuliah_bekerja' && item.workInstitution
+                            ? ` · Kerja: ${item.workInstitution}${item.workRole ? ` (${item.workRole})` : ''}`
+                            : ''}
                           {item.domicileCity ? ` · ${item.domicileCity}` : ''}
                         </div>
 
@@ -2278,6 +2298,35 @@ export default function TracerStudyAdminTab() {
                   </select>
                 </div>
               </div>
+
+              {fCurrentStatus === 'kuliah_bekerja' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Tempat Kerja (Perusahaan / Instansi)
+                    </label>
+                    <input
+                      type="text"
+                      value={fWorkInstitution}
+                      onChange={(e) => setFWorkInstitution(e.target.value)}
+                      placeholder="Nama perusahaan / instansi..."
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Jabatan / Posisi Kerja
+                    </label>
+                    <input
+                      type="text"
+                      value={fWorkRole}
+                      onChange={(e) => setFWorkRole(e.target.value)}
+                      placeholder="Jabatan / posisi..."
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>

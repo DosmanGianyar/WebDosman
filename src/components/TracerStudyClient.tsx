@@ -139,6 +139,8 @@ export default function TracerStudyClient({
   const [educationLevel, setEducationLevel] = useState('S1 / Sarjana');
   const [admissionPath, setAdmissionPath] = useState('');
   const [workSector, setWorkSector] = useState('');
+  const [workInstitution, setWorkInstitution] = useState('');
+  const [workRole, setWorkRole] = useState('');
   const [educationHistory, setEducationHistory] = useState<AlumniEducationRecord[]>([]);
   const [domicileRegion, setDomicileRegion] = useState<DomicileRegion>('Bali');
   const [domicileCity, setDomicileCity] = useState('');
@@ -286,6 +288,8 @@ export default function TracerStudyClient({
           item.institutionName,
           item.majorOrRole,
           item.workSector,
+          item.workInstitution,
+          item.workRole,
           ...(item.educationHistory || []).flatMap((e) => [e.level, e.institution, e.major]),
           item.domicileCity,
           item.lastClass,
@@ -349,6 +353,8 @@ export default function TracerStudyClient({
       setEducationLevel(item.educationLevel || '');
       setAdmissionPath(item.admissionPath || '');
       setWorkSector(item.workSector || '');
+      setWorkInstitution(item.workInstitution || '');
+      setWorkRole(item.workRole || '');
       setEducationHistory(Array.isArray(item.educationHistory) ? item.educationHistory : []);
       setDomicileRegion(item.domicileRegion || 'Bali');
       setDomicileCity(item.domicileCity || '');
@@ -399,6 +405,10 @@ export default function TracerStudyClient({
       setFormError('Format alamat email tidak valid.');
       return false;
     }
+    if (currentStatus === 'kuliah_bekerja' && !workInstitution.trim()) {
+      setFormError('Nama perusahaan / instansi tempat bekerja wajib diisi.');
+      return false;
+    }
     setFormError('');
     return true;
   };
@@ -412,6 +422,10 @@ export default function TracerStudyClient({
             ? 'Nama instansi / perusahaan tempat bekerja wajib diisi.'
             : 'Nama usaha atau bidang wirausaha wajib diisi.'
       );
+      return false;
+    }
+    if (currentStatus === 'kuliah_bekerja' && !workInstitution.trim()) {
+      setFormError('Nama perusahaan / instansi tempat bekerja wajib diisi.');
       return false;
     }
     setFormError('');
@@ -447,6 +461,8 @@ export default function TracerStudyClient({
         currentStatus === 'kuliah_bekerja'
           ? workSector
           : '',
+      workInstitution: currentStatus === 'kuliah_bekerja' ? workInstitution.trim() : '',
+      workRole: currentStatus === 'kuliah_bekerja' ? workRole.trim() : '',
       educationHistory,
       domicileRegion,
       domicileCity: domicileCity.trim(),
@@ -500,6 +516,8 @@ export default function TracerStudyClient({
     setLastClass('');
     setInstitutionName('');
     setMajorOrRole('');
+    setWorkInstitution('');
+    setWorkRole('');
     setTestimonial('');
     setSuggestion('');
     setPhotoUrl('');
@@ -999,6 +1017,24 @@ export default function TracerStudyClient({
                       {alumni.majorOrRole && (
                         <p className="text-xs text-slate-600">{alumni.majorOrRole}</p>
                       )}
+                      {alumni.currentStatus === 'kuliah_bekerja' &&
+                        (alumni.workInstitution || alumni.workRole) && (
+                          <div className="flex items-start gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 text-xs">
+                            <Briefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                            <div className="min-w-0 leading-snug">
+                              {alumni.workInstitution && (
+                                <span className="font-bold text-slate-800">
+                                  {alumni.workInstitution}
+                                </span>
+                              )}
+                              {alumni.workRole && (
+                                <span className="text-slate-600">
+                                  {alumni.workInstitution ? ` · ${alumni.workRole}` : alumni.workRole}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       {alumni.educationHistory && alumni.educationHistory.length > 0 && (
                         <div className="pt-1.5 space-y-1">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1531,7 +1567,7 @@ export default function TracerStudyClient({
                               value={institutionName}
                               onChange={(e) => setInstitutionName(e.target.value)}
                               placeholder={
-                                currentStatus === 'kuliah'
+                                currentStatus === 'kuliah' || currentStatus === 'kuliah_bekerja'
                                   ? 'Mis. Universitas Udayana / ITB'
                                   : currentStatus === 'bekerja'
                                     ? 'Mis. RSUD Sanjiwani / Bank BRI'
@@ -1558,7 +1594,7 @@ export default function TracerStudyClient({
                               value={majorOrRole}
                               onChange={(e) => setMajorOrRole(e.target.value)}
                               placeholder={
-                                currentStatus === 'kuliah'
+                                currentStatus === 'kuliah' || currentStatus === 'kuliah_bekerja'
                                   ? 'Mis. Kedokteran / Teknik Informatika'
                                   : 'Mis. Staff IT / Guru / Founder'
                               }
@@ -1602,6 +1638,41 @@ export default function TracerStudyClient({
                                   </option>
                                 ))}
                               </select>
+                            </div>
+                          </div>
+                        )}
+
+                        {currentStatus === 'kuliah_bekerja' && (
+                          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+                            <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                              <Briefcase className="w-4 h-4 text-emerald-700 shrink-0" />
+                              <span>Data Tempat Bekerja / Magang (Kuliah sambil Bekerja)</span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                  Nama Perusahaan / Instansi / Tempat Kerja *
+                                </label>
+                                <input
+                                  type="text"
+                                  value={workInstitution}
+                                  onChange={(e) => setWorkInstitution(e.target.value)}
+                                  placeholder="Mis. RSUD Sanjiwani / Bank BRI / Hotel Ubud"
+                                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                  Jabatan / Posisi Kerja
+                                </label>
+                                <input
+                                  type="text"
+                                  value={workRole}
+                                  onChange={(e) => setWorkRole(e.target.value)}
+                                  placeholder="Mis. Staff IT / Admin / Barista / Magang"
+                                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+                                />
+                              </div>
                             </div>
                           </div>
                         )}

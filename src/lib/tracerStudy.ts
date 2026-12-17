@@ -36,6 +36,8 @@ export interface AlumniTracerRecordLike {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  workInstitution?: string | null;
+  workRole?: string | null;
   educationHistoryJson?: string | null;
   domicileRegion: string;
   domicileCity: string;
@@ -68,6 +70,8 @@ export interface PublicAlumniDTO {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  workInstitution: string;
+  workRole: string;
   educationHistory: AlumniEducationRecord[];
   domicileRegion: DomicileRegion;
   domicileCity: string;
@@ -379,6 +383,8 @@ export function toPublicAlumniDTO(row: AlumniTracerRecordLike): PublicAlumniDTO 
     educationLevel: row.educationLevel || '',
     admissionPath: row.admissionPath || '',
     workSector: row.workSector || '',
+    workInstitution: row.workInstitution || '',
+    workRole: row.workRole || '',
     educationHistory: parseEducationHistory(row.educationHistoryJson),
     domicileRegion: normalizeDomicileRegion(row.domicileRegion),
     domicileCity: row.domicileCity || '',
@@ -428,6 +434,8 @@ export interface ValidatedTracerPayload {
   educationLevel: string;
   admissionPath: string;
   workSector: string;
+  workInstitution: string;
+  workRole: string;
   educationHistoryJson: string;
   domicileRegion: DomicileRegion;
   domicileCity: string;
@@ -506,6 +514,14 @@ export function validateTracerPayload(
   const educationLevel = String(rawBody.educationLevel || '').trim().slice(0, 80);
   const admissionPath = String(rawBody.admissionPath || '').trim().slice(0, 80);
   const workSector = String(rawBody.workSector || '').trim().slice(0, 80);
+  const workInstitution =
+    currentStatus === 'kuliah_bekerja'
+      ? String(rawBody.workInstitution || '').replace(/\s+/g, ' ').trim().slice(0, 160)
+      : '';
+  const workRole =
+    currentStatus === 'kuliah_bekerja'
+      ? String(rawBody.workRole || '').replace(/\s+/g, ' ').trim().slice(0, 160)
+      : '';
   const educationHistoryJson = serializeEducationHistory(
     rawBody.educationHistory !== undefined ? rawBody.educationHistory : rawBody.educationHistoryJson
   );
@@ -515,6 +531,9 @@ export function validateTracerPayload(
   if (currentStatus === 'kuliah' || currentStatus === 'kuliah_bekerja') {
     if (!institutionName) {
       return { ok: false, error: 'Nama perguruan tinggi/kampus wajib diisi.' };
+    }
+    if (currentStatus === 'kuliah_bekerja' && !workInstitution && !options.isAdmin) {
+      return { ok: false, error: 'Nama perusahaan / instansi tempat bekerja wajib diisi.' };
     }
   } else if (currentStatus === 'bekerja') {
     if (!institutionName) {
@@ -553,6 +572,8 @@ export function validateTracerPayload(
       educationLevel,
       admissionPath,
       workSector,
+      workInstitution,
+      workRole,
       educationHistoryJson,
       domicileRegion,
       domicileCity,

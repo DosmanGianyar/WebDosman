@@ -218,6 +218,8 @@ model AlumniTracer {
   educationLevel  String    @default("")
   admissionPath   String    @default("")
   workSector      String    @default("")
+  workInstitution String    @default("")
+  workRole        String    @default("")
   educationHistoryJson String @default("") @db.Text
   domicileRegion  String    @default("Bali") // "Bali" | "Luar Bali" | "Luar Negeri"
   domicileCity    String    @default("")
