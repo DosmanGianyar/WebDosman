@@ -238,3 +238,90 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Gagal menyimpan data tracer study.' }, { status: 500 });
   }
 }
+
+export async function PATCH(req: Request) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!canModerateAllContent(admin.role, admin.unit, admin.externalRole)) {
+    return NextResponse.json(
+      { error: 'Hanya Admin Sekolah atau Admin Artikel yang dapat memverifikasi Tracer Study.' },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const nextStatus = normalizeModerationStatus(body.status || 'verified');
+    const scope = typeof body.scope === 'string' ? body.scope.trim() : '';
+    const onlyPending = body.onlyPending === true;
+    const rawIds = Array.isArray(body.ids) ? body.ids : null;
+    const reviewedBy = admin.name || admin.username || 'Admin';
+
+    let ids: number[] = [];
+    if (scope === 'all_pending') {
+      // bulk update all rows with status === 'pending'
+    } else if (rawIds !== null) {
+      ids = Array.from(new Set(rawIds.map(Number).filter((n) => Number.isInteger(n) && n > 0)));
+      if (ids.length === 0) {
+        return NextResponse.json({ error: 'Tidak ada data alumni yang dipilih.' }, { status: 400 });
+      }
+    } else {
+      return NextResponse.json({ error: 'Parameter verifikasi massal tidak valid.' }, { status: 400 });
+    }
+
+    if (isLocalFallbackMode()) {
+      const store = readLocalStore();
+      const list = store.alumniTracers || [];
+      const idSet = new Set(ids);
+      const now = new Date().toISOString();
+      let updatedCount = 0;
+
+      const updatedList = list.map((item) => {
+        const matches =
+          scope === 'all_pending'
+            ? item.status === 'pending'
+            : idSet.has(item.id) && (onlyPending ? item.status === 'pending' : item.status !== nextStatus);
+        if (!matches) return item;
+        updatedCount += 1;
+        return {
+          ...item,
+          status: nextStatus,
+          reviewedBy,
+          reviewedAt: now,
+          updatedAt: now,
+        };
+      });
+
+      if (updatedCount > 0) {
+        store.alumniTracers = updatedList;
+        writeLocalStore(store);
+      }
+
+      return NextResponse.json({ ok: true, updatedCount, status: nextStatus });
+    }
+
+    const whereClause =
+      scope === 'all_pending'
+        ? { status: 'pending' }
+        : {
+            id: { in: ids },
+            status: onlyPending ? 'pending' : { not: nextStatus },
+          };
+
+    const result = await prisma.alumniTracer.updateMany({
+      where: whereClause,
+      data: {
+        status: nextStatus,
+        reviewedBy,
+        reviewedAt: new Date(),
+      },
+    });
+
+    return NextResponse.json({ ok: true, updatedCount: result.count, status: nextStatus });
+  } catch (err) {
+    console.error('Bulk moderate tracer study error:', err);
+    return NextResponse.json({ error: 'Gagal memproses verifikasi massal tracer study.' }, { status: 500 });
+  }
+}

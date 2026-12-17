@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  CheckCheck,
   CheckCircle2,
   Copy,
   Download,
@@ -100,6 +101,8 @@ export default function TracerStudyAdminTab() {
   });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [notice, setNotice] = useState('');
 
   // Filters
@@ -147,8 +150,10 @@ export default function TracerStudyAdminTab() {
   const [fShowInDirectory, setFShowInDirectory] = useState(true);
   const [fModStatus, setFModStatus] = useState<TracerModerationStatus>('verified');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setLoading(true);
+    }
     try {
       const [alumniRes, helpRes] = await Promise.all([
         fetch('/api/tracer-study?admin=1', { cache: 'no-store' }),
@@ -165,13 +170,23 @@ export default function TracerStudyAdminTab() {
         setOpenHelpCount(typeof helpJson.openCount === 'number' ? helpJson.openCount : 0);
       }
     } finally {
-      setLoading(false);
+      if (!options?.silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const validIds = new Set(items.map((item) => item.id));
+    setSelectedIds((prev) => {
+      const filtered = prev.filter((id) => validIds.has(id));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [items]);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -209,7 +224,105 @@ export default function TracerStudyAdminTab() {
       }
       return true;
     });
-  }, [items, modFilter, yearFilter, activityFilter, searchQuery]);
+  }, [items, modFilter, yearFilter, activityFilter, searchQuery, revealedCodes]);
+
+  const filteredPendingIds = useMemo(
+    () => filteredItems.filter((item) => item.status === 'pending').map((item) => item.id),
+    [filteredItems]
+  );
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const allVisibleSelected = useMemo(
+    () => filteredItems.length > 0 && filteredItems.every((item) => selectedSet.has(item.id)),
+    [filteredItems, selectedSet]
+  );
+
+  const selectedUnverifiedIds = useMemo(
+    () => items.filter((item) => selectedSet.has(item.id) && item.status !== 'verified').map((item) => item.id),
+    [items, selectedSet]
+  );
+
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = filteredItems.map((item) => item.id);
+    if (visibleIds.length === 0) return;
+    setSelectedIds((prev) => {
+      const prevSet = new Set(prev);
+      if (visibleIds.every((id) => prevSet.has(id))) {
+        const visibleSet = new Set(visibleIds);
+        return prev.filter((id) => !visibleSet.has(id));
+      }
+      const merged = new Set(prev);
+      for (const id of visibleIds) merged.add(id);
+      return Array.from(merged);
+    });
+  };
+
+  const handleBulkVerifyAllPending = async () => {
+    if (counts.pending === 0 || bulkBusy) return;
+    if (
+      !confirm(
+        `Verifikasi cepat semua ${counts.pending} data alumni yang sedang berstatus Menunggu Verifikasi?\n\nSemua data tersebut akan langsung ditandai Terverifikasi dan tayang di statistik.`
+      )
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/tracer-study', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'all_pending', status: 'verified' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(json.error || 'Gagal memproses verifikasi cepat massal');
+        return;
+      }
+      setSelectedIds([]);
+      await loadData({ silent: true });
+      const updated = typeof json.updatedCount === 'number' ? json.updatedCount : counts.pending;
+      showNotice(`${updated} data alumni berhasil diverifikasi sekaligus.`);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkVerifyIds = async (ids: number[], label: string) => {
+    if (ids.length === 0 || bulkBusy) return;
+    if (
+      !confirm(
+        `Verifikasi ${ids.length} ${label}?\n\nData yang dipilih akan langsung ditandai Terverifikasi dan tayang di statistik.`
+      )
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/tracer-study', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status: 'verified' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(json.error || 'Gagal memverifikasi data alumni terpilih');
+        return;
+      }
+      setSelectedIds([]);
+      await loadData({ silent: true });
+      const updated = typeof json.updatedCount === 'number' ? json.updatedCount : ids.length;
+      showNotice(`${updated} data alumni berhasil diverifikasi.`);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const handleModerate = async (item: AdminAlumniDTO, status: TracerModerationStatus) => {
     setBusyId(item.id);
@@ -224,7 +337,7 @@ export default function TracerStudyAdminTab() {
         alert(json.error || 'Gagal memperbarui status alumni');
         return;
       }
-      await loadData();
+      await loadData({ silent: true });
       showNotice(
         status === 'verified'
           ? `Data ${item.fullName} diverifikasi dan tayang di statistik.`
@@ -575,22 +688,66 @@ export default function TracerStudyAdminTab() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <button
+            type="button"
+            onClick={() => {
+              setModFilter('semua');
+              setActiveSubTab('alumni');
+            }}
+            className={`text-left rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:border-slate-300 ${
+              activeSubTab === 'alumni' && modFilter === 'semua'
+                ? 'ring-2 ring-[#058fd3] ring-offset-1'
+                : ''
+            }`}
+          >
             <div className="text-[11px] font-semibold text-slate-500">Total Masuk</div>
             <div className="text-xl font-extrabold text-[#16163f] mt-0.5">{counts.total}</div>
-          </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setModFilter('pending');
+              setActiveSubTab('alumni');
+            }}
+            className={`text-left rounded-xl border border-amber-200 bg-amber-50 p-3 transition hover:border-amber-300 ${
+              activeSubTab === 'alumni' && modFilter === 'pending'
+                ? 'ring-2 ring-amber-500 ring-offset-1'
+                : ''
+            }`}
+          >
             <div className="text-[11px] font-semibold text-amber-800">Menunggu Verifikasi</div>
             <div className="text-xl font-extrabold text-amber-900 mt-0.5">{counts.pending}</div>
-          </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setModFilter('verified');
+              setActiveSubTab('alumni');
+            }}
+            className={`text-left rounded-xl border border-emerald-200 bg-emerald-50 p-3 transition hover:border-emerald-300 ${
+              activeSubTab === 'alumni' && modFilter === 'verified'
+                ? 'ring-2 ring-emerald-500 ring-offset-1'
+                : ''
+            }`}
+          >
             <div className="text-[11px] font-semibold text-emerald-800">Terverifikasi</div>
             <div className="text-xl font-extrabold text-emerald-900 mt-0.5">{counts.verified}</div>
-          </div>
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setModFilter('rejected');
+              setActiveSubTab('alumni');
+            }}
+            className={`text-left rounded-xl border border-rose-200 bg-rose-50 p-3 transition hover:border-rose-300 ${
+              activeSubTab === 'alumni' && modFilter === 'rejected'
+                ? 'ring-2 ring-rose-500 ring-offset-1'
+                : ''
+            }`}
+          >
             <div className="text-[11px] font-semibold text-rose-800">Ditolak</div>
             <div className="text-xl font-extrabold text-rose-900 mt-0.5">{counts.rejected}</div>
-          </div>
+          </button>
         </div>
 
         {/* Share link per tahun */}
@@ -910,6 +1067,81 @@ export default function TracerStudyAdminTab() {
           )
         ) : (
           <>
+        {counts.pending > 0 && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 text-xs text-emerald-950">
+              <CheckCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>
+                Ada <strong>{counts.pending}</strong> data alumni menunggu verifikasi.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {filteredPendingIds.length > 0 && filteredPendingIds.length < counts.pending && (
+                <button
+                  type="button"
+                  disabled={bulkBusy || busyId !== null}
+                  onClick={() =>
+                    void handleBulkVerifyIds(filteredPendingIds, 'data menunggu sesuai filter saat ini')
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-white hover:bg-emerald-50 text-emerald-700 px-3 py-1.5 text-xs font-bold transition disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Verif {filteredPendingIds.length} Sesuai Filter</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={bulkBusy || busyId !== null}
+                onClick={() => void handleBulkVerifyAllPending()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 text-xs font-bold shadow-xs transition disabled:opacity-50"
+              >
+                {bulkBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCheck className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {bulkBusy ? 'Memverifikasi...' : `Verif Cepat Semua (${counts.pending})`}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {selectedIds.length > 0 && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#16163f]">
+              {selectedIds.length} data alumni dipilih
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={bulkBusy || busyId !== null || selectedUnverifiedIds.length === 0}
+                onClick={() =>
+                  void handleBulkVerifyIds(selectedUnverifiedIds, 'data alumni yang dipilih')
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold transition disabled:opacity-50"
+              >
+                {bulkBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>Verif Terpilih ({selectedUnverifiedIds.length})</span>
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => setSelectedIds([])}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Batal Pilih</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -991,6 +1223,16 @@ export default function TracerStudyAdminTab() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <th className="py-3 px-3 w-9 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        disabled={bulkBusy}
+                        aria-label="Pilih semua data yang tampil"
+                        className="rounded border-slate-300 text-[#058fd3] focus:ring-[#058fd3] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-3 px-3 w-10 text-center">#</th>
                     <th className="py-3 px-3 min-w-[200px]">Alumni &amp; Angkatan</th>
                     <th className="py-3 px-3 min-w-[210px]">Aktivitas &amp; Instansi</th>
@@ -1009,6 +1251,16 @@ export default function TracerStudyAdminTab() {
                     const hasCode = Boolean(revealedCode || item.hasEditCode || item.editCode);
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/70 transition-colors align-top">
+                        <td className="py-3 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(item.id)}
+                            onChange={() => toggleSelectOne(item.id)}
+                            disabled={bulkBusy}
+                            aria-label={`Pilih ${item.fullName}`}
+                            className="rounded border-slate-300 text-[#058fd3] focus:ring-[#058fd3] cursor-pointer"
+                          />
+                        </td>
                         <td className="py-3 px-3 text-center text-slate-400 font-semibold">
                           {idx + 1}
                         </td>
@@ -1224,7 +1476,7 @@ export default function TracerStudyAdminTab() {
                             {item.status !== 'verified' && (
                               <button
                                 type="button"
-                                disabled={isBusy}
+                                disabled={isBusy || bulkBusy}
                                 onClick={() => void handleModerate(item, 'verified')}
                                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 text-[11px] font-bold disabled:opacity-50"
                                 title="Verifikasi data alumni"
@@ -1236,7 +1488,7 @@ export default function TracerStudyAdminTab() {
                             {item.status !== 'rejected' && (
                               <button
                                 type="button"
-                                disabled={isBusy}
+                                disabled={isBusy || bulkBusy}
                                 onClick={() => void handleModerate(item, 'rejected')}
                                 className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2 py-1 text-[11px] font-bold disabled:opacity-50"
                                 title="Tolak data alumni"
@@ -1247,7 +1499,7 @@ export default function TracerStudyAdminTab() {
                             )}
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || bulkBusy}
                               onClick={() => openEditModal(item)}
                               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 py-1 text-[11px] font-semibold"
                               title="Edit data alumni"
@@ -1257,7 +1509,7 @@ export default function TracerStudyAdminTab() {
                             </button>
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || bulkBusy}
                               onClick={() => void handleDelete(item)}
                               className="inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-red-50 text-red-600 p-1.5"
                               title="Hapus permanen"
@@ -1275,6 +1527,18 @@ export default function TracerStudyAdminTab() {
 
             {/* Mobile / Tablet Card View */}
             <div className="lg:hidden space-y-3">
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAllVisible}
+                    disabled={bulkBusy}
+                    className="rounded border-slate-300 text-[#058fd3] focus:ring-[#058fd3]"
+                  />
+                  <span>Pilih Semua Tampil ({filteredItems.length})</span>
+                </label>
+              </div>
               {filteredItems.map((item) => {
                 const waUrl = toWhatsappUrl(item.phone);
                 const isBusy = busyId === item.id;
@@ -1289,6 +1553,14 @@ export default function TracerStudyAdminTab() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(item.id)}
+                            onChange={() => toggleSelectOne(item.id)}
+                            disabled={bulkBusy}
+                            aria-label={`Pilih ${item.fullName}`}
+                            className="rounded border-slate-300 text-[#058fd3] focus:ring-[#058fd3] cursor-pointer"
+                          />
                           <h3 className="font-bold text-sm text-[#16163f]">{item.fullName}</h3>
                           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
                             {item.alumniType === 'pindah'
@@ -1414,7 +1686,7 @@ export default function TracerStudyAdminTab() {
                       {item.status !== 'verified' && (
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || bulkBusy}
                           onClick={() => void handleModerate(item, 'verified')}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
                         >
@@ -1425,7 +1697,7 @@ export default function TracerStudyAdminTab() {
                       {item.status !== 'rejected' && (
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || bulkBusy}
                           onClick={() => void handleModerate(item, 'rejected')}
                           className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
                         >
@@ -1435,7 +1707,7 @@ export default function TracerStudyAdminTab() {
                       )}
                       <button
                         type="button"
-                        disabled={isBusy}
+                        disabled={isBusy || bulkBusy}
                         onClick={() => openEditModal(item)}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold"
                       >
@@ -1444,7 +1716,7 @@ export default function TracerStudyAdminTab() {
                       </button>
                       <button
                         type="button"
-                        disabled={isBusy}
+                        disabled={isBusy || bulkBusy}
                         onClick={() => void handleDelete(item)}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:bg-red-50 text-red-600 px-2.5 py-1.5 text-xs font-semibold"
                       >
