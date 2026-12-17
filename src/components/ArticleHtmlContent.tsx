@@ -11,6 +11,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { splitHtmlWithSlideshows, type SlideshowConfig } from '@/lib/slideshow';
+import { sanitizeRichHtml } from '@/lib/htmlSanitizer';
 
 export function ArticleSlideshow({ config }: { config: SlideshowConfig }) {
   const { slides, autoplay, interval } = config;
@@ -273,11 +274,12 @@ export default function ArticleHtmlContent({
   html,
   className = 'wp-content dosman-page-content',
 }: ArticleHtmlContentProps) {
-  const segments = useMemo(() => splitHtmlWithSlideshows(html), [html]);
+  const safeHtml = useMemo(() => sanitizeRichHtml(html), [html]);
+  const segments = useMemo(() => splitHtmlWithSlideshows(safeHtml), [safeHtml]);
   const hasSlideshow = segments.some((seg) => seg.type === 'slideshow');
 
   if (!hasSlideshow) {
-    return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div className={className} dangerouslySetInnerHTML={{ __html: safeHtml }} />;
   }
 
   return (

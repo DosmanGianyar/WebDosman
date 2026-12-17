@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { canManageEditorialAndOrgs, requireAdmin } from '@/lib/auth';
 import { getPageBySlug, SPECIAL_PAGE_SLUGS } from '@/lib/data';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
+import { sanitizeRichHtml } from '@/lib/htmlSanitizer';
 
 const BLOCKED_PARENT_SLUGS = new Set([
   'profil',
@@ -61,7 +62,7 @@ export async function PUT(
   try {
     const body = await req.json();
     const title = String(body.title || '').trim();
-    const content = String(body.content ?? '');
+    const content = sanitizeRichHtml(body.content ?? '');
 
     if (!title) {
       return NextResponse.json({ error: 'Judul halaman wajib diisi' }, { status: 400 });

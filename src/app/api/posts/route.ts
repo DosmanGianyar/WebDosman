@@ -19,6 +19,7 @@ import {
 } from '@/lib/roles';
 import { countArticlePhotos } from '@/lib/slideshow';
 import { normalizePostCategory } from '@/lib/categories';
+import { sanitizeRichHtml } from '@/lib/htmlSanitizer';
 import {
   getTodayDateInput,
   isValidEventDateInput,
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const title = String(body.title || '').trim();
-    const content = String(body.content || '').trim();
+    const content = sanitizeRichHtml(body.content).trim();
     const defaultCategory = canModerateAllContent(admin.role, admin.unit, admin.externalRole)
       ? 'Berita'
       : isOsisOrMpkUnit(admin.unit)

@@ -15,6 +15,7 @@ import {
 import { getMaxArticlePhotos, isPostCategoryAllowed } from '@/lib/roles';
 import { countArticlePhotos } from '@/lib/slideshow';
 import { normalizePostCategory } from '@/lib/categories';
+import { sanitizeRichHtml } from '@/lib/htmlSanitizer';
 import { isAchievementCategory } from '@/lib/data';
 import {
   isValidEventDateInput,
@@ -91,6 +92,22 @@ export async function GET(
     if (!post) {
       return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
     }
+    if (post.status !== 'published') {
+      const admin = await requireAdmin();
+      if (!admin) {
+        return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
+      }
+      if (!canApproveContent(admin.role)) {
+        const postUnit = resolvePostUnit(post);
+        const canAccess =
+          post.authorId === admin.userId ||
+          (Boolean(postUnit) &&
+            canManageUnit(admin.role, admin.unit, postUnit, admin.externalRole));
+        if (!canAccess) {
+          return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
+        }
+      }
+    }
     return NextResponse.json({
       post: { ...post, coverImage: getPostCoverImage(post.coverImage) },
     });
@@ -102,6 +119,22 @@ export async function GET(
 
   if (!post) {
     return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
+  }
+  if (post.status !== 'published') {
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
+    }
+    if (!canApproveContent(admin.role)) {
+      const postUnit = resolvePostUnit(post);
+      const canAccess =
+        post.authorId === admin.userId ||
+        (Boolean(postUnit) &&
+          canManageUnit(admin.role, admin.unit, postUnit, admin.externalRole));
+      if (!canAccess) {
+        return NextResponse.json({ error: 'Berita tidak ditemukan' }, { status: 404 });
+      }
+    }
   }
   return NextResponse.json({
     post: {
@@ -195,7 +228,7 @@ export async function PUT(
       }
 
       const title = String(body.title || '').trim();
-      const content = String(body.content || '').trim();
+      const content = body.content !== undefined ? sanitizeRichHtml(body.content).trim() : '';
       const categoryExplicit = body.category !== undefined && String(body.category).trim().length > 0;
       const category = categoryExplicit
         ? normalizePostCategory(body.category)
@@ -388,7 +421,7 @@ export async function PUT(
     const finalUnit = requestedUnit || existingUnit || parseUnits(admin.unit)[0] || '';
 
     const title = String(body.title || '').trim();
-    const content = String(body.content || '').trim();
+    const content = body.content !== undefined ? sanitizeRichHtml(body.content).trim() : '';
     const categoryExplicit = body.category !== undefined && String(body.category).trim().length > 0;
     const category = categoryExplicit
       ? normalizePostCategory(body.category)

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/localStore';
 import { canManageGlobalAdmin, requireAdmin } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
 
 export async function GET() {
   const admin = await requireAdmin();
@@ -28,10 +29,19 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`newsletter:${ip}`, 5, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Terlalu banyak permintaan langganan. Silakan coba lagi beberapa saat lagi.' },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
-    const email = String(body.email || '').trim().toLowerCase();
-    const name = String(body.name || '').trim();
-    const message = String(body.message || '').trim();
+    const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+    const name = String(body.name || '').trim().slice(0, 100);
+    const message = String(body.message || '').trim().slice(0, 500);
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: 'Alamat email tidak valid' }, { status: 400 });

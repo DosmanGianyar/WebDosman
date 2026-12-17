@@ -7,7 +7,15 @@ import { parseOrgStructure, preserveSchoolOrgArchivesOnSave } from '@/lib/orgStr
 import { parseStudentOrg, preserveStudentOrgArchivesOnSave } from '@/lib/studentOrg';
 
 export async function GET() {
-  const settings = await getSiteSettings();
+  const [admin, settings] = await Promise.all([requireAdmin(), getSiteSettings()]);
+  if (!admin) {
+    const publicSettings: Record<string, string> = {};
+    for (const [key, value] of Object.entries(settings)) {
+      if (/backup|secret|token|password|apikey/i.test(key)) continue;
+      publicSettings[key] = value;
+    }
+    return NextResponse.json({ settings: publicSettings });
+  }
   return NextResponse.json({ settings });
 }
 
