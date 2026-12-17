@@ -112,9 +112,11 @@ export default async function AdminPage() {
   return (
     <AdminDashboardClient
       adminName={session.name || session.username}
+      adminUsername={session.username}
       adminRole={role}
       adminUnit={session.unit || ''}
       adminExternalRole={session.externalRole || ''}
+      adminExternalSource={session.externalSource || ''}
       adminUserId={session.userId}
       initialPosts={posts}
       initialGalleries={galleries}

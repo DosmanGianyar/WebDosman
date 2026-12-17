@@ -26,8 +26,10 @@ export default async function KontributorPage() {
   return (
     <AdminDashboardClient
       adminName={session.name || session.username}
+      adminUsername={session.username}
       adminRole={role}
       adminUnit={session.unit || ''}
+      adminExternalSource={session.externalSource || ''}
       adminUserId={session.userId}
       initialPosts={posts}
       initialGalleries={galleries}

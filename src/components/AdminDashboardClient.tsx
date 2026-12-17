@@ -40,6 +40,7 @@ import {
   Building2,
   Camera,
   Crop,
+  KeyRound,
 } from 'lucide-react';
 import RichTextEditor from '@/components/RichTextEditor';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
@@ -47,6 +48,7 @@ import GalleryApprovalTab from '@/components/GalleryApprovalTab';
 import AdminGalleryFoldersList from '@/components/AdminGalleryFoldersList';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import ImageCropRotateModal, { type CropAspectPreset } from '@/components/ImageCropRotateModal';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import NavPagesAdminTab from '@/components/NavPagesAdminTab';
@@ -144,9 +146,11 @@ interface SyncLogDTO {
 
 interface AdminDashboardClientProps {
   adminName: string;
+  adminUsername?: string;
   adminRole: UserRole;
   adminUnit: string;
   adminExternalRole?: string;
+  adminExternalSource?: string;
   adminUserId: number;
   initialPosts: PostDTO[];
   initialGalleries: GalleryDTO[];
@@ -224,9 +228,11 @@ function ExpandableReviewNote({ reviewedBy, note }: { reviewedBy?: string; note:
 
 export default function AdminDashboardClient({
   adminName,
+  adminUsername,
   adminRole,
   adminUnit,
   adminExternalRole,
+  adminExternalSource,
   adminUserId,
   initialPosts,
   initialGalleries,
@@ -250,6 +256,8 @@ export default function AdminDashboardClient({
     !canEditEditorial &&
     parseUnits(adminUnit).some((u) => !['osis', 'mpk'].includes(u.trim().toLowerCase()));
   const basePath = isStudent ? '/kontributor' : '/admin';
+  const canChangeOwnPassword =
+    String(adminExternalSource || '').trim().toLowerCase() !== 'simak';
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
@@ -258,6 +266,7 @@ export default function AdminDashboardClient({
   const [postSearch, setPostSearch] = useState('');
   const [achievementSearch, setAchievementSearch] = useState('');
   const [syncingAchievements, setSyncingAchievements] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [strukturSubTab, setStrukturSubTab] = useState<'sekolah' | 'osis' | 'mpk'>('sekolah');
   const [syncVersion, setSyncVersion] = useState(0);
   const [tabHydrated, setTabHydrated] = useState(false);
@@ -1580,6 +1589,16 @@ export default function AdminDashboardClient({
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <span>Lihat Web</span>
             </Link>
+            {canChangeOwnPassword && (
+              <button
+                type="button"
+                onClick={() => setShowChangePasswordModal(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/10 hover:bg-[#058fd3] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg transition-colors shrink-0 whitespace-nowrap"
+              >
+                <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                <span>Ganti Password</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -4335,6 +4354,21 @@ export default function AdminDashboardClient({
             if (!url) return;
             await cropTarget.onApplied(url);
             setCropTarget(null);
+          }}
+        />
+      )}
+      {showChangePasswordModal && (
+        <ChangePasswordModal
+          username={adminUsername}
+          onClose={() => setShowChangePasswordModal(false)}
+          onSuccess={(revokedCount) => {
+            setShowChangePasswordModal(false);
+            swalToast(
+              revokedCount > 0
+                ? `Password berhasil diperbarui (${revokedCount} sesi perangkat lain dikeluarkan).`
+                : 'Password berhasil diperbarui.',
+              'success'
+            );
           }}
         />
       )}

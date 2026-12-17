@@ -51,6 +51,7 @@ export interface SessionPayload {
   role: string;
   unit?: string;
   externalRole?: string;
+  externalSource?: string;
   exp: number;
   sessionId?: string;
 }
@@ -226,6 +227,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
         role: normalizeRole(user.role),
         unit: user.unit || '',
         externalRole: user.externalRole || '',
+        externalSource: user.externalSource || '',
         exp: Math.floor(expMs / 1000),
         sessionId: record.id,
       };
@@ -242,6 +244,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
             role: true,
             unit: true,
             externalRole: true,
+            externalSource: true,
             isActive: true,
           },
         },
@@ -279,6 +282,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
       role: normalizeRole(record.user.role),
       unit: record.user.unit || '',
       externalRole: record.user.externalRole || '',
+      externalSource: record.user.externalSource || '',
       exp: Math.floor(record.expiresAt.getTime() / 1000),
       sessionId: record.id,
     };
