@@ -230,6 +230,7 @@ model AlumniTracer {
   reviewNote      String    @default("") @db.Text
   reviewedBy      String    @default("")
   reviewedAt      DateTime?
+  editCode        String    @default("") @db.VarChar(32)
   editTokenHash   String    @default("") @db.VarChar(128)
   source          String    @default("form") // "form" | "admin"
   createdAt       DateTime  @default(now())

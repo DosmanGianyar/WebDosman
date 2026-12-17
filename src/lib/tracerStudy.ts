@@ -35,6 +35,7 @@ export interface AlumniTracerRecordLike {
   reviewNote: string;
   reviewedBy: string;
   reviewedAt: Date | string | null;
+  editCode?: string | null;
   source: string;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -73,6 +74,7 @@ export interface AdminAlumniDTO extends PublicAlumniDTO {
   reviewNote: string;
   reviewedBy: string;
   reviewedAt: string | null;
+  editCode: string;
   source: string;
   updatedAt: string;
 }
@@ -298,6 +300,7 @@ export function toAdminAlumniDTO(row: AlumniTracerRecordLike): AdminAlumniDTO {
     reviewNote: row.reviewNote || '',
     reviewedBy: row.reviewedBy || '',
     reviewedAt: row.reviewedAt ? toIsoString(row.reviewedAt) : null,
+    editCode: row.editCode || '',
     source: row.source || 'form',
     updatedAt: toIsoString(row.updatedAt),
   };

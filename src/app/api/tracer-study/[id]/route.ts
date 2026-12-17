@@ -9,7 +9,11 @@ import {
   toPublicAlumniDTO,
   validateTracerPayload,
 } from '@/lib/tracerStudy';
-import { verifyEditTokenHash } from '@/lib/tracerStudyServer';
+import {
+  generateEditToken,
+  hashEditToken,
+  verifyEditTokenHash,
+} from '@/lib/tracerStudyServer';
 
 export async function PATCH(
   req: Request,
@@ -32,6 +36,9 @@ export async function PATCH(
     if (!isAdminEditor && !editToken) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const isRegenerateCodeOnly =
+      isAdminEditor && body.regenerateEditCode === true;
 
     const isStatusOnlyModeration =
       isAdminEditor &&
@@ -56,6 +63,19 @@ export async function PATCH(
       }
 
       const now = new Date().toISOString();
+      if (isRegenerateCodeOnly) {
+        const nextCode = generateEditToken();
+        const updated = {
+          ...existing,
+          editCode: nextCode,
+          editTokenHash: hashEditToken(nextCode),
+          updatedAt: now,
+        };
+        list[idx] = updated;
+        store.alumniTracers = list;
+        writeLocalStore(store);
+        return NextResponse.json({ item: toAdminAlumniDTO(updated), editToken: nextCode });
+      }
       if (isStatusOnlyModeration) {
         const nextStatus = normalizeModerationStatus(body.status);
         const reviewNote =
@@ -121,6 +141,18 @@ export async function PATCH(
         { error: 'Kode pembaruan data tidak cocok atau tidak valid.' },
         { status: 403 }
       );
+    }
+
+    if (isRegenerateCodeOnly) {
+      const nextCode = generateEditToken();
+      const updated = await prisma.alumniTracer.update({
+        where: { id: numId },
+        data: {
+          editCode: nextCode,
+          editTokenHash: hashEditToken(nextCode),
+        },
+      });
+      return NextResponse.json({ item: toAdminAlumniDTO(updated), editToken: nextCode });
     }
 
     if (isStatusOnlyModeration) {

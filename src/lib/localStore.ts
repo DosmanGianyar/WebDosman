@@ -166,6 +166,7 @@ export interface LocalAlumniTracerRecord {
   reviewNote: string;
   reviewedBy: string;
   reviewedAt: string | null;
+  editCode?: string;
   editTokenHash: string;
   source: string;
   createdAt: string;

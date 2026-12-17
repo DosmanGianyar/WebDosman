@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Copy,
   Download,
   Edit3,
   ExternalLink,
   GraduationCap,
+  KeyRound,
   Loader2,
   Plus,
   RefreshCw,
@@ -59,6 +61,7 @@ export default function TracerStudyAdminTab() {
   const [searchQuery, setSearchQuery] = useState('');
   const [shareYear, setShareYear] = useState<number>(currentYear);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCodeId, setCopiedCodeId] = useState<number | null>(null);
 
   // Add / Edit modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -126,6 +129,7 @@ export default function TracerStudyAdminTab() {
       if (q) {
         const hay = [
           item.fullName,
+          item.editCode,
           item.institutionName,
           item.majorOrRole,
           item.phone,
@@ -163,6 +167,52 @@ export default function TracerStudyAdminTab() {
             ? `Data ${item.fullName} ditandai ditolak.`
             : `Data ${item.fullName} dikembalikan ke antrean verifikasi.`
       );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCopyEditCode = async (item: AdminAlumniDTO) => {
+    if (!item.editCode) return;
+    try {
+      await navigator.clipboard.writeText(item.editCode);
+      setCopiedCodeId(item.id);
+      showNotice(`Kode pembaruan ${item.fullName} (${item.editCode}) berhasil disalin.`);
+      setTimeout(() => {
+        setCopiedCodeId((prev) => (prev === item.id ? null : prev));
+      }, 2200);
+    } catch {
+      alert(`Salin kode secara manual: ${item.editCode}`);
+    }
+  };
+
+  const handleRegenerateEditCode = async (item: AdminAlumniDTO) => {
+    const promptMsg = item.editCode
+      ? `Terbitkan kode pembaruan baru untuk "${item.fullName}"?\n\nKode lama (${item.editCode}) tidak akan berlaku lagi setelah direset.`
+      : `Buatkan kode pembaruan data baru untuk "${item.fullName}"?`;
+    if (!confirm(promptMsg)) return;
+    setBusyId(item.id);
+    try {
+      const res = await fetch(`/api/tracer-study/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regenerateEditCode: true }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(json.error || 'Gagal menerbitkan kode pembaruan baru');
+        return;
+      }
+      const updatedItem = json.item as AdminAlumniDTO | undefined;
+      if (updatedItem) {
+        setItems((prev) => prev.map((row) => (row.id === updatedItem.id ? updatedItem : row)));
+        if (editingItem?.id === updatedItem.id) {
+          setEditingItem(updatedItem);
+        }
+        showNotice(`Kode pembaruan baru untuk ${item.fullName}: ${updatedItem.editCode}`);
+      } else {
+        await loadData();
+      }
     } finally {
       setBusyId(null);
     }
@@ -424,7 +474,7 @@ export default function TracerStudyAdminTab() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama, kampus/instansi, WA, email, atau kota..."
+              placeholder="Cari nama, kode pembaruan (DOSMAN-...), kampus/instansi, WA, email, atau kota..."
               className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm"
             />
           </div>
@@ -482,85 +532,350 @@ export default function TracerStudyAdminTab() {
             Belum ada data tracer study yang cocok dengan filter saat ini.
           </div>
         ) : (
-          <div className="space-y-3">
-            {filteredItems.map((item) => {
-              const waUrl = toWhatsappUrl(item.phone);
-              const isBusy = busyId === item.id;
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-200 p-4 hover:border-slate-300 transition space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-sm sm:text-base text-[#16163f]">
-                          {item.fullName}
-                        </h3>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                          {item.alumniType === 'pindah'
-                            ? `Angkatan ${item.graduationYear} (Pindah)`
-                            : `Lulusan ${item.graduationYear}`}
-                        </span>
-                        {item.lastClass && (
-                          <span className="text-xs text-slate-500">{item.lastClass}</span>
-                        )}
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
-                            item.status === 'verified'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : item.status === 'rejected'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}
-                        >
-                          {item.status === 'verified'
-                            ? 'Terverifikasi'
-                            : item.status === 'rejected'
-                              ? 'Ditolak'
-                              : 'Menunggu Verifikasi'}
-                        </span>
-                        {!item.showInDirectory && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                            Privat (Statistik saja)
-                          </span>
-                        )}
-                      </div>
+          <>
+            <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <span>
+                Menampilkan <strong className="text-slate-700">{filteredItems.length}</strong> dari{' '}
+                <strong className="text-slate-700">{items.length}</strong> data alumni
+              </span>
+              <span className="hidden sm:inline">
+                Kode Pembaruan hanya tampil untuk Admin Sekolah / BK
+              </span>
+            </div>
 
-                      <div className="text-xs text-slate-700 font-medium">
-                        <span className="font-bold text-[#015F91]">
-                          {getStatusShortLabel(item.currentStatus)}
-                        </span>
-                        {item.institutionName ? ` · ${item.institutionName}` : ''}
-                        {item.majorOrRole ? ` (${item.majorOrRole})` : ''}
-                        {item.domicileCity ? ` · ${item.domicileCity}` : ''}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
-                        {item.phone && (
-                          <span>
-                            WA:{' '}
-                            {waUrl ? (
-                              <a
-                                href={waUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-semibold text-emerald-700 hover:underline"
-                              >
-                                {item.phone}
-                              </a>
-                            ) : (
-                              item.phone
+            {/* Desktop Table View */}
+            <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <th className="py-3 px-3 w-10 text-center">#</th>
+                    <th className="py-3 px-3 min-w-[200px]">Alumni &amp; Angkatan</th>
+                    <th className="py-3 px-3 min-w-[210px]">Aktivitas &amp; Instansi</th>
+                    <th className="py-3 px-3 min-w-[165px]">Kontak</th>
+                    <th className="py-3 px-3 min-w-[210px]">Kode Pembaruan</th>
+                    <th className="py-3 px-3 w-[135px]">Status</th>
+                    <th className="py-3 px-3 w-[180px] text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredItems.map((item, idx) => {
+                    const waUrl = toWhatsappUrl(item.phone);
+                    const isBusy = busyId === item.id;
+                    const isCopied = copiedCodeId === item.id;
+                    return (
+                      <tr key={item.id} className="hover:bg-slate-50/70 transition-colors align-top">
+                        <td className="py-3 px-3 text-center text-slate-400 font-semibold">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-3 space-y-1">
+                          <div className="font-bold text-sm text-[#16163f] leading-snug">
+                            {item.fullName}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
+                              {item.alumniType === 'pindah'
+                                ? `Angkatan ${item.graduationYear} (Pindah)`
+                                : `Lulusan ${item.graduationYear}`}
+                            </span>
+                            {item.lastClass && (
+                              <span className="text-[11px] text-slate-500">{item.lastClass}</span>
                             )}
+                            {!item.showInDirectory && (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                Privat
+                              </span>
+                            )}
+                          </div>
+                          {(item.testimonial || item.suggestion) && (
+                            <div className="pt-1 text-[11px] text-slate-500 space-y-0.5 max-w-[260px]">
+                              {item.testimonial && (
+                                <div className="line-clamp-2 italic" title={item.testimonial}>
+                                  “{item.testimonial}”
+                                </div>
+                              )}
+                              {item.suggestion && (
+                                <div className="line-clamp-1 text-slate-400" title={item.suggestion}>
+                                  Saran: {item.suggestion}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 space-y-0.5">
+                          <div className="font-bold text-[#015F91]">
+                            {getStatusShortLabel(item.currentStatus)}
+                          </div>
+                          {item.institutionName && (
+                            <div className="font-semibold text-slate-800">{item.institutionName}</div>
+                          )}
+                          {item.majorOrRole && (
+                            <div className="text-[11px] text-slate-600">{item.majorOrRole}</div>
+                          )}
+                          {item.domicileCity && (
+                            <div className="text-[11px] text-slate-400">
+                              {item.domicileCity} ({item.domicileRegion})
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 space-y-1 text-[11px] text-slate-600">
+                          {item.phone ? (
+                            <div>
+                              <span className="text-slate-400">WA: </span>
+                              {waUrl ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-semibold text-emerald-700 hover:underline"
+                                >
+                                  {item.phone}
+                                </a>
+                              ) : (
+                                item.phone
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-slate-400">WA: —</div>
+                          )}
+                          {item.email && (
+                            <div className="truncate max-w-[175px]" title={item.email}>
+                              <span className="text-slate-400">Email: </span>
+                              {item.email}
+                            </div>
+                          )}
+                          {item.nisn && (
+                            <div>
+                              <span className="text-slate-400">NISN: </span>
+                              {item.nisn}
+                            </div>
+                          )}
+                          <div className="text-slate-400">Rating: {item.schoolRating}/5</div>
+                        </td>
+                        <td className="py-3 px-3">
+                          {item.editCode ? (
+                            <div className="space-y-1.5">
+                              <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 font-mono text-[11.5px] font-bold tracking-wide text-[#16163f]">
+                                <KeyRound className="w-3 h-3 text-amber-700 shrink-0" />
+                                <span>{item.editCode}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyEditCode(item)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700"
+                                >
+                                  {isCopied ? (
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                  <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleRegenerateEditCode(item)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-800 disabled:opacity-50"
+                                  title="Terbitkan kode baru (kode lama akan nonaktif)"
+                                >
+                                  <RefreshCw className="w-3 h-3" />
+                                  <span>Reset</span>
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] text-slate-400 italic">
+                                Belum tersimpan (data lama)
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleRegenerateEditCode(item)}
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 disabled:opacity-50"
+                              >
+                                <KeyRound className="w-3 h-3" />
+                                <span>Buat Kode Baru</span>
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                              item.status === 'verified'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : item.status === 'rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {item.status === 'verified'
+                              ? 'Terverifikasi'
+                              : item.status === 'rejected'
+                                ? 'Ditolak'
+                                : 'Menunggu'}
                           </span>
-                        )}
-                        {item.email && <span>Email: {item.email}</span>}
-                        {item.nisn && <span>NISN: {item.nisn}</span>}
-                        <span>Rating: {item.schoolRating}/5</span>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {item.status !== 'verified' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleModerate(item, 'verified')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 text-[11px] font-bold disabled:opacity-50"
+                                title="Verifikasi data alumni"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Verif</span>
+                              </button>
+                            )}
+                            {item.status !== 'rejected' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleModerate(item, 'rejected')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2 py-1 text-[11px] font-bold disabled:opacity-50"
+                                title="Tolak data alumni"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>Tolak</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => openEditModal(item)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 py-1 text-[11px] font-semibold"
+                              title="Edit data alumni"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleDelete(item)}
+                              className="inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-red-50 text-red-600 p-1.5"
+                              title="Hapus permanen"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile / Tablet Card View */}
+            <div className="lg:hidden space-y-3">
+              {filteredItems.map((item) => {
+                const waUrl = toWhatsappUrl(item.phone);
+                const isBusy = busyId === item.id;
+                const isCopied = copiedCodeId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 p-4 hover:border-slate-300 transition space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-sm text-[#16163f]">{item.fullName}</h3>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                            {item.alumniType === 'pindah'
+                              ? `Angkatan ${item.graduationYear} (Pindah)`
+                              : `Lulusan ${item.graduationYear}`}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                              item.status === 'verified'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : item.status === 'rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {item.status === 'verified'
+                              ? 'Terverifikasi'
+                              : item.status === 'rejected'
+                                ? 'Ditolak'
+                                : 'Menunggu'}
+                          </span>
+                        </div>
+
+                        <div className="text-xs text-slate-700 font-medium">
+                          <span className="font-bold text-[#015F91]">
+                            {getStatusShortLabel(item.currentStatus)}
+                          </span>
+                          {item.institutionName ? ` · ${item.institutionName}` : ''}
+                          {item.majorOrRole ? ` (${item.majorOrRole})` : ''}
+                          {item.domicileCity ? ` · ${item.domicileCity}` : ''}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                          {item.phone && (
+                            <span>
+                              WA:{' '}
+                              {waUrl ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-semibold text-emerald-700 hover:underline"
+                                >
+                                  {item.phone}
+                                </a>
+                              ) : (
+                                item.phone
+                              )}
+                            </span>
+                          )}
+                          {item.email && <span>Email: {item.email}</span>}
+                          {item.nisn && <span>NISN: {item.nisn}</span>}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Kode Pembaruan Box (Mobile) */}
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        <KeyRound className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                        <span className="font-semibold text-amber-900">Kode:</span>
+                        {item.editCode ? (
+                          <span className="font-mono font-bold text-[#16163f]">{item.editCode}</span>
+                        ) : (
+                          <span className="italic text-slate-500">Belum tersimpan</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {item.editCode && (
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyEditCode(item)}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                          >
+                            {isCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                            <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleRegenerateEditCode(item)}
+                          className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-[11px] font-bold text-amber-900 disabled:opacity-50"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>{item.editCode ? 'Reset' : 'Buat Kode'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       {item.status !== 'verified' && (
                         <button
                           type="button"
@@ -602,27 +917,10 @@ export default function TracerStudyAdminTab() {
                       </button>
                     </div>
                   </div>
-
-                  {(item.testimonial || item.suggestion) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] bg-slate-50 rounded-lg p-2.5 border border-slate-100">
-                      {item.testimonial && (
-                        <div>
-                          <strong className="text-slate-600">Testimoni:</strong>{' '}
-                          <span className="text-slate-600 italic">{item.testimonial}</span>
-                        </div>
-                      )}
-                      {item.suggestion && (
-                        <div>
-                          <strong className="text-slate-600">Saran Internal:</strong>{' '}
-                          <span className="text-slate-600">{item.suggestion}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 
@@ -650,6 +948,46 @@ export default function TracerStudyAdminTab() {
             </div>
 
             <form onSubmit={handleSaveModal} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+              {editingItem && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 uppercase tracking-wide">
+                      <KeyRound className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Kode Pembaruan Data Alumni</span>
+                    </div>
+                    {editingItem.editCode ? (
+                      <div className="font-mono text-sm font-bold text-[#16163f]">
+                        {editingItem.editCode}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] italic text-slate-500">
+                        Kode belum tersimpan (data dibuat sebelum pembaruan sistem)
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {editingItem.editCode && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyEditCode(editingItem)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Salin Kode</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busyId === editingItem.id}
+                      onClick={() => void handleRegenerateEditCode(editingItem)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 disabled:opacity-50"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{editingItem.editCode ? 'Reset Kode' : 'Buat Kode Baru'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
               {modalError && (
                 <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 font-semibold text-red-700">
                   {modalError}
