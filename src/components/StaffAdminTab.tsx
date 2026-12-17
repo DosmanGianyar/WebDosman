@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { swalConfirm } from '@/lib/swal';
 import {
   Plus,
   RefreshCw,
@@ -224,7 +225,14 @@ export default function StaffAdminTab() {
   }
 
   async function handleDelete(item: StaffProfileDTO) {
-    if (!confirm(`Hapus profil "${item.name}"?`)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Profil?',
+      text: `Hapus profil "${item.name}"?`,
+      confirmText: 'Ya, Hapus',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setError('');
     try {
       const res = await fetch(`/api/staff/${item.id}`, { method: 'DELETE' });

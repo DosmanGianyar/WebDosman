@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { swalConfirm } from '@/lib/swal';
 import {
   Archive,
   ExternalLink,
@@ -326,11 +327,14 @@ export default function OrgStructureAdminTab({
   };
 
   const handleActivateArchive = async (archiveId: string, label: string) => {
-    if (
-      !confirm(
-        `Jadikan "${label}" sebagai struktur organisasi aktif? Periode aktif saat ini ("${data.academicYear}") akan tetap tersimpan di arsip.`
-      )
-    ) {
+    const confirmed = await swalConfirm({
+      title: 'Aktifkan Struktur Arsip?',
+      text: `Jadikan "${label}" sebagai struktur organisasi aktif? Periode aktif saat ini ("${data.academicYear}") akan tetap tersimpan di arsip.`,
+      confirmText: 'Ya, Aktifkan',
+      icon: 'question',
+      variant: 'primary',
+    });
+    if (!confirmed) {
       return;
     }
     const nextOrg = activateArchivedSchoolOrgPeriod(data, archiveId);

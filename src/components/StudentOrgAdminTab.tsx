@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { swalConfirm } from '@/lib/swal';
 import {
   Save,
   Plus,
@@ -309,11 +310,14 @@ export default function StudentOrgAdminTab({
   }
 
   async function handleActivateArchive(archiveId: string, label: string) {
-    if (
-      !confirm(
-        `Jadikan "${label}" sebagai kepengurusan aktif? Kepengurusan aktif saat ini ("${data.period}") akan tetap tersimpan di arsip.`
-      )
-    ) {
+    const confirmed = await swalConfirm({
+      title: 'Aktifkan Kepengurusan Arsip?',
+      text: `Jadikan "${label}" sebagai kepengurusan aktif? Kepengurusan aktif saat ini ("${data.period}") akan tetap tersimpan di arsip.`,
+      confirmText: 'Ya, Aktifkan',
+      icon: 'question',
+      variant: 'primary',
+    });
+    if (!confirmed) {
       return;
     }
     const nextOrg = activateArchivedStudentOrgPeriod(data, archiveId);

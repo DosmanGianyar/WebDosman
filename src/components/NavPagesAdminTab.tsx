@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { swalConfirm, swalError, swalWarning } from '@/lib/swal';
 import {
   ArrowUpRight,
   Check,
@@ -229,7 +230,7 @@ export default function NavPagesAdminTab({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal menyimpan struktur menu');
+        void swalError(data.error || 'Gagal menyimpan struktur menu');
         return false;
       }
       if (Array.isArray(data.menus)) {
@@ -439,7 +440,7 @@ export default function NavPagesAdminTab({
     e.preventDefault();
     if (!selectedContext || !selectedContext.slug || selectedContext.specialInfo) return;
     if (!title.trim()) {
-      alert('Judul halaman wajib diisi.');
+      void swalWarning('Judul halaman wajib diisi.');
       return;
     }
     const nextMenuLabel = menuLabelInput.trim() || title.trim();
@@ -456,7 +457,7 @@ export default function NavPagesAdminTab({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal menyimpan perubahan halaman');
+        void swalError(data.error || 'Gagal menyimpan perubahan halaman');
         return;
       }
 
@@ -505,7 +506,7 @@ export default function NavPagesAdminTab({
       ? selectedContext.item.href
       : linkHrefInput.trim() || '#';
     if (!cleanLabel) {
-      alert('Nama menu wajib diisi.');
+      void swalWarning('Nama menu wajib diisi.');
       return;
     }
 
@@ -579,13 +580,13 @@ export default function NavPagesAdminTab({
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          alert(data.error || 'Gagal membuat halaman baru');
+          void swalError(data.error || 'Gagal membuat halaman baru');
           return;
         }
         createdPage = data.page;
         childHref = `/halaman/${data.page.slug}`;
       } else if (!childHref) {
-        alert('URL tujuan wajib diisi untuk tautan khusus.');
+        void swalWarning('URL tujuan wajib diisi untuk tautan khusus.');
         return;
       }
 
@@ -654,14 +655,21 @@ export default function NavPagesAdminTab({
   // --- Delete Parent / Child ---
   const handleDeleteParent = async (parent: MenuTreeNode) => {
     if (menus.length <= 1) {
-      alert('Minimal harus tersisa 1 menu utama.');
+      void swalWarning('Minimal harus tersisa 1 menu utama.');
       return;
     }
     const msg =
       parent.children.length > 0
         ? `Hapus menu utama "${parent.label}" beserta ${parent.children.length} sub-menu di dalamnya dari top bar?`
         : `Hapus menu utama "${parent.label}" dari top bar?`;
-    if (!confirm(msg)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Menu Utama?',
+      text: msg,
+      confirmText: 'Ya, Hapus',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
 
     const nextMenus = menus.filter((p) => p.id !== parent.id);
     const ok = await persistMenus(nextMenus, `Menu utama "${parent.label}" dihapus`);
@@ -680,7 +688,14 @@ export default function NavPagesAdminTab({
       ? `Hapus sub-menu "${child.label}" dari navigasi?`
       : `Hapus tautan "${child.label}" (${child.href}) dari menu top bar?`;
 
-    if (!confirm(msg)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Sub-Menu?',
+      text: msg,
+      confirmText: 'Ya, Hapus',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
 
     const nextMenus = menus.map((p) =>
       p.id === parent.id

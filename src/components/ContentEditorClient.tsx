@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { swalConfirm } from '@/lib/swal';
 import {
   ArrowLeft,
   Calendar,
@@ -378,12 +379,16 @@ export default function ContentEditorClient({
     }
   };
 
-  const applyTemplate = (tpl: (typeof CONTENT_TEMPLATES)[number]) => {
+  const applyTemplate = async (tpl: (typeof CONTENT_TEMPLATES)[number]) => {
     setError('');
     if (plainContent.length > 0) {
-      const ok = window.confirm(
-        'Isi berita sudah ada. Klik OK untuk menambahkan template di bawah tulisan Anda, atau Batal.'
-      );
+      const ok = await swalConfirm({
+        title: 'Tambahkan Template?',
+        text: 'Isi berita sudah ada. Tambahkan template di bawah tulisan Anda?',
+        confirmText: 'Ya, Tambahkan',
+        icon: 'question',
+        variant: 'primary',
+      });
       if (!ok) return;
       setContent((prev) => `${prev}\n${tpl.html}`);
     } else {
@@ -1102,11 +1107,14 @@ export default function ContentEditorClient({
                     type="button"
                     disabled={deleting || saving || uploading}
                     onClick={async () => {
-                      if (
-                        !confirm(
-                          'Yakin ingin menghapus artikel ini secara permanen? Artikel yang dihapus tidak dapat dikembalikan.'
-                        )
-                      ) {
+                      const confirmed = await swalConfirm({
+                        title: 'Hapus Permanen Artikel?',
+                        text: 'Yakin ingin menghapus artikel ini secara permanen? Artikel yang dihapus tidak dapat dikembalikan.',
+                        confirmText: 'Ya, Hapus Permanen',
+                        icon: 'warning',
+                        variant: 'danger',
+                      });
+                      if (!confirmed) {
                         return;
                       }
                       setDeleting(true);

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { swalConfirm, swalError, swalToast, swalWarning } from '@/lib/swal';
 import {
   Newspaper,
   Image as ImageIcon,
@@ -321,7 +322,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal mengganti cover prestasi');
+        void swalError(data.error || 'Gagal mengganti cover prestasi');
         return;
       }
       setPosts((prev) =>
@@ -342,7 +343,6 @@ export default function AdminDashboardClient({
   const [subscribers] = useState<SubscriberDTO[]>(initialSubscribers);
   const [users, setUsers] = useState<AdminUserDTO[]>(initialUsers);
   const [userSearch, setUserSearch] = useState('');
-  const [toast, setToast] = useState('');
 
   const guruUsers = useMemo(
     () => users.filter((u) => u.role === 'superadmin' || u.role === 'admin_guru'),
@@ -481,8 +481,7 @@ export default function AdminDashboardClient({
   const [syncLogs, setSyncLogs] = useState<SyncLogDTO[]>([]);
 
   const notify = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3500);
+    void swalToast(msg, 'success');
   };
 
   const uploadSingleFile = async (file: File): Promise<string | null> => {
@@ -492,7 +491,7 @@ export default function AdminDashboardClient({
     const res = await fetch('/api/upload', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || `Gagal mengunggah ${file.name}`);
+      void swalError(data.error || `Gagal mengunggah ${file.name}`);
       return null;
     }
     return data.url as string;
@@ -514,7 +513,7 @@ export default function AdminDashboardClient({
   const handleMultiGalleryUpload = async (files: FileList) => {
     const remaining = MAX_GALLERY_PHOTOS - galUrls.length;
     if (remaining <= 0) {
-      alert(`Maksimal ${MAX_GALLERY_PHOTOS} foto dalam sekali pengiriman.`);
+      void swalWarning(`Maksimal ${MAX_GALLERY_PHOTOS} foto dalam sekali pengiriman.`);
       return;
     }
     const chosen = Array.from(files).slice(0, remaining);
@@ -611,7 +610,7 @@ export default function AdminDashboardClient({
       const res = await fetch('/api/sync/simak-achievements', { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal menarik data prestasi dari SIMAK');
+        void swalError(data.error || 'Gagal menarik data prestasi dari SIMAK');
         return;
       }
       await refreshPostsList();
@@ -634,21 +633,21 @@ export default function AdminDashboardClient({
       : postUnit || studentUnits[0] || '';
 
     if (!postEventStartDate) {
-      alert('Tanggal mulai kegiatan wajib diisi.');
+      void swalWarning('Tanggal mulai kegiatan wajib diisi.');
       return;
     }
     if (postEventEndDate && postEventStartDate && postEventEndDate < postEventStartDate) {
-      alert('Tanggal selesai kegiatan tidak boleh sebelum tanggal mulai.');
+      void swalWarning('Tanggal selesai kegiatan tidak boleh sebelum tanggal mulai.');
       return;
     }
     if (!postContent.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(postContent)) {
-      alert(isAchievementMode ? 'Deskripsi prestasi wajib diisi.' : 'Isi berita wajib diisi.');
+      void swalWarning(isAchievementMode ? 'Deskripsi prestasi wajib diisi.' : 'Isi berita wajib diisi.');
       return;
     }
     if (maxArticlePhotos !== null) {
       const photoCount = countArticlePhotos(postContent);
       if (photoCount > maxArticlePhotos) {
-        alert(
+        void swalWarning(
           `Maksimal ${maxArticlePhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`
         );
         return;
@@ -677,7 +676,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal menyimpan konten');
+        void swalError(data.error || 'Gagal menyimpan konten');
       } else {
         if (editingPostId) {
           setPosts((prev) =>
@@ -716,7 +715,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal menghapus berita');
+        void swalError(data.error || 'Gagal menghapus berita');
         return;
       }
       setPosts((prev) => prev.filter((p) => p.id !== id));
@@ -728,7 +727,7 @@ export default function AdminDashboardClient({
       setReviewingPost((current) => (current?.id === id ? null : current));
       notify('Artikel dihapus permanen');
     } catch (error) {
-      alert(error instanceof Error ? `Gagal menghapus berita: ${error.message}` : 'Gagal menghapus berita');
+      void swalError(error instanceof Error ? `Gagal menghapus berita: ${error.message}` : 'Gagal menghapus berita');
     }
   };
 
@@ -742,7 +741,14 @@ export default function AdminDashboardClient({
     }
     const target = posts.find((p) => p.id === id);
     const label = target?.title ? `"${target.title}"` : 'ini';
-    if (!confirm(`Yakin ingin menghapus artikel ${label} secara permanen? Artikel yang dihapus tidak dapat dikembalikan.`)) {
+    const confirmed = await swalConfirm({
+      title: 'Hapus Permanen Artikel?',
+      text: `Yakin ingin menghapus artikel ${label} secara permanen? Artikel yang dihapus tidak dapat dikembalikan.`,
+      confirmText: 'Ya, Hapus Permanen',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) {
       return;
     }
     await performDeletePost(id);
@@ -751,7 +757,7 @@ export default function AdminDashboardClient({
   const addGallery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isStudent && !galPostId) {
-      alert('Siswa wajib membuat dan memilih artikel kegiatan terlebih dahulu sebelum mengajukan foto galeri.');
+      void swalWarning('Siswa wajib membuat dan memilih artikel kegiatan terlebih dahulu sebelum mengajukan foto galeri.');
       return;
     }
     const albumName = galAlbum === '__custom__' ? galCustomAlbum.trim() || 'Kegiatan Sekolah' : galAlbum;
@@ -760,7 +766,7 @@ export default function AdminDashboardClient({
       ...(galUrlInput.trim() ? [galUrlInput.trim()] : []),
     ];
     if (combinedUrls.length === 0) {
-      alert('Silakan unggah atau masukkan minimal 1 foto terlebih dahulu.');
+      void swalWarning('Silakan unggah atau masukkan minimal 1 foto terlebih dahulu.');
       return;
     }
     setSavingGal(true);
@@ -778,7 +784,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal menambah galeri');
+        void swalError(data.error || 'Gagal menambah galeri');
       } else {
         const added: GalleryDTO[] = Array.isArray(data.items)
           ? data.items
@@ -802,14 +808,21 @@ export default function AdminDashboardClient({
   };
 
   const deleteGallery = async (id: number) => {
-    if (!confirm('Hapus foto dari galeri?')) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Foto Galeri?',
+      text: 'Foto akan dihapus dari galeri.',
+      confirmText: 'Ya, Hapus',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     const res = await fetch(`/api/gallery/${id}`, { method: 'DELETE' });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setGalleries((prev) => prev.filter((g) => g.id !== id));
       notify('Foto dihapus');
     } else {
-      alert(data.error || 'Gagal menghapus foto');
+      void swalError(data.error || 'Gagal menghapus foto');
     }
   };
 
@@ -831,7 +844,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal memproses moderasi berita');
+        void swalError(data.error || 'Gagal memproses moderasi berita');
       } else {
         setPosts((prev) => prev.map((p) => (p.id === post.id ? data.post : p)));
         notify(
@@ -861,7 +874,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal memproses moderasi foto');
+        void swalError(data.error || 'Gagal memproses moderasi foto');
       } else {
         setGalleries((prev) => prev.map((g) => (g.id === item.id ? data.item : g)));
         notify(status === 'published' ? 'Foto disetujui & tayang di galeri' : 'Foto dikembalikan untuk revisi');
@@ -909,7 +922,7 @@ export default function AdminDashboardClient({
       setGalleries((prev) => prev.map((g) => updatedMap.get(g.id) ?? g));
     }
     if (failedCount > 0) {
-      alert(`${updatedMap.size} foto berhasil disetujui, namun ${failedCount} foto gagal diproses.`);
+      void swalWarning(`${updatedMap.size} foto berhasil disetujui, namun ${failedCount} foto gagal diproses.`);
     } else {
       notify(`${updatedMap.size} foto galeri disetujui & tayang ke publik`);
     }
@@ -919,7 +932,7 @@ export default function AdminDashboardClient({
     e.preventDefault();
     const isGuruTab = tab === 'users_guru';
     if (isGuruTab && !isSuperAdmin) {
-      alert('Hanya Super Admin yang dapat membuat akun Pengelola Guru.');
+      void swalWarning('Hanya Super Admin yang dapat membuat akun Pengelola Guru.');
       return;
     }
     const targetRole: UserRole = isGuruTab
@@ -943,7 +956,7 @@ export default function AdminDashboardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Gagal membuat akun');
+        void swalError(data.error || 'Gagal membuat akun');
       } else {
         setUsers((prev) => [data.user, ...prev]);
         setNewUsername('');
@@ -964,7 +977,7 @@ export default function AdminDashboardClient({
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || 'Gagal mengubah status akun');
+      void swalError(data.error || 'Gagal mengubah status akun');
     } else {
       setUsers((prev) => prev.map((x) => (x.id === u.id ? data.user : x)));
       notify(data.user.isActive ? `Akun ${u.username} diaktifkan` : `Akun ${u.username} dinonaktifkan`);
@@ -972,7 +985,14 @@ export default function AdminDashboardClient({
   };
 
   const revokeUserSessions = async (u: AdminUserDTO) => {
-    if (!confirm(`Keluarkan semua sesi login aktif untuk akun ${u.username}?`)) return;
+    const confirmed = await swalConfirm({
+      title: 'Keluarkan Semua Sesi?',
+      text: `Keluarkan semua sesi login aktif untuk akun ${u.username}?`,
+      confirmText: 'Ya, Keluarkan',
+      icon: 'warning',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
     const res = await fetch(`/api/users/${u.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -980,7 +1000,7 @@ export default function AdminDashboardClient({
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      alert(data.error || 'Gagal mencabut sesi akun');
+      void swalError(data.error || 'Gagal mencabut sesi akun');
     } else {
       const count = Number(data.revokedSessionsCount || 0);
       notify(
@@ -992,11 +1012,18 @@ export default function AdminDashboardClient({
   };
 
   const deleteUser = async (u: AdminUserDTO) => {
-    if (!confirm(`Hapus permanen akun ${u.username}?`)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Permanen Akun?',
+      text: `Hapus permanen akun ${u.username}?`,
+      confirmText: 'Ya, Hapus Akun',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     const res = await fetch(`/api/users/${u.id}`, { method: 'DELETE' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      alert(data.error || 'Gagal menghapus akun');
+      void swalError(data.error || 'Gagal menghapus akun');
     } else {
       setUsers((prev) => prev.filter((x) => x.id !== u.id));
       notify(`Akun ${u.username} dihapus`);
@@ -1016,7 +1043,7 @@ export default function AdminDashboardClient({
         notify('Pengaturan beranda tersimpan');
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Gagal menyimpan pengaturan');
+        void swalError(data.error || 'Gagal menyimpan pengaturan');
       }
     } finally {
       setSavingSettings(false);
@@ -1039,7 +1066,7 @@ export default function AdminDashboardClient({
         return cleaned;
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Gagal menyimpan daftar kategori');
+        void swalError(data.error || 'Gagal menyimpan daftar kategori');
         return null;
       }
     } finally {
@@ -1077,7 +1104,7 @@ export default function AdminDashboardClient({
 
   const handleRemoveCategory = async (catName: string) => {
     if (managedCategories.length <= 1) {
-      alert('Minimal harus ada 1 kategori berita.');
+      void swalWarning('Minimal harus ada 1 kategori berita.');
       return;
     }
     const nextList = managedCategories.filter((c) => c.toLowerCase() !== catName.toLowerCase());
@@ -1088,13 +1115,20 @@ export default function AdminDashboardClient({
   };
 
   const syncSimak = async () => {
-    if (!confirm('Sinkronkan akun ketua, pengelola konten, dan pembina ekstrakurikuler dari SIMAK?')) return;
+    const confirmed = await swalConfirm({
+      title: 'Sinkronisasi Akun SIMAK?',
+      text: 'Sinkronkan akun ketua, pengelola konten, dan pembina ekstrakurikuler dari SIMAK?',
+      confirmText: 'Ya, Sinkronkan',
+      icon: 'question',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     setSyncingSimak(true);
     try {
       const res = await fetch('/api/sync/simak', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Sinkronisasi SIMAK gagal');
+        void swalError(data.error || 'Sinkronisasi SIMAK gagal');
         return;
       }
 
@@ -1191,7 +1225,7 @@ export default function AdminDashboardClient({
       return true;
     }
     const data = await res.json().catch(() => ({}));
-    alert(data.error || 'Gagal menyimpan struktur organisasi');
+    void swalError(data.error || 'Gagal menyimpan struktur organisasi');
     return false;
   };
 
@@ -1557,13 +1591,6 @@ export default function AdminDashboardClient({
           </div>
         </div>
       </header>
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm font-semibold">
-          <CheckCircle2 className="w-4 h-4" />
-          <span>{toast}</span>
-        </div>
-      )}
 
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
         {isStudent && (
@@ -2272,12 +2299,18 @@ export default function AdminDashboardClient({
                   {isAchievementTab && (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (
-                          postContent.replace(/<[^>]+>/g, '').trim() &&
-                          !confirm('Tambahkan template prestasi ke isi konten saat ini?')
-                        ) {
-                          return;
+                      onClick={async () => {
+                        if (postContent.replace(/<[^>]+>/g, '').trim()) {
+                          const confirmed = await swalConfirm({
+                            title: 'Tambahkan Template Prestasi?',
+                            text: 'Tambahkan template prestasi ke isi konten saat ini?',
+                            confirmText: 'Ya, Tambahkan',
+                            icon: 'question',
+                            variant: 'primary',
+                          });
+                          if (!confirmed) {
+                            return;
+                          }
                         }
                         const tpl = `<p><strong>Gianyar</strong> — Peserta didik SMA Negeri 1 Gianyar kembali menorehkan prestasi membanggakan pada ajang <em>[Nama Lomba / Kejuaraan]</em> yang diselenggarakan oleh <em>[Penyelenggara]</em>.</p><h3>Detail Prestasi</h3><ul><li><strong>Peraih Prestasi:</strong> [Nama Siswa &amp; Kelas / Tim]</li><li><strong>Peringkat / Capaian:</strong> [Juara 1 / Medali Emas]</li><li><strong>Tingkat:</strong> [Kabupaten / Provinsi / Nasional / Internasional]</li><li><strong>Pembina:</strong> [Nama Guru Pembina]</li></ul>`;
                         setPostContent((prev) => (prev.trim() ? `${prev}\n${tpl}` : tpl));
@@ -2602,7 +2635,7 @@ export default function AdminDashboardClient({
                                 onClick={async () => {
                                   const note = returnPostNote.trim();
                                   if (note.length < 5) {
-                                    alert('Catatan revisi untuk siswa wajib diisi minimal 5 karakter.');
+                                    void swalWarning('Catatan revisi untuk siswa wajib diisi minimal 5 karakter.');
                                     return;
                                   }
                                   await moderatePost(p, 'rejected', note);
@@ -3319,8 +3352,15 @@ export default function AdminDashboardClient({
                 <button
                   type="button"
                   disabled={savingCategories}
-                  onClick={() => {
-                    if (confirm('Kembalikan daftar kategori ke daftar bawaan lengkap?')) {
+                  onClick={async () => {
+                    const confirmed = await swalConfirm({
+                      title: 'Reset Daftar Kategori?',
+                      text: 'Kembalikan daftar kategori ke daftar bawaan lengkap?',
+                      confirmText: 'Ya, Reset',
+                      icon: 'warning',
+                      variant: 'warning',
+                    });
+                    if (confirmed) {
                       saveManagedCategories(DEFAULT_POST_CATEGORIES, 'Daftar kategori dikembalikan ke bawaan');
                     }
                   }}
@@ -3603,7 +3643,7 @@ export default function AdminDashboardClient({
                   type="button"
                   onClick={() => {
                     if (!newAgendaDate || !newAgendaTitle.trim()) {
-                      alert('Tanggal dan nama agenda wajib diisi.');
+                      void swalWarning('Tanggal dan nama agenda wajib diisi.');
                       return;
                     }
                     const current = parseAgendas(settings.agendasJson);
@@ -3750,7 +3790,7 @@ export default function AdminDashboardClient({
                   type="button"
                   onClick={() => {
                     if (!newDocTitle.trim() || !newDocUrl.trim()) {
-                      alert('Judul dokumen dan file/URL dokumen wajib diisi.');
+                      void swalWarning('Judul dokumen dan file/URL dokumen wajib diisi.');
                       return;
                     }
                     const current = parseDownloadDocs(settings.downloadsJson);
@@ -3900,7 +3940,7 @@ export default function AdminDashboardClient({
                   type="button"
                   onClick={() => {
                     if (!newPtnYear.trim()) {
-                      alert('Tahun lulus wajib diisi.');
+                      void swalWarning('Tahun lulus wajib diisi.');
                       return;
                     }
                     const current = parsePtnRecords(settings.ptnStatsJson).filter(

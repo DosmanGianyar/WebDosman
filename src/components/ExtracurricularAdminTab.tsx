@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { swalConfirm } from '@/lib/swal';
 import {
   Plus,
   Search,
@@ -172,7 +173,14 @@ export default function ExtracurricularAdminTab({
   }
 
   async function handleDelete(item: ExtracurricularDTO) {
-    if (!confirm(`Hapus ekstrakurikuler "${item.name}"?`)) return;
+    const confirmed = await swalConfirm({
+      title: 'Hapus Ekstrakurikuler?',
+      text: `Hapus ekstrakurikuler "${item.name}"?`,
+      confirmText: 'Ya, Hapus',
+      icon: 'warning',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`/api/extracurriculars/${item.id}`, { method: 'DELETE' });
       const data = await res.json();

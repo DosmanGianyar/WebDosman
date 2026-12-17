@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Check, Crop, Eye, Pencil, Trash2, X, ZoomIn } from 'lucide-react';
+import { swalError, swalWarning } from '@/lib/swal';
 import RichTextEditor from '@/components/RichTextEditor';
 import ArticleHtmlContent from '@/components/ArticleHtmlContent';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
@@ -88,24 +89,24 @@ export default function StudentArticleReviewPanel({
 
   const submit = async (status: 'published' | 'pending' | 'rejected', note?: string) => {
     if (!title.trim()) {
-      alert('Judul artikel wajib diisi.');
+      void swalWarning('Judul artikel wajib diisi.');
       return;
     }
     if (!content.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(content)) {
-      alert('Isi artikel wajib diisi.');
+      void swalWarning('Isi artikel wajib diisi.');
       return;
     }
     if (maxPhotos != null && content !== post.content) {
       const photoCount = countArticlePhotos(content);
       if (photoCount > maxPhotos) {
-        alert(
+        void swalWarning(
           `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler/kontributor (termasuk foto di dalam slideshow). Saat ini terdapat ${photoCount} foto.`
         );
         return;
       }
     }
     if (status === 'rejected' && (note || '').trim().length < 5) {
-      alert('Catatan revisi untuk siswa wajib diisi minimal 5 karakter.');
+      void swalWarning('Catatan revisi untuk siswa wajib diisi minimal 5 karakter.');
       return;
     }
     setBusy(true);
@@ -117,7 +118,7 @@ export default function StudentArticleReviewPanel({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal menyimpan review artikel');
+        void swalError(data.error || 'Gagal menyimpan review artikel');
         return;
       }
       const message =
@@ -128,7 +129,7 @@ export default function StudentArticleReviewPanel({
             : 'Perubahan disimpan. Artikel tetap menunggu review';
       onSaved(data.post, message);
     } catch (error) {
-      alert(error instanceof Error ? `Gagal menyimpan review artikel: ${error.message}` : 'Gagal menyimpan review artikel');
+      void swalError(error instanceof Error ? `Gagal menyimpan review artikel: ${error.message}` : 'Gagal menyimpan review artikel');
     } finally {
       setBusy(false);
     }
@@ -145,12 +146,12 @@ export default function StudentArticleReviewPanel({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Gagal menghapus artikel');
+        void swalError(data.error || 'Gagal menghapus artikel');
         return;
       }
       onDeleted(post.id);
     } catch (error) {
-      alert(error instanceof Error ? `Gagal menghapus artikel: ${error.message}` : 'Gagal menghapus artikel');
+      void swalError(error instanceof Error ? `Gagal menghapus artikel: ${error.message}` : 'Gagal menghapus artikel');
     } finally {
       setBusy(false);
     }

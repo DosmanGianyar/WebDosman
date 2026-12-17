@@ -73,6 +73,50 @@ export function swalInfo(message: string, title = 'Informasi') {
   });
 }
 
+export function swalWarning(message: string, title = 'Perhatian') {
+  return Swal.fire({
+    title,
+    text: message,
+    icon: 'warning',
+    confirmButtonText: 'Mengerti',
+    confirmButtonColor: VARIANT_COLORS.warning,
+  });
+}
+
+export interface SwalPromptOptions {
+  title: string;
+  inputLabel?: string;
+  inputValue?: string;
+  inputPlaceholder?: string;
+  confirmText?: string;
+  cancelText?: string;
+}
+
+export async function swalPrompt({
+  title,
+  inputLabel,
+  inputValue = '',
+  inputPlaceholder = '',
+  confirmText = 'Simpan',
+  cancelText = 'Batal',
+}: SwalPromptOptions): Promise<string | null> {
+  const result = await Swal.fire({
+    title,
+    input: 'text',
+    inputLabel,
+    inputValue,
+    inputPlaceholder,
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: cancelText,
+    confirmButtonColor: VARIANT_COLORS.primary,
+    cancelButtonColor: '#64748b',
+    reverseButtons: true,
+  });
+  if (!result.isConfirmed) return null;
+  return typeof result.value === 'string' ? result.value : '';
+}
+
 const Toast = Swal.mixin({
   toast: true,
   position: 'top-end',

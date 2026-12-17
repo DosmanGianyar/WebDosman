@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { swalConfirm } from '@/lib/swal';
 import {
   Calendar,
   Camera,
@@ -113,9 +114,13 @@ export default function GalleryApprovalTab({
 
   const handleBulkApprove = async () => {
     if (bulkApproving || filtered.length === 0) return;
-    const confirmed = confirm(
-      `Setujui dan tayangkan ${filtered.length} foto galeri yang sedang ditampilkan?`
-    );
+    const confirmed = await swalConfirm({
+      title: 'Setujui Semua Foto?',
+      text: `Setujui dan tayangkan ${filtered.length} foto galeri yang sedang ditampilkan?`,
+      confirmText: 'Ya, Setujui & Tayangkan',
+      icon: 'question',
+      variant: 'success',
+    });
     if (!confirmed) return;
     setBulkApproving(true);
     try {

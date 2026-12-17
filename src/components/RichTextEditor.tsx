@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { swalError, swalPrompt, swalWarning } from '@/lib/swal';
 import {
   useEditor,
   EditorContent,
@@ -430,12 +431,12 @@ export default function RichTextEditor({
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
       const json = await res.json();
       if (!res.ok || !json.url) {
-        alert(json.error || 'Gagal mengunggah gambar');
+        void swalError(json.error || 'Gagal mengunggah gambar');
         return null;
       }
       return String(json.url);
     } catch {
-      alert('Terjadi kesalahan jaringan saat mengunggah gambar.');
+      void swalError('Terjadi kesalahan jaringan saat mengunggah gambar.');
       return null;
     }
   };
@@ -495,16 +496,22 @@ export default function RichTextEditor({
     );
   }
 
-  const addLink = () => {
+  const addLink = async () => {
     const previous = editor.getAttributes('link').href as string | undefined;
-    const url = window.prompt('Masukkan alamat tautan (https://...)', previous || 'https://');
+    const url = await swalPrompt({
+      title: 'Masukkan Alamat Tautan',
+      inputLabel: 'URL (diawali https:// atau http://)',
+      inputValue: previous || 'https://',
+      inputPlaceholder: 'https://...',
+      confirmText: 'Pasang Tautan',
+    });
     if (url === null) return;
     if (url.trim() === '' || url.trim() === 'https://') {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
       return;
     }
     if (!/^https?:\/\//i.test(url) && !url.startsWith('/')) {
-      alert('Tautan harus diawali https:// atau http://');
+      void swalWarning('Tautan harus diawali https:// atau http://');
       return;
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
@@ -524,7 +531,7 @@ export default function RichTextEditor({
 
   const notifyPhotoLimitReached = () => {
     if (maxPhotos == null) return;
-    alert(
+    void swalWarning(
       `Maksimal ${maxPhotos} foto per artikel untuk akun ekstrakurikuler (termasuk foto di dalam slideshow). Hapus foto lama terlebih dahulu jika ingin menambah foto baru.`
     );
   };
@@ -584,7 +591,7 @@ export default function RichTextEditor({
   const handleVideoUpload = async (file: File) => {
     const maxBytes = 50 * 1024 * 1024;
     if (file.size > maxBytes) {
-      alert(
+      void swalWarning(
         'Ukuran video maksimal 50 MB. Untuk video yang lebih besar, unggah ke YouTube/Google Drive lalu gunakan tombol "Embed Link".'
       );
       return;
@@ -608,16 +615,16 @@ export default function RichTextEditor({
               setVideoProgress(100);
               resolve(String(json.url));
             } else {
-              alert(json.error || 'Gagal mengunggah video');
+              void swalError(json.error || 'Gagal mengunggah video');
               resolve(null);
             }
           } catch {
-            alert('Gagal memproses respons upload video.');
+            void swalError('Gagal memproses respons upload video.');
             resolve(null);
           }
         };
         xhr.onerror = () => {
-          alert('Terjadi kesalahan jaringan saat mengunggah video.');
+          void swalError('Terjadi kesalahan jaringan saat mengunggah video.');
           resolve(null);
         };
         const fd = new FormData();
@@ -650,26 +657,29 @@ export default function RichTextEditor({
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
       const json = await res.json();
       if (!res.ok || !json.url) {
-        alert(json.error || 'Gagal mengunggah file PDF');
+        void swalError(json.error || 'Gagal mengunggah file PDF');
         return;
       }
       const label = file.name.replace(/\.pdf$/i, '');
       insertEmbed(json.url as string, label, json.url as string);
     } catch {
-      alert('Terjadi kesalahan jaringan saat mengunggah PDF.');
+      void swalError('Terjadi kesalahan jaringan saat mengunggah PDF.');
     } finally {
       setUploadingPdf(false);
     }
   };
 
-  const handleEmbedLink = () => {
-    const raw = window.prompt(
-      'Masukkan link PDF, Google Drive, atau YouTube (https://...):',
-      'https://'
-    );
+  const handleEmbedLink = async () => {
+    const raw = await swalPrompt({
+      title: 'Embed Link PDF / Drive / YouTube',
+      inputLabel: 'Masukkan link PDF, Google Drive, atau YouTube (https://...)',
+      inputValue: 'https://',
+      inputPlaceholder: 'https://...',
+      confirmText: 'Sematkan',
+    });
     if (!raw || raw.trim() === '' || raw.trim() === 'https://') return;
     if (!/^https?:\/\//i.test(raw.trim()) && !raw.trim().startsWith('/')) {
-      alert('Link harus diawali https:// atau http://');
+      void swalWarning('Link harus diawali https:// atau http://');
       return;
     }
     const isPdfOrDrive = /\.pdf(\?|$)/i.test(raw) || /drive\.google\.com/i.test(raw);
