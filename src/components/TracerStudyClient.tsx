@@ -1395,12 +1395,27 @@ export default function TracerStudyClient({
                           </div>
                         </div>
 
+                        <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-3.5 sm:p-4 flex items-start gap-3">
+                          <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                          <div className="space-y-1">
+                            <div className="text-xs sm:text-sm font-extrabold text-emerald-950 uppercase tracking-wide">
+                              Jaminan Kerahasiaan Data Pribadi
+                            </div>
+                            <p className="text-xs sm:text-sm leading-relaxed text-emerald-950">
+                              Nomor Telepon / WhatsApp, Email, dan NISN bersifat{' '}
+                              <strong>RAHASIA &amp; TIDAK PERNAH DIPUBLIKASIKAN</strong> di halaman
+                              website. Data tersebut hanya dapat dilihat oleh Admin/BK SMAN 1 Gianyar
+                              untuk verifikasi internal sekolah.
+                            </p>
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <div>
                             <label className="block text-xs font-bold text-slate-700 mb-1.5">
                               Nomor WhatsApp *{' '}
-                              <span className="font-normal text-emerald-700">
-                                (Privat, tidak tampil ke publik)
+                              <span className="ml-1.5 inline-flex items-center rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-900">
+                                RAHASIA · TIDAK TAMPIL DI WEB
                               </span>
                             </label>
                             <input
@@ -1415,7 +1430,10 @@ export default function TracerStudyClient({
 
                           <div>
                             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                              Email (Opsional, Privat)
+                              Email (Opsional){' '}
+                              <span className="ml-1.5 inline-flex items-center rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-900">
+                                RAHASIA
+                              </span>
                             </label>
                             <input
                               type="email"
@@ -1429,7 +1447,10 @@ export default function TracerStudyClient({
 
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                            NISN (Opsional, tidak wajib)
+                            NISN (Opsional, tidak wajib){' '}
+                            <span className="ml-1.5 inline-flex items-center rounded-md border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-900">
+                              RAHASIA
+                            </span>
                           </label>
                           <input
                             type="text"
@@ -1776,12 +1797,16 @@ export default function TracerStudyClient({
                             onChange={(e) => setShowInDirectory(e.target.checked)}
                             className="mt-0.5 rounded border-slate-300 text-brand-blue"
                           />
-                          <div className="text-xs leading-relaxed text-slate-700">
+                          <div className="text-xs sm:text-sm leading-relaxed text-slate-800 space-y-1">
                             <span className="font-bold text-brand-night block">
                               Tampilkan profil ringkas saya di Direktori Alumni Website
                             </span>
-                            Hanya menampilkan Nama, Tahun Lulus, Status/Kampus/Instansi, Kota, Foto, dan Pesan. Nomor WhatsApp, email, dan NISN{' '}
-                            <strong>tidak akan pernah dipublikasikan</strong>.
+                            <p>
+                              Hanya menampilkan Nama, Tahun Lulus, Status/Kampus/Instansi, Kota, Foto, dan Pesan.
+                            </p>
+                            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900">
+                              Nomor WhatsApp, Email, dan NISN dijamin RAHASIA dan tidak akan pernah dipublikasikan.
+                            </p>
                           </div>
                         </label>
 
