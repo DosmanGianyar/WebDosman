@@ -11,7 +11,7 @@ export async function GET() {
   if (!admin) {
     const publicSettings: Record<string, string> = {};
     for (const [key, value] of Object.entries(settings)) {
-      if (/backup|secret|token|password|apikey/i.test(key)) continue;
+      if (/backup|secret|token|password|apikey|tracerAutoVerify/i.test(key)) continue;
       publicSettings[key] = value;
     }
     return NextResponse.json({ settings: publicSettings });

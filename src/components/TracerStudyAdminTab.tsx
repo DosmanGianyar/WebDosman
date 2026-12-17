@@ -5,6 +5,7 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   Edit3,
@@ -17,6 +18,7 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -49,6 +51,32 @@ interface CountsSummary {
   pending: number;
   verified: number;
   rejected: number;
+}
+
+interface AutoVerifyCronState {
+  enabled: boolean;
+  intervalMinutes: number;
+  updatedAt: string | null;
+  updatedBy: string;
+  lastRunAt: string | null;
+  lastVerifiedCount: number;
+  totalAutoVerified: number;
+  lastError: string;
+  schedulerActive: boolean;
+  nextRunAt: string | null;
+}
+
+function formatShortDateTime(iso: string | null): string {
+  if (!iso) return 'Belum pernah';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 interface HelpRequestDTO {
@@ -104,6 +132,20 @@ export default function TracerStudyAdminTab() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [autoVerify, setAutoVerify] = useState<AutoVerifyCronState>({
+    enabled: false,
+    intervalMinutes: 5,
+    updatedAt: null,
+    updatedBy: '',
+    lastRunAt: null,
+    lastVerifiedCount: 0,
+    totalAutoVerified: 0,
+    lastError: '',
+    schedulerActive: false,
+    nextRunAt: null,
+  });
+  const [togglingCron, setTogglingCron] = useState(false);
+  const [runningCronNow, setRunningCronNow] = useState(false);
 
   // Filters
   const [modFilter, setModFilter] = useState<'semua' | TracerModerationStatus>('semua');
@@ -155,9 +197,10 @@ export default function TracerStudyAdminTab() {
       setLoading(true);
     }
     try {
-      const [alumniRes, helpRes] = await Promise.all([
+      const [alumniRes, helpRes, cronRes] = await Promise.all([
         fetch('/api/tracer-study?admin=1', { cache: 'no-store' }),
         fetch('/api/tracer-study/help', { cache: 'no-store' }),
+        fetch('/api/tracer-study/auto-verify', { cache: 'no-store' }),
       ]);
       const json = await alumniRes.json().catch(() => ({}));
       if (alumniRes.ok) {
@@ -168,6 +211,21 @@ export default function TracerStudyAdminTab() {
       if (helpRes.ok) {
         setHelpRequests(Array.isArray(helpJson.items) ? helpJson.items : []);
         setOpenHelpCount(typeof helpJson.openCount === 'number' ? helpJson.openCount : 0);
+      }
+      const cronJson = await cronRes.json().catch(() => ({}));
+      if (cronRes.ok && cronJson.config) {
+        setAutoVerify({
+          enabled: Boolean(cronJson.config.enabled),
+          intervalMinutes: Number(cronJson.config.intervalMinutes || 5),
+          updatedAt: cronJson.config.updatedAt || null,
+          updatedBy: cronJson.config.updatedBy || '',
+          lastRunAt: cronJson.config.lastRunAt || null,
+          lastVerifiedCount: Number(cronJson.config.lastVerifiedCount || 0),
+          totalAutoVerified: Number(cronJson.config.totalAutoVerified || 0),
+          lastError: String(cronJson.config.lastError || ''),
+          schedulerActive: Boolean(cronJson.schedulerActive),
+          nextRunAt: cronJson.nextRunAt || null,
+        });
       }
     } finally {
       if (!options?.silent) {
@@ -181,6 +239,14 @@ export default function TracerStudyAdminTab() {
   }, [loadData]);
 
   useEffect(() => {
+    if (!autoVerify.enabled) return;
+    const timer = setInterval(() => {
+      void loadData({ silent: true });
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, [autoVerify.enabled, loadData]);
+
+  useEffect(() => {
     const validIds = new Set(items.map((item) => item.id));
     setSelectedIds((prev) => {
       const filtered = prev.filter((id) => validIds.has(id));
@@ -190,6 +256,87 @@ export default function TracerStudyAdminTab() {
 
   const showNotice = (msg: string) => {
     void swalToast(msg, 'success');
+  };
+
+  const applyAutoVerifyPayload = (payload: {
+    config?: Partial<AutoVerifyCronState>;
+    schedulerActive?: boolean;
+    nextRunAt?: string | null;
+  }) => {
+    if (!payload.config) return;
+    setAutoVerify({
+      enabled: Boolean(payload.config.enabled),
+      intervalMinutes: Number(payload.config.intervalMinutes || 5),
+      updatedAt: payload.config.updatedAt || null,
+      updatedBy: payload.config.updatedBy || '',
+      lastRunAt: payload.config.lastRunAt || null,
+      lastVerifiedCount: Number(payload.config.lastVerifiedCount || 0),
+      totalAutoVerified: Number(payload.config.totalAutoVerified || 0),
+      lastError: String(payload.config.lastError || ''),
+      schedulerActive: Boolean(payload.schedulerActive),
+      nextRunAt: payload.nextRunAt || null,
+    });
+  };
+
+  const handleToggleAutoVerify = async () => {
+    if (togglingCron) return;
+    const nextEnabled = !autoVerify.enabled;
+    const confirmed = await swalConfirm({
+      title: nextEnabled ? 'Aktifkan Cron Auto-Verif (5 Menit)?' : 'Nonaktifkan Cron Auto-Verif?',
+      text: nextEnabled
+        ? 'Setiap 5 menit, sistem akan otomatis memverifikasi semua ajuan Tracer Study yang masuk agar langsung tayang.'
+        : 'Cron verifikasi otomatis akan dihentikan (OFF). Ajuan baru yang masuk akan tetap menunggu verifikasi manual admin.',
+      confirmText: nextEnabled ? 'Ya, Aktifkan (ON)' : 'Ya, Matikan (OFF)',
+      icon: nextEnabled ? 'question' : 'warning',
+      variant: nextEnabled ? 'success' : 'warning',
+    });
+    if (!confirmed) return;
+
+    setTogglingCron(true);
+    try {
+      const res = await fetch('/api/tracer-study/auto-verify', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        void swalError(json.error || 'Gagal mengubah status cron verifikasi');
+        return;
+      }
+      applyAutoVerifyPayload(json);
+      void swalToast(
+        nextEnabled
+          ? 'Cron Auto-Verif aktif — berjalan setiap 5 menit'
+          : 'Cron Auto-Verif dinonaktifkan (OFF)',
+        nextEnabled ? 'success' : 'info'
+      );
+    } finally {
+      setTogglingCron(false);
+    }
+  };
+
+  const handleRunAutoVerifyNow = async () => {
+    if (!autoVerify.enabled || runningCronNow) return;
+    setRunningCronNow(true);
+    try {
+      const res = await fetch('/api/tracer-study/auto-verify', { method: 'POST' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        void swalError(json.error || 'Gagal menjalankan cron verifikasi');
+        return;
+      }
+      applyAutoVerifyPayload(json);
+      await loadData({ silent: true });
+      const verifiedCount = Number(json.verifiedCount || 0);
+      if (verifiedCount > 0) {
+        void swalSuccess(`${verifiedCount} ajuan Tracer Study berhasil diverifikasi oleh cron.`);
+      } else {
+        void swalToast('Tidak ada ajuan baru yang menunggu verifikasi.', 'info');
+      }
+    } finally {
+      setRunningCronNow(false);
+    }
   };
 
   const availableYears = useMemo(() => {
@@ -763,6 +910,120 @@ export default function TracerStudyAdminTab() {
             <div className="text-[11px] font-semibold text-rose-800">Ditolak</div>
             <div className="text-xl font-extrabold text-rose-900 mt-0.5">{counts.rejected}</div>
           </button>
+        </div>
+
+        {/* Cron Verifikasi Otomatis Setiap 5 Menit */}
+        <div
+          className={`rounded-xl border p-3.5 sm:p-4 transition ${
+            autoVerify.enabled
+              ? 'border-emerald-300 bg-emerald-50/70'
+              : 'border-slate-200 bg-slate-50/80'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold border ${
+                    autoVerify.enabled
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-slate-200 text-slate-700 border-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      autoVerify.enabled ? 'bg-white animate-pulse' : 'bg-slate-500'
+                    }`}
+                  />
+                  <span>{autoVerify.enabled ? 'ON · AKTIF' : 'OFF · NONAKTIF'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#16163f]">
+                  <Clock className="w-3.5 h-3.5 text-[#058fd3]" />
+                  <span>Cron Verifikasi Otomatis (Setiap {autoVerify.intervalMinutes} Menit)</span>
+                </span>
+              </div>
+              <p className="text-[11.5px] text-slate-600">
+                {autoVerify.enabled
+                  ? 'Cron aktif: seluruh ajuan Tracer Study baru yang masuk akan otomatis diverifikasi setiap 5 menit.'
+                  : 'Cron nonaktif (OFF): verifikasi otomatis tidak berjalan sampai tombol diaktifkan oleh admin.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
+                <span>
+                  Terakhir jalan:{' '}
+                  <strong className="text-slate-700">{formatShortDateTime(autoVerify.lastRunAt)}</strong>
+                  {autoVerify.lastRunAt ? ` (${autoVerify.lastVerifiedCount} diverif)` : ''}
+                </span>
+                {autoVerify.enabled && autoVerify.nextRunAt && (
+                  <span>
+                    Jadwal berikut:{' '}
+                    <strong className="text-emerald-800">{formatShortDateTime(autoVerify.nextRunAt)}</strong>
+                  </span>
+                )}
+                <span>
+                  Total auto-verif: <strong className="text-slate-700">{autoVerify.totalAutoVerified}</strong>
+                </span>
+                {autoVerify.updatedBy && (
+                  <span>
+                    Diatur oleh: <strong className="text-slate-700">{autoVerify.updatedBy}</strong>
+                  </span>
+                )}
+              </div>
+              {autoVerify.lastError && (
+                <p className="text-[11px] font-semibold text-rose-700">
+                  Catatan error terakhir: {autoVerify.lastError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {autoVerify.enabled && (
+                <button
+                  type="button"
+                  disabled={runningCronNow || togglingCron}
+                  onClick={() => void handleRunAutoVerifyNow()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-white hover:bg-emerald-50 text-emerald-700 px-3 py-2 text-xs font-bold transition disabled:opacity-50"
+                >
+                  {runningCronNow ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span>{runningCronNow ? 'Menjalankan...' : 'Jalankan Sekarang'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoVerify.enabled}
+                disabled={togglingCron || runningCronNow}
+                onClick={() => void handleToggleAutoVerify()}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition shadow-xs disabled:opacity-50 ${
+                  autoVerify.enabled
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
+              >
+                {togglingCron ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <span
+                    className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition ${
+                      autoVerify.enabled ? 'bg-white/30 justify-end' : 'bg-white/30 justify-start'
+                    }`}
+                  >
+                    <span className="h-3 w-3 rounded-full bg-white shadow-xs" />
+                  </span>
+                )}
+                <span>
+                  {togglingCron
+                    ? 'Menyimpan...'
+                    : autoVerify.enabled
+                      ? 'Matikan Cron (OFF)'
+                      : 'Aktifkan Cron (ON)'}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Share link per tahun */}
