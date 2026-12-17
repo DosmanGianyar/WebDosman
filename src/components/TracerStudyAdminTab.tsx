@@ -491,7 +491,22 @@ export default function TracerStudyAdminTab() {
     }
   };
 
-  const handleModerate = async (item: AdminAlumniDTO, status: TracerModerationStatus) => {
+  const handleModerate = async (
+    item: AdminAlumniDTO,
+    status: TracerModerationStatus,
+    options?: { skipDuplicateConfirm?: boolean }
+  ) => {
+    if (status === 'verified' && item.duplicateWarning && !options?.skipDuplicateConfirm) {
+      const confirmed = await swalConfirm({
+        title: 'Verifikasi Manual Data Berpotensi Ganda?',
+        text: `Data "${item.fullName}" memiliki peringatan potensi ganda (${item.duplicateWarning.reasons.join(' • ')}). Jika Anda sudah memastikan ini adalah orang yang berbeda, tetap verifikasi secara manual?`,
+        confirmText: 'Ya, Tetap Verifikasi',
+        icon: 'warning',
+        variant: 'warning',
+      });
+      if (!confirmed) return;
+    }
+
     setBusyId(item.id);
     try {
       const res = await fetch(`/api/tracer-study/${item.id}`, {
@@ -989,8 +1004,8 @@ export default function TracerStudyAdminTab() {
               </div>
               <p className="text-[11.5px] text-slate-600">
                 {autoVerify.enabled
-                  ? 'Cron aktif: seluruh ajuan Tracer Study baru yang masuk akan otomatis diverifikasi setiap 5 menit.'
-                  : 'Cron nonaktif (OFF): verifikasi otomatis tidak berjalan sampai tombol diaktifkan oleh admin.'}
+                  ? 'Cron aktif: seluruh ajuan Tracer Study baru yang masuk akan otomatis diverifikasi setiap 5 menit. Data yang terindikasi potensi ganda tidak ditolak maupun dihapus oleh cron — data tetap dibiarkan Menunggu Verifikasi hingga dicek & diverifikasi manual oleh Admin.'
+                  : 'Cron nonaktif (OFF): verifikasi otomatis tidak berjalan sampai tombol diaktifkan oleh admin. Data berpotensi ganda tetap dibiarkan Menunggu Verifikasi untuk dicek manual Admin.'}
               </p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
                 <span>
@@ -2701,7 +2716,7 @@ export default function TracerStudyAdminTab() {
                           type="button"
                           disabled={entryBusy}
                           onClick={async () => {
-                            await handleModerate(entry, 'verified');
+                            await handleModerate(entry, 'verified', { skipDuplicateConfirm: true });
                             setCompareTarget(null);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 font-bold disabled:opacity-50"

@@ -191,7 +191,7 @@ export function findDuplicateMatch(
     (row) => row.status !== 'rejected' && (options?.excludeId === undefined || row.id !== options.excludeId)
   );
 
-  // Lapis 1 (Hard block): cocok persis pada kunci unik aktif
+  // Lapis 1 (Hard block): cocok persis pada kunci identitas pribadi (WA / NISN / Email)
   for (const row of activeRows) {
     const matched = {
       id: row.id ?? 0,
@@ -223,21 +223,29 @@ export function findDuplicateMatch(
         matched,
       };
     }
-    if (
-      candName &&
-      row.graduationYear === candidate.graduationYear &&
-      canonicalizeName(row.fullName) === candName
-    ) {
-      return {
-        kind: 'hard',
-        field: 'name_year',
-        reason: `Nama alumni pada Lulusan ${candidate.graduationYear} sudah terdaftar.`,
-        matched,
-      };
+  }
+
+  // Lapis 2 (Soft warning): nama sama persis atau mirip pada tahun lulus yang sama (namun kontak berbeda)
+  // Tetap diizinkan masuk sebagai 'pending' agar tidak menolak 2 orang berbeda dengan nama sama,
+  // dan dilewati oleh Cron Auto-Verify agar dicek & diverifikasi manual oleh Admin.
+  if (candName) {
+    for (const row of activeRows) {
+      if (row.graduationYear === candidate.graduationYear && canonicalizeName(row.fullName) === candName) {
+        return {
+          kind: 'soft',
+          field: 'name_year',
+          similarity: 1,
+          reason: `Nama sama persis dengan ${row.fullName} (Lulusan ${row.graduationYear}), namun kontak berbeda — perlu cek manual Admin.`,
+          matched: {
+            id: row.id ?? 0,
+            fullName: row.fullName,
+            graduationYear: row.graduationYear,
+          },
+        };
+      }
     }
   }
 
-  // Lapis 2 (Soft warning): nama sangat mirip pada tahun lulus yang sama (beda WA/NISN)
   if (candName.length >= 5) {
     let bestRow: DuplicateCandidateLike | null = null;
     let bestSim = 0;
@@ -258,7 +266,7 @@ export function findDuplicateMatch(
         kind: 'soft',
         field: 'name_similar',
         similarity: bestSim,
-        reason: `Nama mirip ${Math.round(bestSim * 100)}% dengan ${bestRow.fullName} (Lulusan ${bestRow.graduationYear}).`,
+        reason: `Nama mirip ${Math.round(bestSim * 100)}% dengan ${bestRow.fullName} (Lulusan ${bestRow.graduationYear}) — perlu cek manual Admin.`,
         matched: {
           id: bestRow.id ?? 0,
           fullName: bestRow.fullName,
