@@ -216,7 +216,24 @@ function formatStudentList(students?: SimakAchievementStudent[]): string {
   return formatted.join(', ');
 }
 
-function buildAchievementArticle(item: SimakAchievementItem): {
+function extractExistingNotesHtml(existingContent: string): string {
+  if (!existingContent) return '';
+  const match = existingContent.match(
+    /<h3>\s*Detail Prestasi\s*<\/h3>\s*<ul>[\s\S]*?<\/ul>([\s\S]*)/i
+  );
+  if (!match) return '';
+  return match[1]
+    .replace(
+      /<p>\s*Capaian ini merupakan bagian dari dokumentasi prestasi terverifikasi[\s\S]*?<\/p>\s*$/i,
+      ''
+    )
+    .trim();
+}
+
+function buildAchievementArticle(
+  item: SimakAchievementItem,
+  preservedNotesHtml = ''
+): {
   title: string;
   excerpt: string;
   content: string;
@@ -275,7 +292,9 @@ function buildAchievementArticle(item: SimakAchievementItem): {
         .filter(Boolean)
         .map((line) => `<p>${escapeHtml(line)}</p>`)
         .join('\n')}`
-    : '';
+    : preservedNotesHtml
+      ? `\n${preservedNotesHtml}`
+      : '';
 
   const closingParagraph =
     '\n<p>Capaian ini merupakan bagian dari dokumentasi prestasi terverifikasi siswa SMA Negeri 1 Gianyar.</p>';
@@ -431,7 +450,15 @@ export async function POST(req: Request) {
           }
         }
 
-        const article = buildAchievementArticle(item);
+        const simDescription = String(item.description || '').trim();
+        const existingContent = existing?.content || '';
+        const usesStandardTemplate =
+          !existingContent || /<h3>\s*Detail Prestasi\s*<\/h3>/i.test(existingContent);
+        const preservedNotesHtml =
+          !simDescription && existingContent ? extractExistingNotesHtml(existingContent) : '';
+        const article = buildAchievementArticle(item, preservedNotesHtml);
+        const finalContent =
+          existing && !usesStandardTemplate && !simDescription ? existingContent : article.content;
         const isCurated = Boolean(item.is_curated || item.curation_status === 'curated');
         const parsedDate = parseEventDateInput(item.achievement_date);
         const eventStartIso = parsedDate ? parsedDate.toISOString() : null;
@@ -440,7 +467,7 @@ export async function POST(req: Request) {
         if (existing) {
           existing.title = article.title;
           existing.excerpt = article.excerpt;
-          existing.content = article.content;
+          existing.content = finalContent;
           existing.category = 'Prestasi';
           existing.coverImage = nextCover;
           existing.status = 'published';
@@ -554,7 +581,15 @@ export async function POST(req: Request) {
         }
       }
 
-      const article = buildAchievementArticle(item);
+      const simDescription = String(item.description || '').trim();
+      const existingContent = existing?.content || '';
+      const usesStandardTemplate =
+        !existingContent || /<h3>\s*Detail Prestasi\s*<\/h3>/i.test(existingContent);
+      const preservedNotesHtml =
+        !simDescription && existingContent ? extractExistingNotesHtml(existingContent) : '';
+      const article = buildAchievementArticle(item, preservedNotesHtml);
+      const finalContent =
+        existing && !usesStandardTemplate && !simDescription ? existingContent : article.content;
       const isCurated = Boolean(item.is_curated || item.curation_status === 'curated');
       const parsedDate = parseEventDateInput(item.achievement_date);
       const publishedAt = parsedDate || existing?.publishedAt || syncedAt;
@@ -568,7 +603,7 @@ export async function POST(req: Request) {
         const unchanged =
           existing.title === article.title &&
           existing.excerpt === article.excerpt &&
-          existing.content === article.content &&
+          existing.content === finalContent &&
           existing.category === 'Prestasi' &&
           existing.coverImage === nextCover &&
           existing.unit === article.unit &&
@@ -584,7 +619,7 @@ export async function POST(req: Request) {
             data: {
               title: article.title,
               excerpt: article.excerpt,
-              content: article.content,
+              content: finalContent,
               category: 'Prestasi',
               coverImage: nextCover,
               status: preservedStatus,
