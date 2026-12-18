@@ -29,6 +29,7 @@ import InstagramEmbedList from '@/components/InstagramEmbedList';
 import PostSocialLinksBox from '@/components/PostSocialLinksBox';
 import PostSocialLinksEditor from '@/components/PostSocialLinksEditor';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
+import StudentContentSopBanner from '@/components/StudentContentSopBanner';
 import {
   parsePostSocialLinks,
   sanitizePostSocialLinks,
@@ -665,6 +666,8 @@ export default function ContentEditorClient({
           </div>
         </section>
 
+        {adminRole === 'kontributor_siswa' && <StudentContentSopBanner />}
+
         {recoveryDraft && (
           <section className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-amber-950">
@@ -722,7 +725,11 @@ export default function ContentEditorClient({
                     onChange={(event) => setTitle(event.target.value)}
                     maxLength={180}
                     required
-                    placeholder="Contoh: Siswa SMAN 1 Gianyar Raih Prestasi..."
+                    placeholder={
+                      adminRole === 'kontributor_siswa'
+                        ? 'Contoh: Latihan Gabungan Ekstrakurikuler ... / Kegiatan OSIS ...'
+                        : 'Contoh: Siswa SMAN 1 Gianyar Raih Prestasi...'
+                    }
                     className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base font-semibold text-[#061A2E] outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
                   />
                   <div className="mt-1 text-right text-[11px] text-slate-400">{title.length}/180</div>

@@ -49,6 +49,7 @@ import AdminGalleryFoldersList from '@/components/AdminGalleryFoldersList';
 import GalleryEditModal from '@/components/GalleryEditModal';
 import ImageCropRotateModal, { type CropAspectPreset } from '@/components/ImageCropRotateModal';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
+import StudentContentSopBanner from '@/components/StudentContentSopBanner';
 import StudentArticleReviewPanel from '@/components/StudentArticleReviewPanel';
 import OrgStructureAdminTab from '@/components/OrgStructureAdminTab';
 import NavPagesAdminTab from '@/components/NavPagesAdminTab';
@@ -1612,14 +1613,7 @@ export default function AdminDashboardClient({
       </header>
 
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
-        {isStudent && (
-          <div className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 text-xs sm:text-sm text-sky-900 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-[#058fd3] shrink-0 mt-0.5" />
-            <div>
-              <strong>Alur Publikasi Kontributor Siswa:</strong> Setiap berita dan foto dokumentasi yang Anda kirim akan berstatus <strong>Menunggu Persetujuan Pembina / Admin Guru</strong> terlebih dahulu. Foto yang diunggah akan otomatis dikompresi ke format WebP ringan.
-            </div>
-          </div>
-        )}
+        {isStudent && <StudentContentSopBanner />}
 
         {isPembina && (
           <div className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3.5 text-xs sm:text-sm text-sky-900 space-y-2.5">
@@ -2071,6 +2065,8 @@ export default function AdminDashboardClient({
                   )}
                 </div>
               </div>
+
+              {isStudent && !isAchievementTab && <StudentContentSopBanner compact />}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
