@@ -24,7 +24,10 @@ export async function PATCH(
 
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const nextStatus = String(body.status || '').trim().toLowerCase() === 'resolved' ? 'resolved' : 'open';
+    const rawStatus = String(body.status || '').trim().toLowerCase();
+    const nextStatus =
+      rawStatus === 'resolved' || rawStatus === 'code_sent' ? rawStatus : 'open';
+    const isHandled = nextStatus === 'code_sent' || nextStatus === 'resolved';
 
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
@@ -35,8 +38,8 @@ export async function PATCH(
       list[idx] = {
         ...list[idx],
         status: nextStatus,
-        resolvedBy: nextStatus === 'resolved' ? admin.name || admin.username : '',
-        resolvedAt: nextStatus === 'resolved' ? now : null,
+        resolvedBy: isHandled ? admin.name || admin.username : '',
+        resolvedAt: isHandled ? now : null,
         updatedAt: now,
       };
       store.alumniHelpRequests = list;
@@ -48,8 +51,8 @@ export async function PATCH(
       where: { id: numId },
       data: {
         status: nextStatus,
-        resolvedBy: nextStatus === 'resolved' ? admin.name || admin.username : '',
-        resolvedAt: nextStatus === 'resolved' ? new Date() : null,
+        resolvedBy: isHandled ? admin.name || admin.username : '',
+        resolvedAt: isHandled ? new Date() : null,
       },
     });
 

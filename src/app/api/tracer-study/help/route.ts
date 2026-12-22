@@ -8,6 +8,12 @@ import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
 
 const VALID_REQUEST_TYPES = new Set(['lupa_kode', 'koreksi_data', 'lainnya']);
 
+function getHelpStatusPriority(status: string): number {
+  if (status === 'open') return 0;
+  if (status === 'code_sent') return 1;
+  return 2;
+}
+
 function normalizeRequestType(raw: unknown): string {
   const val = String(raw || '').trim().toLowerCase();
   return VALID_REQUEST_TYPES.has(val) ? val : 'lupa_kode';
@@ -29,7 +35,9 @@ export async function GET() {
     if (isLocalFallbackMode()) {
       const store = readLocalStore();
       const helpList = [...(store.alumniHelpRequests || [])].sort((a, b) => {
-        if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
+        const pa = getHelpStatusPriority(a.status);
+        const pb = getHelpStatusPriority(b.status);
+        if (pa !== pb) return pa - pb;
         return b.id - a.id;
       });
       const alumniMap = new Map((store.alumniTracers || []).map((a) => [a.id, a]));
@@ -60,9 +68,11 @@ export async function GET() {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // Urutkan 'open' selalu di atas
+    // Urutkan prioritas: 'open' -> 'code_sent' -> 'resolved', terbaru di atas
     rows.sort((a, b) => {
-      if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
+      const pa = getHelpStatusPriority(a.status);
+      const pb = getHelpStatusPriority(b.status);
+      if (pa !== pb) return pa - pb;
       return b.createdAt.getTime() - a.createdAt.getTime();
     });
 
