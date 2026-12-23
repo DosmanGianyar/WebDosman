@@ -25,8 +25,10 @@ export async function PATCH(
       branch: { select: { code: true } },
       event: {
         select: {
+          id: true,
           year: true,
           slug: true,
+          certificateDownloadEnabled: true,
           certificateTemplates: { orderBy: [{ isDefault: 'desc' }, { id: 'asc' }] },
         },
       },
@@ -110,6 +112,14 @@ export async function PATCH(
       where: { id },
       data,
     });
+
+    // Jika panitia menerbitkan sertifikat peserta, otomatis buka akses unduh E-Sertifikat publik
+    if (body.certificateIssued === true && !existing.event.certificateDownloadEnabled) {
+      await prisma.competitionEvent.update({
+        where: { id: existing.event.id },
+        data: { certificateDownloadEnabled: true },
+      });
+    }
 
     // Sinkronkan status penerbitan sertifikat untuk seluruh anggota tim jika beregu
     if (typeof body.certificateIssued === 'boolean' && existing.members.length > 0) {

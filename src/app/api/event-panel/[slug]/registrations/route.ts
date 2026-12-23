@@ -195,10 +195,18 @@ export async function POST(
       }
     }
 
+    if (issuedRegs > 0 && !event.certificateDownloadEnabled) {
+      await prisma.competitionEvent.update({
+        where: { id: event.id },
+        data: { certificateDownloadEnabled: true },
+      });
+    }
+
     return NextResponse.json({
       ok: true,
       issuedRegistrations: issuedRegs,
       issuedMembers,
+      certificateDownloadEnabled: issuedRegs > 0 ? true : event.certificateDownloadEnabled,
     });
   } catch (err) {
     console.error('Bulk issue certificates error:', err);

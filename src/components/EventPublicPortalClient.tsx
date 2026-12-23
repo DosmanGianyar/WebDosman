@@ -86,6 +86,7 @@ interface LookupItem {
   feeAmount: number;
   reviewNote: string;
   awardLabel: string;
+  certificateIssued?: boolean;
   certificateAvailable: boolean;
   certificateNumber: string;
   proofDownloadUrl: string | null;
@@ -1557,19 +1558,26 @@ export default function EventPublicPortalClient({
                       </div>
 
                       <div className="flex flex-col items-end gap-1">
-                        {item.status === 'verified' ? (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Terverifikasi
-                          </span>
-                        ) : item.status === 'rejected' ? (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                            <XCircle className="w-3.5 h-3.5" /> Ditolak
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                            <Clock className="w-3.5 h-3.5" /> Menunggu Verifikasi Panitia
-                          </span>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {item.feeAmount > 0 && item.paymentStatus === 'verified' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-900">
+                              <CreditCard className="w-3.5 h-3.5" /> Pembayaran Lunas
+                            </span>
+                          )}
+                          {item.status === 'verified' ? (
+                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Terverifikasi
+                            </span>
+                          ) : item.status === 'rejected' ? (
+                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                              <XCircle className="w-3.5 h-3.5" /> Ditolak
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                              <Clock className="w-3.5 h-3.5" /> Menunggu Verifikasi Panitia
+                            </span>
+                          )}
+                        </div>
                         <span className="text-xs text-slate-600">
                           Predikat: <strong>{item.awardLabel}</strong>
                         </span>
@@ -1659,7 +1667,10 @@ export default function EventPublicPortalClient({
                         </a>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-200/70 text-slate-600 text-xs font-semibold">
-                          <Award className="w-4 h-4" /> E-Sertifikat belum tersedia
+                          <Award className="w-4 h-4" />{' '}
+                          {item.certificateIssued
+                            ? 'E-Sertifikat terbit (menunggu unduhan dibuka panitia)'
+                            : 'E-Sertifikat belum tersedia'}
                         </span>
                       )}
                     </div>

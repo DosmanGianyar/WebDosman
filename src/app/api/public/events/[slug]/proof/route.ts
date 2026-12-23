@@ -46,15 +46,18 @@ export async function GET(
     return NextResponse.json({ error: 'Bukti pendaftaran tidak ditemukan.' }, { status: 404 });
   }
 
-  // Kunci unduhan bukti pendaftaran jika cabang berbayar dan bukti bayar belum diunggah / ditolak
-  if (
-    reg.branch.feeAmount > 0 &&
-    (!reg.paymentProofUrl || reg.paymentStatus === 'unpaid' || reg.paymentStatus === 'rejected')
-  ) {
+  // Kunci unduhan bukti pendaftaran jika cabang berbayar dan belum lunas serta belum unggah bukti bayar valid
+  const canDownloadProof =
+    reg.branch.feeAmount <= 0 ||
+    reg.paymentStatus === 'verified' ||
+    (Boolean(reg.paymentProofUrl) &&
+      reg.paymentStatus !== 'unpaid' &&
+      reg.paymentStatus !== 'rejected');
+  if (!canDownloadProof) {
     return NextResponse.json(
       {
         error:
-          'Bukti pendaftaran baru dapat diunduh setelah Anda mengunggah bukti pembayaran yang valid.',
+          'Bukti pendaftaran baru dapat diunduh setelah pembayaran diverifikasi panitia atau bukti pembayaran diunggah.',
       },
       { status: 403 }
     );

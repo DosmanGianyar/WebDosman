@@ -63,6 +63,7 @@ export async function POST(
       paymentStatus: string;
     }) =>
       r.branch.feeAmount <= 0 ||
+      r.paymentStatus === 'verified' ||
       (Boolean(r.paymentProofUrl) &&
         r.paymentStatus !== 'unpaid' &&
         r.paymentStatus !== 'rejected');
@@ -86,6 +87,7 @@ export async function POST(
           feeAmount: r.branch.feeAmount,
           reviewNote: r.reviewNote,
           awardLabel: r.awardLabel,
+          certificateIssued: Boolean(r.certificateIssued),
           certificateAvailable: Boolean(event.certificateDownloadEnabled && r.certificateIssued),
           certificateNumber: r.certificateIssued ? r.certificateNumber : '',
           proofDownloadUrl: allowProof
@@ -119,6 +121,7 @@ export async function POST(
           feeAmount: r.branch.feeAmount,
           reviewNote: r.reviewNote,
           awardLabel: r.awardLabel,
+          certificateIssued: Boolean(m.certificateIssued),
           certificateAvailable: canDownloadCert,
           certificateNumber: m.certificateIssued ? m.certificateNumber : '',
           proofDownloadUrl: allowProof
