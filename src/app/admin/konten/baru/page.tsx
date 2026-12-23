@@ -5,6 +5,8 @@ import {
   canManageUnit,
   canModerateItem,
   getAdminSession,
+  getDefaultDashboardPath,
+  isEventAdmin,
   isScopedPembina,
   normalizeRole,
 } from '@/lib/auth';
@@ -22,6 +24,7 @@ export default async function NewContentPage({
   if (!session) redirect('/login');
 
   const role = normalizeRole(session.role);
+  if (isEventAdmin(role)) redirect(getDefaultDashboardPath(session));
   const { edit, kategori } = await searchParams;
   if (!canApproveContent(role)) {
     const qs = new URLSearchParams();

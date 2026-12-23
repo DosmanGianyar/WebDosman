@@ -45,7 +45,9 @@ export async function GET() {
   }
 
   const rows = await prisma.adminUser.findMany({
-    ...(scopedPembina ? { where: { role: 'kontributor_siswa' } } : {}),
+    where: scopedPembina
+      ? { role: 'kontributor_siswa' }
+      : { role: { not: 'admin_kegiatan' } },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -95,6 +97,12 @@ export async function POST(req: Request) {
     const password = String(body.password || '');
     const unit = String(body.unit || '').trim();
     const requestedRole = normalizeRole(String(body.role || 'kontributor_siswa'));
+    if (requestedRole === 'admin_kegiatan') {
+      return NextResponse.json(
+        { error: 'Akun Admin Kegiatan dibuat melalui menu Kegiatan & Lomba agar terikat ke kegiatan tertentu.' },
+        { status: 400 }
+      );
+    }
 
     if (!username || username.length < 3 || !name || password.length < 6) {
       return NextResponse.json(

@@ -1,6 +1,13 @@
 import { notFound, redirect } from 'next/navigation';
 import ContentEditorClient from '@/components/ContentEditorClient';
-import { canApproveContent, canManageUnit, getAdminSession, normalizeRole } from '@/lib/auth';
+import {
+  canApproveContent,
+  canManageUnit,
+  getAdminSession,
+  getDefaultDashboardPath,
+  isEventAdmin,
+  normalizeRole,
+} from '@/lib/auth';
 import { getPosts, getSiteSettings, type PostDTO } from '@/lib/data';
 import { POST_CATEGORIES_SETTING_KEY, parsePostCategories } from '@/lib/categories';
 
@@ -15,6 +22,7 @@ export default async function KontributorNewContentPage({
   if (!session) redirect('/login');
 
   const role = normalizeRole(session.role);
+  if (isEventAdmin(role)) redirect(getDefaultDashboardPath(session));
   const { edit, kategori } = await searchParams;
   if (canApproveContent(role)) {
     const qs = new URLSearchParams();

@@ -18,6 +18,8 @@ export interface LocalUserRecord {
   externalId: string;
   externalRole: string;
   lastSyncedAt: string;
+  managedEventId?: number | null;
+  managedEventSlug?: string;
 }
 
 export interface LocalPostRecord {

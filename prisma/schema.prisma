@@ -21,9 +21,12 @@ model AdminUser {
   externalId     String?   @default("")
   externalRole   String?       @default("")
   lastSyncedAt   DateTime?
+  managedEventId Int?
+  managedEvent   CompetitionEvent? @relation(fields: [managedEventId], references: [id], onDelete: SetNull)
   sessions       UserSession[]
 
   @@index([externalSource, externalId])
+  @@index([managedEventId])
 }
 
 model UserSession {
@@ -262,4 +265,149 @@ model AlumniHelpRequest {
 
   @@index([status, createdAt])
   @@index([graduationYear, fullName])
+}
+
+model CompetitionEvent {
+  id                         Int       @id @default(autoincrement())
+  slug                       String    @unique @db.VarChar(80)
+  name                       String    @db.VarChar(191)
+  tagline                    String    @default("") @db.VarChar(255)
+  description                String    @default("") @db.LongText
+  year                       Int       @default(2026)
+  bannerUrl                  String    @default("") @db.VarChar(500)
+  logoUrl                    String    @default("") @db.VarChar(500)
+  guidebookUrl               String    @default("") @db.VarChar(500)
+  isActive                   Boolean   @default(true)
+  registrationOpen           Boolean   @default(false)
+  registrationStart          DateTime?
+  registrationEnd            DateTime?
+  allowMultiBranchPerNisn    Boolean   @default(false)
+  requireParticipantPhoto    Boolean   @default(true)
+  certificateDownloadEnabled Boolean   @default(false)
+  formSchemaJson             String    @default("[]") @db.LongText
+  paymentConfigJson          String    @default("{}") @db.LongText
+  contactInfoJson            String    @default("{}") @db.Text
+  settingsJson               String    @default("{}") @db.LongText
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  managers             AdminUser[]
+  branches             CompetitionBranch[]
+  registrations        CompetitionRegistration[]
+  teamMembers          CompetitionTeamMember[]
+  certificateTemplates CertificateTemplate[]
+
+  @@index([isActive, year])
+}
+
+model CompetitionBranch {
+  id              Int      @id @default(autoincrement())
+  eventId         Int
+  code            String   @db.VarChar(32)
+  name            String   @db.VarChar(191)
+  level           String   @default("SMP/MTs") @db.VarChar(64)
+  participantType String   @default("individu") @db.VarChar(20) // "individu" | "tim"
+  teamMinSize     Int      @default(1)
+  teamMaxSize     Int      @default(1)
+  quota           Int?
+  feeAmount       Int      @default(0)
+  description     String   @default("") @db.Text
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  event         CompetitionEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrations CompetitionRegistration[]
+  teamMembers   CompetitionTeamMember[]
+
+  @@unique([eventId, code])
+  @@index([eventId, isActive, sortOrder])
+}
+
+model CompetitionRegistration {
+  id                    Int       @id @default(autoincrement())
+  eventId               Int
+  branchId              Int
+  nisn                  String    @db.VarChar(20)
+  registrationNo        String    @unique @db.VarChar(64)
+  teamName              String    @default("") @db.VarChar(191)
+  fullName              String    @db.VarChar(191)
+  schoolName            String    @default("") @db.VarChar(191)
+  gradeLevel            String    @default("") @db.VarChar(64)
+  phone                 String    @default("") @db.VarChar(64)
+  email                 String    @default("") @db.VarChar(191)
+  photoUrl              String    @default("") @db.VarChar(500)
+  paymentProofUrl       String    @default("") @db.VarChar(500)
+  paymentStatus         String    @default("free") @db.VarChar(24) // "free" | "pending" | "verified" | "rejected"
+  answersJson           String    @default("{}") @db.LongText
+  status                String    @default("pending") @db.VarChar(24) // "pending" | "verified" | "rejected"
+  reviewNote            String    @default("") @db.Text
+  reviewedBy            String    @default("") @db.VarChar(120)
+  reviewedAt            DateTime?
+  awardLabel            String    @default("Peserta") @db.VarChar(120)
+  certificateNumber     String    @default("") @db.VarChar(120)
+  certificateCode       String?   @unique @db.VarChar(64)
+  certificateIssued     Boolean   @default(false)
+  certificateIssuedAt   DateTime?
+  certificateTemplateId Int?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  event               CompetitionEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  branch              CompetitionBranch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  certificateTemplate CertificateTemplate?    @relation(fields: [certificateTemplateId], references: [id], onDelete: SetNull)
+  members             CompetitionTeamMember[]
+
+  @@unique([eventId, branchId, nisn])
+  @@index([eventId, nisn])
+  @@index([eventId, status, createdAt])
+  @@index([branchId, status])
+}
+
+model CompetitionTeamMember {
+  id                  Int       @id @default(autoincrement())
+  eventId             Int
+  branchId            Int
+  registrationId      Int
+  nisn                String    @db.VarChar(20)
+  fullName            String    @db.VarChar(191)
+  gradeLevel          String    @default("") @db.VarChar(64)
+  photoUrl            String    @default("") @db.VarChar(500)
+  memberOrder         Int       @default(2)
+  certificateNumber   String    @default("") @db.VarChar(120)
+  certificateCode     String?   @unique @db.VarChar(64)
+  certificateIssued   Boolean   @default(false)
+  certificateIssuedAt DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  event        CompetitionEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  branch       CompetitionBranch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  registration CompetitionRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, branchId, nisn])
+  @@index([eventId, nisn])
+  @@index([registrationId, memberOrder])
+}
+
+model CertificateTemplate {
+  id               Int      @id @default(autoincrement())
+  eventId          Int
+  name             String   @db.VarChar(191)
+  targetType       String   @default("all") @db.VarChar(24) // "all" | "peserta" | "juara"
+  backgroundUrl    String   @default("") @db.VarChar(500)
+  pageSize         String   @default("A4") @db.VarChar(24)
+  orientation      String   @default("landscape") @db.VarChar(24)
+  layoutConfigJson String   @default("{}") @db.LongText
+  numberPrefix     String   @default("CERT") @db.VarChar(80)
+  issueDateText    String   @default("") @db.VarChar(120)
+  isDefault        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  event         CompetitionEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrations CompetitionRegistration[]
+
+  @@index([eventId, isDefault])
 }

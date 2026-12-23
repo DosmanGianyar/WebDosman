@@ -8,7 +8,11 @@ import {
   normalizePostCategory,
 } from '@/lib/categories';
 
-export type UserRole = 'superadmin' | 'admin_guru' | 'kontributor_siswa';
+export type UserRole =
+  | 'superadmin'
+  | 'admin_guru'
+  | 'kontributor_siswa'
+  | 'admin_kegiatan';
 
 const GLOBAL_ADMIN_UNITS = new Set([
   'guru moderator',
@@ -25,7 +29,24 @@ const GLOBAL_ADMIN_UNITS = new Set([
 export function normalizeRole(role?: string | null): UserRole {
   if (role === 'superadmin') return 'superadmin';
   if (role === 'kontributor_siswa') return 'kontributor_siswa';
+  if (role === 'admin_kegiatan') return 'admin_kegiatan';
   return 'admin_guru';
+}
+
+export function isEventAdmin(role?: string | null): boolean {
+  return normalizeRole(role) === 'admin_kegiatan';
+}
+
+export function getDefaultDashboardPath(session: {
+  role?: string | null;
+  managedEventSlug?: string | null;
+}): string {
+  const role = normalizeRole(session.role);
+  if (role === 'admin_kegiatan') {
+    const slug = String(session.managedEventSlug || '').trim();
+    return slug ? `/panel-kegiatan/${encodeURIComponent(slug)}` : '/login';
+  }
+  return role === 'kontributor_siswa' ? '/kontributor' : '/admin';
 }
 
 export function canApproveContent(role?: string | null): boolean {

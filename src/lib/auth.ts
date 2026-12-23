@@ -11,7 +11,9 @@ import {
   canManageGlobalAdmin,
   canModerateAllContent,
   canModerateScopedItem,
+  getDefaultDashboardPath,
   isArticleAdmin,
+  isEventAdmin,
   isOsisUnit,
   isScopedPembina,
   isSuperAdmin,
@@ -28,7 +30,9 @@ export {
   canManageGlobalAdmin,
   canModerateAllContent,
   canModerateScopedItem,
+  getDefaultDashboardPath,
   isArticleAdmin,
+  isEventAdmin,
   isOsisUnit,
   isScopedPembina,
   isSuperAdmin,
@@ -52,6 +56,8 @@ export interface SessionPayload {
   unit?: string;
   externalRole?: string;
   externalSource?: string;
+  managedEventId?: number | null;
+  managedEventSlug?: string;
   exp: number;
   sessionId?: string;
 }
@@ -228,6 +234,8 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
         unit: user.unit || '',
         externalRole: user.externalRole || '',
         externalSource: user.externalSource || '',
+        managedEventId: user.managedEventId ?? null,
+        managedEventSlug: user.managedEventSlug || '',
         exp: Math.floor(expMs / 1000),
         sessionId: record.id,
       };
@@ -246,6 +254,14 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
             externalRole: true,
             externalSource: true,
             isActive: true,
+            managedEventId: true,
+            managedEvent: {
+              select: {
+                id: true,
+                slug: true,
+                isActive: true,
+              },
+            },
           },
         },
       },
@@ -283,6 +299,8 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
       unit: record.user.unit || '',
       externalRole: record.user.externalRole || '',
       externalSource: record.user.externalSource || '',
+      managedEventId: record.user.managedEventId ?? null,
+      managedEventSlug: record.user.managedEvent?.slug || '',
       exp: Math.floor(record.expiresAt.getTime() / 1000),
       sessionId: record.id,
     };
@@ -291,10 +309,69 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
   }
 }
 
+/**
+ * Guard untuk seluruh API CMS Web (/admin & /kontributor).
+ * Secara eksplisit menolak role `admin_kegiatan` agar pengelola perlombaan
+ * 100% terisolasi dan tidak dapat mengakses endpoint CMS Web.
+ */
 export async function requireAdmin(): Promise<SessionPayload | null> {
   const session = await getAdminSession();
   if (!session) return null;
+  if (isEventAdmin(session.role)) return null;
   return session;
+}
+
+/**
+ * Guard khusus untuk Panel Admin Kegiatan (/panel-kegiatan/[slug] & /api/event-panel/[slug]/*).
+ * Mengizinkan:
+ * - `admin_kegiatan` HANYA untuk kegiatan yang terikat pada `managedEventId` miliknya (dan kegiatan aktif).
+ * - `superadmin` Web sebagai mode pengawas/darurat lintas kegiatan.
+ */
+export async function requireEventAdmin(slugOrEventId: string | number): Promise<{
+  session: SessionPayload;
+  event: {
+    id: number;
+    slug: string;
+    name: string;
+    isActive: boolean;
+  };
+  isSupervisorMode: boolean;
+} | null> {
+  const session = await getAdminSession();
+  if (!session) return null;
+
+  const role = normalizeRole(session.role);
+  if (role !== 'admin_kegiatan' && role !== 'superadmin') {
+    return null;
+  }
+
+  if (isLocalFallbackMode()) {
+    return null;
+  }
+
+  const event =
+    typeof slugOrEventId === 'number'
+      ? await prisma.competitionEvent.findUnique({
+          where: { id: slugOrEventId },
+          select: { id: true, slug: true, name: true, isActive: true },
+        })
+      : await prisma.competitionEvent.findUnique({
+          where: { slug: String(slugOrEventId || '').trim().toLowerCase() },
+          select: { id: true, slug: true, name: true, isActive: true },
+        });
+
+  if (!event) return null;
+
+  if (role === 'superadmin') {
+    return { session, event, isSupervisorMode: true };
+  }
+
+  if (!event.isActive) return null;
+  if (!session.managedEventId || session.managedEventId !== event.id) {
+    return null;
+  }
+
+  return { session, event, isSupervisorMode: false };
 }
 
 export async function revokeAllUserSessions(

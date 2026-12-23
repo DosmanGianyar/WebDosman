@@ -58,6 +58,7 @@ import ExtracurricularAdminTab from '@/components/ExtracurricularAdminTab';
 import StudentOrgAdminTab from '@/components/StudentOrgAdminTab';
 import ExtraOrgAdminTab from '@/components/ExtraOrgAdminTab';
 import TracerStudyAdminTab from '@/components/TracerStudyAdminTab';
+import EventsAdminTab from '@/components/EventsAdminTab';
 import SimakSyncCenterButton, { type SimakSyncCompletePayload } from '@/components/SimakSyncCenterButton';
 import { parseOrgStructure, type OrgStructureData } from '@/lib/orgStructure';
 import {
@@ -262,7 +263,7 @@ export default function AdminDashboardClient({
   const [unitFilter, setUnitFilter] = useState<string>('Semua');
 
   const [tab, setTab] = useState<
-    'moderation' | 'gallery_moderation' | 'returned' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'tracer' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
+    'moderation' | 'gallery_moderation' | 'returned' | 'posts' | 'achievements' | 'gallery' | 'pages' | 'staff' | 'ekstra' | 'struktur' | 'tracer' | 'events' | 'my_osis' | 'my_mpk' | 'my_ekstra' | 'users_guru' | 'users_siswa' | 'settings' | 'newsletter'
   >(canApprove ? 'moderation' : 'posts');
   const [postSearch, setPostSearch] = useState('');
   const [achievementSearch, setAchievementSearch] = useState('');
@@ -1292,6 +1293,9 @@ export default function AdminDashboardClient({
           { id: 'ekstra' as const, label: 'Ekstrakurikuler', icon: Tag },
           { id: 'struktur' as const, label: 'Struktur Organisasi', icon: Network },
           { id: 'tracer' as const, label: 'Tracer Study Alumni', icon: GraduationCap },
+          ...(isGlobalAdmin
+            ? [{ id: 'events' as const, label: 'Kegiatan & Lomba', icon: Trophy }]
+            : []),
         ],
       },
       ...(isGlobalAdmin
@@ -1395,7 +1399,7 @@ export default function AdminDashboardClient({
     if (canCreateAchievement) ids.push('achievements');
     if (canApprove) ids.push('moderation', 'gallery_moderation', 'returned');
     if (isGlobalAdmin) {
-      ids.push('pages', 'staff', 'ekstra', 'struktur', 'tracer', 'users_guru', 'users_siswa', 'settings', 'newsletter');
+      ids.push('pages', 'staff', 'ekstra', 'struktur', 'tracer', 'events', 'users_guru', 'users_siswa', 'settings', 'newsletter');
     } else if (isArticleAdminUser) {
       ids.push('pages', 'ekstra', 'struktur', 'tracer');
     } else {
@@ -2967,6 +2971,9 @@ export default function AdminDashboardClient({
 
         {/* TAB TRACER STUDY ALUMNI (ADMIN & ADMIN ARTIKEL) */}
         {tab === 'tracer' && canEditEditorial && <TracerStudyAdminTab />}
+
+        {/* TAB KEGIATAN & LOMBA MULTI-EVENT (KHUSUS GLOBAL ADMIN / SUPERADMIN) */}
+        {tab === 'events' && isGlobalAdmin && <EventsAdminTab isSuperAdmin={isSuperAdmin} />}
 
         {/* TAB PROFIL GURU & PEGAWAI (KHUSUS SUPER ADMIN) */}
         {tab === 'staff' && isGlobalAdmin && (

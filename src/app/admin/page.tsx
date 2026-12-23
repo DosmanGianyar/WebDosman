@@ -4,6 +4,8 @@ import {
   canApproveContent,
   canManageGlobalAdmin,
   getAdminSession,
+  getDefaultDashboardPath,
+  isEventAdmin,
   isScopedPembina,
   normalizeRole,
 } from '@/lib/auth';
@@ -22,6 +24,9 @@ export default async function AdminPage() {
   }
 
   const role = normalizeRole(session.role);
+  if (isEventAdmin(role)) {
+    redirect(getDefaultDashboardPath(session));
+  }
   const canApprove = canApproveContent(role);
   if (!canApprove) {
     redirect('/kontributor');
@@ -80,7 +85,9 @@ export default async function AdminPage() {
           )
         : prisma.adminUser
             .findMany({
-              ...(scopedPembina ? { where: { role: 'kontributor_siswa' } } : {}),
+              where: scopedPembina
+                ? { role: 'kontributor_siswa' }
+                : { role: { not: 'admin_kegiatan' } },
               orderBy: { createdAt: 'desc' },
               select: {
                 id: true,

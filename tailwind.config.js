@@ -12,6 +12,12 @@ module.exports = {
         display: ['"Cinzel Variable"', 'Georgia', 'serif'],
         bali: ['"Vimala"', 'serif'],
       },
+      boxShadow: {
+        xs: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
+      },
+      backdropBlur: {
+        xs: '2px',
+      },
       colors: {
         dosman: {
           navy: '#16163f',

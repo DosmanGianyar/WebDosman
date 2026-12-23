@@ -79,7 +79,14 @@ export async function POST(req: Request) {
 
     const localUser = isLocalFallbackMode()
       ? readLocalStore().users.find((u) => u.username === username) || null
-      : await prisma.adminUser.findUnique({ where: { username } });
+      : await prisma.adminUser.findUnique({
+          where: { username },
+          include: {
+            managedEvent: {
+              select: { id: true, slug: true, name: true, isActive: true },
+            },
+          },
+        });
 
     const simakUrl = buildSimakApiUrl('/v1/integration/web-dosman/auth/verify');
     const apiKey = String(process.env.SIMAK_API_KEY || '').trim();
@@ -93,6 +100,8 @@ export async function POST(req: Request) {
       name: string;
       role: string;
       unit: string;
+      managedEventId?: number | null;
+      managedEventSlug?: string;
     } | null = null;
 
     if (shouldVerifyWithSimak) {
@@ -287,20 +296,50 @@ export async function POST(req: Request) {
         recordLoginFailure(ipAddress, username);
         return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
       }
+      if (normalizeRole(localUser.role) === 'admin_kegiatan') {
+        const managedEvent =
+          'managedEvent' in localUser ? localUser.managedEvent : null;
+        if (!managedEvent || !managedEvent.slug) {
+          recordLoginFailure(ipAddress, username);
+          return NextResponse.json(
+            { error: 'Akun panitia ini belum terhubung ke kegiatan mana pun. Hubungi Admin Web.' },
+            { status: 403 }
+          );
+        }
+        if (managedEvent.isActive === false) {
+          recordLoginFailure(ipAddress, username);
+          return NextResponse.json(
+            { error: `Kegiatan "${managedEvent.name}" sedang dinonaktifkan oleh Admin Web.` },
+            { status: 403 }
+          );
+        }
+      }
       effectiveUser = {
         id: localUser.id,
         username: localUser.username,
         name: localUser.name,
         role: localUser.role,
         unit: localUser.unit,
+        managedEventId: 'managedEventId' in localUser ? localUser.managedEventId ?? null : null,
+        managedEventSlug:
+          'managedEvent' in localUser && localUser.managedEvent
+            ? localUser.managedEvent.slug
+            : '',
       };
     }
 
     const normalizedRole = normalizeRole(effectiveUser.role);
     const unit = effectiveUser.unit || '';
+    const managedEventSlug = effectiveUser.managedEventSlug || '';
+    const redirectTo =
+      normalizedRole === 'admin_kegiatan' && managedEventSlug
+        ? `/panel-kegiatan/${encodeURIComponent(managedEventSlug)}`
+        : normalizedRole === 'kontributor_siswa'
+          ? '/kontributor'
+          : '/admin';
 
     clearLoginFailures(ipAddress, username);
-    // Satu akun = satu sesi aktif di seluruh peran (Siswa, Guru, Pembina, Admin, Super Admin)
+    // Satu akun = satu sesi aktif di seluruh peran (Siswa, Guru, Pembina, Admin, Super Admin, Admin Kegiatan)
     await revokeAllUserSessions(effectiveUser.id);
     await createUserSession(
       {
@@ -314,12 +353,15 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json({
+      redirectTo,
       user: {
         id: effectiveUser.id,
         username: effectiveUser.username,
         name: effectiveUser.name,
         role: normalizedRole,
         unit,
+        managedEventId: effectiveUser.managedEventId ?? null,
+        managedEventSlug,
       },
     });
   } catch (err) {

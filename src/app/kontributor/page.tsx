@@ -1,6 +1,12 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
-import { canApproveContent, getAdminSession, normalizeRole } from '@/lib/auth';
+import {
+  canApproveContent,
+  getAdminSession,
+  getDefaultDashboardPath,
+  isEventAdmin,
+  normalizeRole,
+} from '@/lib/auth';
 import { getGalleries, getPosts, getSiteSettings } from '@/lib/data';
 import AdminDashboardClient from '@/components/AdminDashboardClient';
 
@@ -13,6 +19,9 @@ export default async function KontributorPage() {
   }
 
   const role = normalizeRole(session.role);
+  if (isEventAdmin(role)) {
+    redirect(getDefaultDashboardPath(session));
+  }
   if (canApproveContent(role)) {
     redirect('/admin');
   }

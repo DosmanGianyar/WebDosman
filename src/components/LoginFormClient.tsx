@@ -41,7 +41,13 @@ export default function LoginFormClient() {
         setError(data.error || 'Login gagal');
       } else {
         const target =
-          data?.user?.role === 'kontributor_siswa' ? '/kontributor' : '/admin';
+          typeof data?.redirectTo === 'string' && data.redirectTo.startsWith('/')
+            ? data.redirectTo
+            : data?.user?.role === 'admin_kegiatan' && data?.user?.managedEventSlug
+              ? `/panel-kegiatan/${encodeURIComponent(data.user.managedEventSlug)}`
+              : data?.user?.role === 'kontributor_siswa'
+                ? '/kontributor'
+                : '/admin';
         router.push(target);
         router.refresh();
       }

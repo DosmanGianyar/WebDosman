@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
+  getAdminSession,
   hashPassword,
-  requireAdmin,
   revokeAllUserSessions,
   verifyPassword,
 } from '@/lib/auth';
@@ -9,7 +9,7 @@ import { isLocalFallbackMode, readLocalStore, writeLocalStore } from '@/lib/loca
 import { prisma } from '@/lib/prisma';
 
 export async function POST(req: Request) {
-  const session = await requireAdmin();
+  const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

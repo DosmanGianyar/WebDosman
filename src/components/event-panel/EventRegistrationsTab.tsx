@@ -1,0 +1,716 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Search,
+  Download,
+  Award,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Eye,
+  Trash2,
+  Loader2,
+  RefreshCw,
+  X,
+  Users,
+  FileText,
+  CreditCard,
+} from 'lucide-react';
+import { swalConfirm, swalError, swalToast } from '@/lib/swal';
+import type {
+  BranchDTO,
+  CertificateTemplateDTO,
+  EventDetailDTO,
+  RegistrationDTO,
+} from '@/components/event-panel/types';
+
+export default function EventRegistrationsTab({
+  event,
+  branches,
+  templates,
+  onCountChange,
+}: {
+  event: EventDetailDTO;
+  branches: BranchDTO[];
+  templates: CertificateTemplateDTO[];
+  onCountChange: (count: number) => void;
+}) {
+  const [rows, setRows] = useState<RegistrationDTO[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [branchFilter, setBranchFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const [issuingAll, setIssuingAll] = useState(false);
+
+  // Detail & edit modal
+  const [selected, setSelected] = useState<RegistrationDTO | null>(null);
+  const [editStatus, setEditStatus] = useState<'pending' | 'verified' | 'rejected'>('pending');
+  const [editPayStatus, setEditPayStatus] = useState<'free' | 'pending' | 'verified' | 'rejected'>('free');
+  const [editAward, setEditAward] = useState('Peserta');
+  const [editNote, setEditNote] = useState('');
+  const [editCertIssued, setEditCertIssued] = useState(false);
+  const [editTplId, setEditTplId] = useState('');
+  const [savingDetail, setSavingDetail] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (branchFilter) qs.set('branchId', branchFilter);
+      if (statusFilter) qs.set('status', statusFilter);
+      if (search.trim()) qs.set('q', search.trim());
+      const res = await fetch(
+        `/api/event-panel/${event.slug}/registrations?${qs.toString()}`,
+        { cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memuat pendaftar');
+      const list: RegistrationDTO[] = data.registrations || [];
+      setRows(list);
+      if (!branchFilter && !statusFilter && !search.trim()) {
+        onCountChange(list.length);
+      }
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal memuat pendaftar');
+    } finally {
+      setLoading(false);
+    }
+  }, [event.slug, branchFilter, statusFilter, search, onCountChange]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const openDetail = (r: RegistrationDTO) => {
+    setSelected(r);
+    setEditStatus(r.status);
+    setEditPayStatus(r.paymentStatus);
+    setEditAward(r.awardLabel || 'Peserta');
+    setEditNote(r.reviewNote || '');
+    setEditCertIssued(r.certificateIssued);
+    setEditTplId(r.certificateTemplateId ? String(r.certificateTemplateId) : '');
+  };
+
+  const handleSaveDetail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    setSavingDetail(true);
+    try {
+      const res = await fetch(
+        `/api/event-panel/${event.slug}/registrations/${selected.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: editStatus,
+            paymentStatus: editPayStatus,
+            awardLabel: editAward,
+            reviewNote: editNote,
+            certificateIssued: editCertIssued,
+            certificateTemplateId: editTplId ? Number(editTplId) : null,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menyimpan perubahan');
+      swalToast('Data peserta berhasil diperbarui');
+      setSelected(null);
+      await loadData();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal menyimpan');
+    } finally {
+      setSavingDetail(false);
+    }
+  };
+
+  const handleQuickVerify = async (r: RegistrationDTO, nextStatus: 'verified' | 'rejected') => {
+    try {
+      const res = await fetch(`/api/event-panel/${event.slug}/registrations/${r.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: nextStatus,
+          ...(r.branch.feeAmount > 0 && nextStatus === 'verified'
+            ? { paymentStatus: 'verified' }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui status');
+      swalToast(nextStatus === 'verified' ? 'Peserta diverifikasi' : 'Peserta ditolak');
+      await loadData();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal memperbarui status');
+    }
+  };
+
+  const handleDelete = async (r: RegistrationDTO) => {
+    const ok = await swalConfirm({
+      title: `Hapus data peserta "${r.fullName}" (${r.nisn})?`,
+      text: 'Data pendaftaran beserta anggota timnya akan dihapus permanen.',
+      variant: 'danger',
+      confirmText: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/event-panel/${event.slug}/registrations/${r.id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menghapus pendaftar');
+      swalToast('Pendaftar dihapus');
+      await loadData();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal menghapus');
+    }
+  };
+
+  const handleIssueAllVerified = async () => {
+    const ok = await swalConfirm({
+      title: 'Terbitkan E-Sertifikat untuk semua peserta terverifikasi?',
+      text: 'Nomor sertifikat dan kode verifikasi QR akan otomatis dibuatkan untuk seluruh peserta (termasuk setiap anggota tim) yang berstatus Terverifikasi.',
+      variant: 'success',
+      confirmText: 'Ya, Terbitkan',
+    });
+    if (!ok) return;
+    setIssuingAll(true);
+    try {
+      const res = await fetch(`/api/event-panel/${event.slug}/registrations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'issue_all_verified' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menerbitkan sertifikat');
+      swalToast(
+        `Sertifikat terbit: ${data.issuedRegistrations} peserta utama + ${data.issuedMembers} anggota tim`
+      );
+      await loadData();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal menerbitkan sertifikat');
+    } finally {
+      setIssuingAll(false);
+    }
+  };
+
+  const verifiedCount = rows.filter((r) => r.status === 'verified').length;
+  const pendingCount = rows.filter((r) => r.status === 'pending').length;
+  const certCount = rows.filter((r) => r.certificateIssued).length;
+
+  return (
+    <div className="space-y-5">
+      {/* Ringkasan Statistik */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <div className="text-xs text-slate-500 font-semibold">Total Pendaftar</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1">{rows.length}</div>
+        </div>
+        <div className="rounded-2xl bg-white border border-amber-200 p-4">
+          <div className="text-xs text-amber-700 font-semibold">Menunggu Verifikasi</div>
+          <div className="text-2xl font-extrabold text-amber-700 mt-1">{pendingCount}</div>
+        </div>
+        <div className="rounded-2xl bg-white border border-emerald-200 p-4">
+          <div className="text-xs text-emerald-700 font-semibold">Terverifikasi</div>
+          <div className="text-2xl font-extrabold text-emerald-700 mt-1">{verifiedCount}</div>
+        </div>
+        <div className="rounded-2xl bg-white border border-sky-200 p-4">
+          <div className="text-xs text-brand-blue font-semibold">Sertifikat Terbit</div>
+          <div className="text-2xl font-extrabold text-brand-blue mt-1">{certCount}</div>
+        </div>
+      </div>
+
+      {/* Filter & Aksi Massal */}
+      <div className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari NISN, nama, sekolah, tim, no peserta..."
+              className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-xs sm:text-sm"
+            />
+          </div>
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+          >
+            <option value="">Semua Cabang</option>
+            {branches.map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name} ({b.code})
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+          >
+            <option value="">Semua Status</option>
+            <option value="pending">Pending</option>
+            <option value="verified">Terverifikasi</option>
+            <option value="rejected">Ditolak</option>
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold hover:bg-slate-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Segarkan
+          </button>
+          <button
+            type="button"
+            disabled={issuingAll || verifiedCount === 0}
+            onClick={handleIssueAllVerified}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold disabled:opacity-50"
+          >
+            {issuingAll ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Award className="w-3.5 h-3.5" />
+            )}
+            Terbitkan Sertifikat Massal
+          </button>
+          <a
+            href={`/api/event-panel/${event.slug}/registrations/export`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </a>
+        </div>
+      </div>
+
+      {/* Tabel Peserta */}
+      <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center text-slate-500">
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-brand-blue" />
+            Memuat data pendaftar...
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="p-12 text-center text-sm text-slate-500">
+            Belum ada peserta yang terdaftar sesuai filter saat ini.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3">Peserta &amp; NISN</th>
+                  <th className="px-4 py-3">Cabang Lomba</th>
+                  <th className="px-4 py-3">Sekolah</th>
+                  <th className="px-4 py-3 text-center">Pembayaran</th>
+                  <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3">Predikat &amp; Sertifikat</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        {r.photoUrl ? (
+                          <img
+                            src={r.photoUrl}
+                            alt={r.fullName}
+                            className="w-10 h-12 object-cover rounded-lg border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">
+                            FOTO
+                          </div>
+                        )}
+                        <div>
+                          <div className="font-bold text-slate-900">{r.fullName}</div>
+                          <div className="text-xs font-mono text-brand-blue">NISN: {r.nisn}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {r.registrationNo}
+                          </div>
+                          {r.teamName && (
+                            <div className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                              <Users className="w-3 h-3" /> Tim: {r.teamName} (+{r.members.length}{' '}
+                              anggota)
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-800">{r.branch.name}</div>
+                      <div className="text-xs text-slate-500">
+                        {r.branch.code} • {r.branch.level}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-slate-800">{r.schoolName || '-'}</div>
+                      <div className="text-xs text-slate-500">{r.gradeLevel || '-'}</div>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {r.branch.feeAmount <= 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
+                          Gratis
+                        </span>
+                      ) : (
+                        <div className="space-y-1">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                              r.paymentStatus === 'verified'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : r.paymentStatus === 'rejected'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {r.paymentStatus === 'verified'
+                              ? 'Lunas'
+                              : r.paymentStatus === 'rejected'
+                                ? 'Ditolak'
+                                : 'Cek Bukti'}
+                          </span>
+                          {r.paymentProofUrl && (
+                            <div>
+                              <a
+                                href={r.paymentProofUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] text-brand-blue underline"
+                              >
+                                Lihat Bukti
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {r.status === 'verified' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 className="w-3 h-3" /> Terverifikasi
+                        </span>
+                      ) : r.status === 'rejected' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                          <XCircle className="w-3 h-3" /> Ditolak
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                          <Clock className="w-3 h-3" /> Pending
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-xs text-slate-800">{r.awardLabel}</div>
+                      {r.certificateIssued ? (
+                        <a
+                          href={`/api/event-panel/${event.slug}/registrations/${r.id}/certificate`}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-brand-blue hover:underline mt-0.5"
+                        >
+                          <Award className="w-3.5 h-3.5" /> Unduh PDF
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-400">Belum terbit</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        {r.status !== 'verified' && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickVerify(r, 'verified')}
+                            title="Verifikasi Cepat"
+                            className="p-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openDetail(r)}
+                          title="Detail, Nilai Juara & Sertifikat"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r)}
+                          title="Hapus"
+                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Detail & Verifikasi Peserta */}
+      {selected && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-brand-night text-white px-6 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-mono text-brand-gold-light">
+                  {selected.registrationNo} • NISN {selected.nisn}
+                </p>
+                <h3 className="text-lg font-bold">{selected.fullName}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="p-1.5 rounded-lg hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSaveDetail}
+              className="p-6 space-y-5 max-h-[80vh] overflow-y-auto"
+            >
+              {/* Foto + Info Dasar + Bukti Transfer */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  {selected.photoUrl ? (
+                    <img
+                      src={selected.photoUrl}
+                      alt={selected.fullName}
+                      className="w-28 h-36 object-cover rounded-lg border"
+                    />
+                  ) : (
+                    <div className="text-xs text-slate-400">Tanpa Pas Foto</div>
+                  )}
+                </div>
+                <div className="sm:col-span-2 space-y-1.5 text-sm">
+                  <div>
+                    <span className="text-slate-500">Cabang:</span>{' '}
+                    <strong>{selected.branch.name}</strong> ({selected.branch.level})
+                  </div>
+                  {selected.teamName && (
+                    <div>
+                      <span className="text-slate-500">Nama Tim:</span>{' '}
+                      <strong>{selected.teamName}</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-slate-500">Sekolah:</span>{' '}
+                    <strong>{selected.schoolName || '-'}</strong> ({selected.gradeLevel || '-'})
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Kontak:</span> {selected.phone || '-'} /{' '}
+                    {selected.email || '-'}
+                  </div>
+                  {selected.paymentProofUrl && (
+                    <div className="pt-1">
+                      <a
+                        href={selected.paymentProofUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold hover:bg-amber-100"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" /> Buka Bukti Transfer Pembayaran
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Anggota Tim */}
+              {selected.members.length > 0 && (
+                <div className="rounded-xl bg-indigo-50/60 border border-indigo-200 p-4 space-y-2">
+                  <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                    <Users className="w-4 h-4" /> Anggota Tim ({selected.members.length} anggota
+                    tambahan)
+                  </div>
+                  <div className="space-y-1.5">
+                    {selected.members.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 bg-white rounded-lg px-3 py-2 text-xs border border-indigo-100"
+                      >
+                        <div>
+                          <strong>{m.fullName}</strong> • NISN{' '}
+                          <span className="font-mono">{m.nisn}</span> ({m.gradeLevel || '-'})
+                        </div>
+                        {m.certificateIssued && (
+                          <a
+                            href={`/api/event-panel/${event.slug}/registrations/${selected.id}/certificate?memberId=${m.id}`}
+                            className="font-bold text-brand-blue hover:underline inline-flex items-center gap-1"
+                          >
+                            <Award className="w-3.5 h-3.5" /> Sertifikat PDF
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Jawaban Form Kustom */}
+              {event.formSchema.filter((f) => f.type !== 'section').length > 0 && (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                  <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5" /> Jawaban Form Kustom
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    {event.formSchema
+                      .filter((f) => f.type !== 'section')
+                      .map((f) => {
+                        const val = selected.answers[f.id];
+                        const str = Array.isArray(val) ? val.join(', ') : String(val || '-');
+                        return (
+                          <div key={f.id} className="bg-white rounded-lg p-2.5 border border-slate-200">
+                            <div className="text-slate-500 font-semibold">{f.label}</div>
+                            {f.type === 'file' && str.startsWith('/uploads/') ? (
+                              <a
+                                href={str}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-brand-blue font-bold underline"
+                              >
+                                Lihat Berkas Lampiran
+                              </a>
+                            ) : (
+                              <div className="text-slate-900 font-medium mt-0.5 break-words">
+                                {str}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {/* Kontrol Verifikasi, Predikat & Sertifikat */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Status Verifikasi Pendaftaran
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) =>
+                      setEditStatus(e.target.value as 'pending' | 'verified' | 'rejected')
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="pending">Pending (Menunggu)</option>
+                    <option value="verified">Terverifikasi</option>
+                    <option value="rejected">Ditolak</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Status Pembayaran
+                  </label>
+                  <select
+                    value={editPayStatus}
+                    onChange={(e) =>
+                      setEditPayStatus(
+                        e.target.value as 'free' | 'pending' | 'verified' | 'rejected'
+                      )
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="free">Gratis</option>
+                    <option value="pending">Menunggu Cek Bukti</option>
+                    <option value="verified">Lunas / Terverifikasi</option>
+                    <option value="rejected">Bukti Ditolak</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Predikat / Gelar di Sertifikat
+                  </label>
+                  <input
+                    type="text"
+                    value={editAward}
+                    onChange={(e) => setEditAward(e.target.value)}
+                    placeholder="Peserta / Finalis / Juara I / Juara II / Juara III"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Template Sertifikat
+                  </label>
+                  <select
+                    value={editTplId}
+                    onChange={(e) => setEditTplId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="">Template Default Kegiatan</option>
+                    {templates.map((t) => (
+                      <option key={t.id} value={String(t.id)}>
+                        {t.name} ({t.targetType})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Catatan Panitia (Tampil saat peserta cek status via NISN)
+                </label>
+                <textarea
+                  rows={2}
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="Contoh: Berkas lengkap, hadir 30 menit sebelum lomba / Bukti transfer buram."
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50 border border-sky-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editCertIssued}
+                  onChange={(e) => setEditCertIssued(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                <span className="text-xs font-bold text-sky-950">
+                  Terbitkan E-Sertifikat untuk peserta ini (dan seluruh anggota timnya)
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingDetail}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
+                >
+                  {savingDetail && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
