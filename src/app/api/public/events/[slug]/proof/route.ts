@@ -1,30 +1,43 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import {
-  isValidNisn,
-  normalizeNisn,
-  parseContactInfo,
-} from '@/lib/competitionEvents';
+import { parseContactInfo } from '@/lib/competitionEvents';
 import { generateRegistrationProofPdf } from '@/lib/certificatePdf';
+import { verifySignedEventToken } from '@/lib/eventSecurity';
+import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
 
 export async function GET(
   req: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const { searchParams } = new URL(req.url);
-  const nisn = normalizeNisn(searchParams.get('nisn') || '');
-  const regNo = String(searchParams.get('regNo') || '').trim();
-
-  if (!isValidNisn(nisn) || !regNo) {
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`pub-evt-proof:${cleanSlug}:${ip}`, 25, 15 * 60 * 1000);
+  if (!rl.allowed) {
     return NextResponse.json(
-      { error: 'Parameter NISN dan Nomor Pendaftaran wajib diisi.' },
-      { status: 400 }
+      { error: 'Terlalu banyak permintaan unduhan. Silakan tunggu beberapa menit.' },
+      { status: 429 }
     );
   }
 
+  const { searchParams } = new URL(req.url);
+  const token = searchParams.get('t');
+  const verified = verifySignedEventToken(token, { action: 'proof', slug: cleanSlug });
+  if (!verified) {
+    return NextResponse.json(
+      {
+        error:
+          'Tautan unduhan tidak valid atau sudah kedaluwarsa. Silakan periksa kembali lewat tab Cek Status menggunakan NISN Anda.',
+      },
+      { status: 403 }
+    );
+  }
+
+  const nisn = verified.n;
+  const regNo = verified.r;
+
   const event = await prisma.competitionEvent.findUnique({
-    where: { slug: String(slug || '').trim().toLowerCase() },
+    where: { slug: cleanSlug },
   });
   if (!event || !event.isActive) {
     return NextResponse.json({ error: 'Kegiatan tidak ditemukan.' }, { status: 404 });
@@ -32,6 +45,7 @@ export async function GET(
 
   const reg = await prisma.competitionRegistration.findFirst({
     where: {
+      id: verified.id,
       eventId: event.id,
       registrationNo: regNo,
       OR: [{ nisn }, { members: { some: { nisn } } }],
@@ -110,7 +124,9 @@ export async function GET(
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="bukti-pendaftaran-${reg.registrationNo}.pdf"`,
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'private, no-store, max-age=0',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 }

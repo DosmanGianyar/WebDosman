@@ -9,6 +9,10 @@ import {
   parseFormSchema,
   validateCustomAnswers,
 } from '@/lib/competitionEvents';
+import {
+  assertUploadedEventFileExists,
+  createSignedEventToken,
+} from '@/lib/eventSecurity';
 
 export async function POST(
   req: Request,
@@ -77,19 +81,25 @@ export async function POST(
       return NextResponse.json({ error: 'Nomor WhatsApp aktif wajib diisi.' }, { status: 400 });
     }
 
-    if (event.requireParticipantPhoto && !photoUrl.startsWith(`/uploads/events/${event.slug}/`)) {
+    if (event.requireParticipantPhoto && !photoUrl) {
       return NextResponse.json(
         { error: 'Pas foto peserta wajib diunggah.' },
         { status: 400 }
       );
     }
-    if (photoUrl && !photoUrl.startsWith(`/uploads/events/${event.slug}/`)) {
-      return NextResponse.json({ error: 'URL pas foto tidak valid.' }, { status: 400 });
+    if (photoUrl) {
+      const okPhoto = await assertUploadedEventFileExists(photoUrl, event.slug, 'photo');
+      if (!okPhoto) {
+        return NextResponse.json({ error: 'File pas foto tidak valid atau belum terunggah.' }, { status: 400 });
+      }
     }
 
     const isPaid = branch.feeAmount > 0;
-    if (paymentProofUrl && !paymentProofUrl.startsWith(`/uploads/events/${event.slug}/`)) {
-      return NextResponse.json({ error: 'URL bukti transfer tidak valid.' }, { status: 400 });
+    if (paymentProofUrl) {
+      const okPay = await assertUploadedEventFileExists(paymentProofUrl, event.slug, 'payment');
+      if (!okPay) {
+        return NextResponse.json({ error: 'File bukti transfer tidak valid atau belum terunggah.' }, { status: 400 });
+      }
     }
 
     // Validasi Tim/Beregu jika participantType === 'tim'
@@ -250,6 +260,25 @@ export async function POST(
     });
 
     const canDownloadProof = !isPaid || Boolean(created.paymentProofUrl);
+    const proofToken = canDownloadProof
+      ? createSignedEventToken({
+          action: 'proof',
+          slug: event.slug,
+          nisn: created.nisn,
+          regNo: created.registrationNo,
+          regId: created.id,
+        })
+      : null;
+    const paymentToken =
+      isPaid && !created.paymentProofUrl
+        ? createSignedEventToken({
+            action: 'payment_upload',
+            slug: event.slug,
+            nisn: created.nisn,
+            regNo: created.registrationNo,
+            regId: created.id,
+          })
+        : null;
 
     return NextResponse.json(
       {
@@ -266,8 +295,9 @@ export async function POST(
           paymentStatus: created.paymentStatus,
           hasPaymentProof: Boolean(created.paymentProofUrl),
           canDownloadProof,
-          proofDownloadUrl: canDownloadProof
-            ? `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(created.nisn)}&regNo=${encodeURIComponent(created.registrationNo)}`
+          paymentToken,
+          proofDownloadUrl: proofToken
+            ? `/api/public/events/${encodeURIComponent(event.slug)}/proof?t=${encodeURIComponent(proofToken)}`
             : null,
         },
       },

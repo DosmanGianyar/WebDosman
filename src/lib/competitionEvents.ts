@@ -597,12 +597,12 @@ export function generateRegistrationNo(eventSlug: string, branchCode: string, se
   const evPart = sanitizeEventSlug(eventSlug).replace(/-/g, '').toUpperCase().slice(0, 8) || 'EVT';
   const brPart = sanitizeBranchCode(branchCode).slice(0, 6) || 'LMB';
   const numPart = String(Math.max(1, seqHint)).padStart(3, '0');
-  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `${evPart}-${brPart}-${numPart}-${rand}`;
 }
 
 export function generateCertificateCode(): string {
-  return `CRT-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+  return `CRT-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
 }
 
 export function formatCertificateNumber(

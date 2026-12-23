@@ -83,6 +83,7 @@ interface LookupItem {
   paymentStatus: string;
   hasPaymentProof: boolean;
   canDownloadProof: boolean;
+  paymentToken?: string | null;
   feeAmount: number;
   reviewNote: string;
   awardLabel: string;
@@ -135,6 +136,7 @@ export default function EventPublicPortalClient({
     feeAmount: number;
     hasPaymentProof: boolean;
     canDownloadProof: boolean;
+    paymentToken?: string | null;
     proofDownloadUrl: string | null;
   } | null>(null);
   const [latePayUploading, setLatePayUploading] = useState<string | null>(null);
@@ -297,10 +299,17 @@ export default function EventPublicPortalClient({
 
   const handleLatePaymentProofUpload = async (
     file: File,
-    targetNisn: string,
     regNo: string,
+    paymentToken: string | null | undefined,
     onUnlocked: (proofUrl: string) => void
   ) => {
+    if (!paymentToken) {
+      const msg =
+        'Sesi unggah bukti bayar sudah kedaluwarsa. Silakan periksa kembali NISN Anda di tab Cek Status.';
+      setLookupError(msg);
+      swalWarning(msg, 'Sesi Kedaluwarsa');
+      return;
+    }
     setLatePayUploading(regNo);
     setLatePayMessage('');
     setLookupError('');
@@ -319,8 +328,8 @@ export default function EventPublicPortalClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nisn: targetNisn,
-          registrationNo: regNo,
+          paymentToken,
+          uploadToken: upData.uploadToken,
           paymentProofUrl: upData.url,
         }),
       });
@@ -612,8 +621,8 @@ export default function EventPublicPortalClient({
                           if (f) {
                             handleLatePaymentProofUpload(
                               f,
-                              successResult.nisn,
                               successResult.registrationNo,
+                              successResult.paymentToken,
                               (proofUrl) =>
                                 setSuccessResult((prev) =>
                                   prev
@@ -1641,8 +1650,8 @@ export default function EventPublicPortalClient({
                               if (f) {
                                 handleLatePaymentProofUpload(
                                   f,
-                                  item.nisn,
                                   item.registrationNo,
+                                  item.paymentToken,
                                   () => runLookup(lookupNisn)
                                 );
                               }

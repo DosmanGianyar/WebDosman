@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
 import { isRegistrationCurrentlyOpen } from '@/lib/competitionEvents';
+import { createSignedUploadToken } from '@/lib/eventSecurity';
 
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const ALL_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
@@ -89,11 +90,19 @@ export async function POST(
       outExt = '.webp';
     }
 
-    const fileName = `${kind}-${crypto.randomBytes(6).toString('hex')}${outExt}`;
+    const fileName = `${kind}-${crypto.randomBytes(12).toString('hex')}${outExt}`;
     await fs.writeFile(path.join(targetDir, fileName), outBuffer);
 
+    const fileUrl = `/uploads/events/${event.slug}/submissions/${kind}/${fileName}`;
+    const uploadToken = createSignedUploadToken({
+      slug: event.slug,
+      kind: kind as 'photo' | 'payment' | 'attachment',
+      url: fileUrl,
+    });
+
     return NextResponse.json({
-      url: `/uploads/events/${event.slug}/submissions/${kind}/${fileName}`,
+      url: fileUrl,
+      uploadToken,
       bytes: outBuffer.length,
     });
   } catch (err) {
