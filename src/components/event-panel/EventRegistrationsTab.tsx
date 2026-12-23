@@ -225,27 +225,6 @@ export default function EventRegistrationsTab({
     }
   };
 
-  const handleQuickVerify = async (r: RegistrationDTO, nextStatus: 'verified' | 'rejected') => {
-    try {
-      const res = await fetch(`/api/event-panel/${event.slug}/registrations/${r.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: nextStatus,
-          ...(r.branch.feeAmount > 0 && nextStatus === 'verified'
-            ? { paymentStatus: 'verified' }
-            : {}),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui status');
-      swalToast(nextStatus === 'verified' ? 'Peserta diverifikasi' : 'Peserta ditolak');
-      await loadData();
-    } catch (err) {
-      swalError(err instanceof Error ? err.message : 'Gagal memperbarui status');
-    }
-  };
-
   const handleDelete = async (r: RegistrationDTO) => {
     const ok = await swalConfirm({
       title: `Hapus data peserta "${r.fullName}" (${r.nisn})?`,
@@ -559,20 +538,10 @@ export default function EventRegistrationsTab({
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
-                        {r.status !== 'verified' && (
-                          <button
-                            type="button"
-                            onClick={() => handleQuickVerify(r, 'verified')}
-                            title="Verifikasi Cepat"
-                            className="p-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => openDetail(r)}
-                          title="Detail, Nilai Juara & Sertifikat"
+                          title="Detail, Verifikasi, Nilai Juara & Sertifikat"
                           className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
                         >
                           <Eye className="w-3.5 h-3.5" />
