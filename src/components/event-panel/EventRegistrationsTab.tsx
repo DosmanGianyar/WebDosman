@@ -81,6 +81,7 @@ export default function EventRegistrationsTab({
     'free' | 'unpaid' | 'pending' | 'verified' | 'rejected'
   >('free');
   const [editAward, setEditAward] = useState('Peserta');
+  const [editBirthDate, setEditBirthDate] = useState('');
   const [editNote, setEditNote] = useState('');
   const [editCertIssued, setEditCertIssued] = useState(false);
   const [editTplId, setEditTplId] = useState('');
@@ -403,6 +404,7 @@ export default function EventRegistrationsTab({
     setEditStatus(r.status);
     setEditPayStatus(r.paymentStatus);
     setEditAward(r.awardLabel || 'Peserta');
+    setEditBirthDate(r.birthDate || '');
     setEditNote(r.reviewNote || '');
     setEditCertIssued(r.certificateIssued);
     setEditTplId(r.certificateTemplateId ? String(r.certificateTemplateId) : '');
@@ -446,6 +448,7 @@ export default function EventRegistrationsTab({
             status: editStatus,
             paymentStatus: editPayStatus,
             awardLabel: editAward,
+            birthDate: editBirthDate || undefined,
             reviewNote: editNote,
             certificateIssued: editCertIssued,
             certificateTemplateId: editTplId ? Number(editTplId) : null,
@@ -935,6 +938,10 @@ export default function EventRegistrationsTab({
                     <strong>{selected.schoolName || '-'}</strong> ({selected.gradeLevel || '-'})
                   </div>
                   <div>
+                    <span className="text-slate-500">Tanggal Lahir:</span>{' '}
+                    <strong className="font-mono">{selected.birthDate || 'Belum diisi'}</strong>
+                  </div>
+                  <div>
                     <span className="text-slate-500">Kontak:</span> {selected.phone || '-'} /{' '}
                     {selected.email || '-'}
                   </div>
@@ -1118,6 +1125,18 @@ export default function EventRegistrationsTab({
                     onChange={(e) => setEditAward(e.target.value)}
                     placeholder="Peserta / Finalis / Juara I / Juara II / Juara III"
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Tanggal Lahir Peserta (Verifikasi Cek Status)
+                  </label>
+                  <input
+                    type="date"
+                    value={editBirthDate}
+                    onChange={(e) => setEditBirthDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
                   />
                 </div>
 

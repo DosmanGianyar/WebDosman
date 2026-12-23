@@ -109,6 +109,7 @@ export default function EventPublicPortalClient({
   const [levelFilter, setLevelFilter] = useState<string>('ALL');
   const [nisn, setNisn] = useState('');
   const [fullName, setFullName] = useState('');
+  const [birthDate, setBirthDate] = useState('');
   const [teamName, setTeamName] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
@@ -117,7 +118,7 @@ export default function EventPublicPortalClient({
   const [photoUrl, setPhotoUrl] = useState('');
   const [paymentProofUrl, setPaymentProofUrl] = useState('');
   const [members, setMembers] = useState<
-    Array<{ nisn: string; fullName: string; gradeLevel: string }>
+    Array<{ nisn: string; fullName: string; birthDate: string; gradeLevel: string }>
   >([]);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
@@ -142,8 +143,9 @@ export default function EventPublicPortalClient({
   const [latePayUploading, setLatePayUploading] = useState<string | null>(null);
   const [latePayMessage, setLatePayMessage] = useState('');
 
-  // Cek status via NISN
+  // Cek status via NISN & Tanggal Lahir
   const [lookupNisn, setLookupNisn] = useState(initialNisn);
+  const [lookupBirthDate, setLookupBirthDate] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [lookupItems, setLookupItems] = useState<LookupItem[] | null>(null);
@@ -180,17 +182,24 @@ export default function EventPublicPortalClient({
       return Array.from({ length: minAdditional }, () => ({
         nisn: '',
         fullName: '',
+        birthDate: '',
         gradeLevel: '',
       }));
     });
   }, [selectedBranch]);
 
-  const runLookup = async (targetNisn: string) => {
+  const runLookup = async (targetNisn: string, targetBirthDate: string) => {
     const clean = targetNisn.replace(/\D+/g, '');
     if (clean.length !== 10) {
       const msg = 'Masukkan NISN tepat 10 digit angka.';
       setLookupError(msg);
       swalWarning(msg, 'NISN Tidak Valid');
+      return;
+    }
+    if (!targetBirthDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetBirthDate)) {
+      const msg = 'Pilih Tanggal Lahir peserta terlebih dahulu untuk verifikasi keamanan.';
+      setLookupError(msg);
+      swalWarning(msg, 'Tanggal Lahir Wajib Diisi');
       return;
     }
     setLookupError('');
@@ -199,26 +208,19 @@ export default function EventPublicPortalClient({
       const res = await fetch(`/api/public/events/${event.slug}/lookup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nisn: clean }),
+        body: JSON.stringify({ nisn: clean, birthDate: targetBirthDate }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal memeriksa NISN');
+      if (!res.ok) throw new Error(data.error || 'Gagal memeriksa data peserta');
       setLookupItems(data.items || []);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memeriksa NISN';
+      const msg = err instanceof Error ? err.message : 'Gagal memeriksa data peserta';
       setLookupError(msg);
-      swalError(msg, 'Gagal Memeriksa NISN');
+      swalError(msg, 'Gagal Memeriksa Data');
     } finally {
       setLookupLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (initialNisn && initialNisn.length === 10) {
-      runLookup(initialNisn);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const closeCropPhotoModal = () => {
     setCropPhotoModal((prev) => {
@@ -393,6 +395,7 @@ export default function EventPublicPortalClient({
           branchId: Number(branchId),
           nisn,
           fullName,
+          birthDate,
           teamName,
           schoolName,
           gradeLevel,
@@ -583,9 +586,12 @@ export default function EventPublicPortalClient({
                     type="button"
                     onClick={() => {
                       setLookupNisn(successResult.nisn);
+                      setLookupBirthDate(birthDate);
                       setSuccessResult(null);
                       setTab('cek');
-                      runLookup(successResult.nisn);
+                      if (birthDate) {
+                        runLookup(successResult.nisn, birthDate);
+                      }
                     }}
                     className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50"
                   >
@@ -643,9 +649,12 @@ export default function EventPublicPortalClient({
                       type="button"
                       onClick={() => {
                         setLookupNisn(successResult.nisn);
+                        setLookupBirthDate(birthDate);
                         setSuccessResult(null);
                         setTab('cek');
-                        runLookup(successResult.nisn);
+                        if (birthDate) {
+                          runLookup(successResult.nisn, birthDate);
+                        }
                       }}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
                     >
@@ -963,6 +972,20 @@ export default function EventPublicPortalClient({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Tanggal Lahir (Verifikasi Keamanan Cek Status &amp; Kartu) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={birthDate}
+                      onChange={(e) => setBirthDate(e.target.value)}
+                      max={new Date(new Date().getFullYear() - 5, 11, 31).toISOString().slice(0, 10)}
+                      min="1995-01-01"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
                       Asal Sekolah *
                     </label>
                     <input
@@ -1092,7 +1115,7 @@ export default function EventPublicPortalClient({
                         onClick={() =>
                           setMembers((prev) => [
                             ...prev,
-                            { nisn: '', fullName: '', gradeLevel: '' },
+                            { nisn: '', fullName: '', birthDate: '', gradeLevel: '' },
                           ])
                         }
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
@@ -1128,7 +1151,7 @@ export default function EventPublicPortalClient({
                             className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono"
                           />
                         </div>
-                        <div className="sm:col-span-5">
+                        <div className="sm:col-span-4">
                           <label className="block text-[11px] font-bold text-slate-600 mb-1">
                             Nama Lengkap Anggota #{idx + 2} *
                           </label>
@@ -1149,6 +1172,24 @@ export default function EventPublicPortalClient({
                         </div>
                         <div className="sm:col-span-3">
                           <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            Tgl Lahir Anggota #{idx + 2} *
+                          </label>
+                          <input
+                            type="date"
+                            required
+                            value={m.birthDate}
+                            onChange={(e) =>
+                              setMembers((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, birthDate: e.target.value } : it
+                                )
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-1">
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
                             Kelas
                           </label>
                           <input
@@ -1162,7 +1203,7 @@ export default function EventPublicPortalClient({
                               )
                             }
                             placeholder="IX B"
-                            className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                            className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs"
                           />
                         </div>
                         <div className="sm:col-span-1 flex justify-end">
@@ -1478,7 +1519,7 @@ export default function EventPublicPortalClient({
         </div>
       )}
 
-      {/* TAB 2: CEK STATUS, BUKTI PENDAFTARAN & UNDUH E-SERTIFIKAT VIA NISN */}
+      {/* TAB 2: CEK STATUS, BUKTI PENDAFTARAN & UNDUH E-SERTIFIKAT VIA NISN + TANGGAL LAHIR */}
       {tab === 'cek' && (
         <div className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
           <div className="space-y-1">
@@ -1486,40 +1527,62 @@ export default function EventPublicPortalClient({
               Cek Status Pendaftaran &amp; Unduh E-Sertifikat
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Masukkan <strong>NISN (10 digit)</strong> peserta (individu, ketua tim, maupun anggota
-              tim) untuk melihat status verifikasi, mengunduh Bukti Pendaftaran / Kartu Peserta,
-              serta mengunduh E-Sertifikat PDF.
+              Masukkan <strong>NISN (10 digit)</strong> dan <strong>Tanggal Lahir</strong> peserta
+              (individu, ketua tim, maupun anggota tim) untuk melihat status verifikasi, mengunduh
+              Kartu Peserta &amp; akun CBT Moodle, serta mengunduh E-Sertifikat PDF.
             </p>
           </div>
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              runLookup(lookupNisn);
+              runLookup(lookupNisn, lookupBirthDate);
             }}
-            className="flex flex-col sm:flex-row gap-2.5"
+            className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
           >
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={10}
-              value={lookupNisn}
-              onChange={(e) => setLookupNisn(e.target.value.replace(/\D+/g, '').slice(0, 10))}
-              placeholder="Masukkan 10 digit NISN..."
-              className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm font-mono"
-            />
-            <button
-              type="submit"
-              disabled={lookupLoading}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-night hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
-            >
-              {lookupLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Search className="w-4 h-4" />
-              )}
-              Periksa NISN
-            </button>
+            <div className="md:col-span-5">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                NISN Peserta (10 Digit) *
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={lookupNisn}
+                onChange={(e) => setLookupNisn(e.target.value.replace(/\D+/g, '').slice(0, 10))}
+                placeholder="Contoh: 0091234567"
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm font-mono"
+              />
+            </div>
+            <div className="md:col-span-4">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Tanggal Lahir *
+              </label>
+              <input
+                type="date"
+                required
+                value={lookupBirthDate}
+                onChange={(e) => setLookupBirthDate(e.target.value)}
+                max={new Date(new Date().getFullYear() - 5, 11, 31).toISOString().slice(0, 10)}
+                min="1995-01-01"
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm bg-white"
+              />
+            </div>
+            <div className="md:col-span-3">
+              <button
+                type="submit"
+                disabled={lookupLoading}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-night hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
+              >
+                {lookupLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+                Periksa Data
+              </button>
+            </div>
           </form>
 
           {lookupError && (
@@ -1531,9 +1594,11 @@ export default function EventPublicPortalClient({
           {lookupItems !== null && (
             <div className="space-y-4">
               {lookupItems.length === 0 ? (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-8 text-center text-sm text-slate-500">
-                  NISN <strong className="font-mono">{lookupNisn}</strong> belum terdaftar pada
-                  kegiatan <strong>{event.name}</strong>.
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-8 text-center text-sm text-slate-600">
+                  Data tidak ditemukan atau kombinasi{' '}
+                  <strong>NISN ({lookupNisn})</strong> dan <strong>Tanggal Lahir</strong> tidak
+                  cocok pada kegiatan <strong>{event.name}</strong>. Pastikan keduanya sesuai dengan
+                  saat pendaftaran.
                 </div>
               ) : (
                 lookupItems.map((item) => (
@@ -1652,7 +1717,7 @@ export default function EventPublicPortalClient({
                                   f,
                                   item.registrationNo,
                                   item.paymentToken,
-                                  () => runLookup(lookupNisn)
+                                  () => runLookup(lookupNisn, lookupBirthDate)
                                 );
                               }
                             }}

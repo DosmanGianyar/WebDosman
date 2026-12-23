@@ -161,11 +161,11 @@ export default function EventFormBuilderTab({
               <Lock className="w-3.5 h-3.5" /> Field Inti Otomatis (Selalu Ada):
             </div>
             <p>
-              NISN (10 digit, Kunci Utama) • Nama Lengkap Peserta • Cabang Lomba (
-              {branches.length} cabang) • Nama Tim &amp; Anggota Tim (otomatis jika cabang Beregu) •
-              Pas Foto Peserta {event.requireParticipantPhoto ? '(Wajib)' : '(Opsional)'} • Asal
-              Sekolah • Kelas • No. WhatsApp • Email • Bukti Transfer Pembayaran (otomatis jika
-              cabang berbayar).
+              NISN (10 digit, Kunci Utama) • Nama Lengkap Peserta • Tanggal Lahir (Verifikasi
+              Keamanan Cek Status &amp; Kartu) • Cabang Lomba ({branches.length} cabang) • Nama Tim
+              &amp; Anggota Tim (otomatis jika cabang Beregu) • Pas Foto Peserta{' '}
+              {event.requireParticipantPhoto ? '(Wajib)' : '(Opsional)'} • Asal Sekolah • Kelas •
+              No. WhatsApp • Email • Bukti Transfer Pembayaran (otomatis jika cabang berbayar).
             </p>
           </div>
 

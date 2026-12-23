@@ -4,7 +4,9 @@ import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
 import {
   generateRegistrationNo,
   isRegistrationCurrentlyOpen,
+  isValidBirthDate,
   isValidNisn,
+  normalizeBirthDate,
   normalizeNisn,
   parseFormSchema,
   validateCustomAnswers,
@@ -63,6 +65,7 @@ export async function POST(
     }
 
     const fullName = String(body.fullName || '').trim().slice(0, 191);
+    const birthDate = normalizeBirthDate(body.birthDate);
     const schoolName = String(body.schoolName || '').trim().slice(0, 191);
     const gradeLevel = String(body.gradeLevel || '').trim().slice(0, 64);
     const phone = String(body.phone || '').trim().slice(0, 64);
@@ -73,6 +76,12 @@ export async function POST(
 
     if (fullName.length < 2) {
       return NextResponse.json({ error: 'Nama lengkap peserta wajib diisi.' }, { status: 400 });
+    }
+    if (!isValidBirthDate(birthDate)) {
+      return NextResponse.json(
+        { error: 'Tanggal lahir peserta wajib diisi dengan tanggal yang valid.' },
+        { status: 400 }
+      );
     }
     if (schoolName.length < 2) {
       return NextResponse.json({ error: 'Asal sekolah wajib diisi.' }, { status: 400 });
@@ -106,6 +115,7 @@ export async function POST(
     const normalizedMembers: Array<{
       nisn: string;
       fullName: string;
+      birthDate: string;
       gradeLevel: string;
       photoUrl: string;
       memberOrder: number;
@@ -134,6 +144,7 @@ export async function POST(
         const m = rawMembers[i] || {};
         const mNisn = normalizeNisn(m.nisn);
         const mName = String(m.fullName || '').trim().slice(0, 191);
+        const mBirthDate = normalizeBirthDate(m.birthDate);
         const mGrade = String(m.gradeLevel || '').trim().slice(0, 64);
         const mPhoto = String(m.photoUrl || '').trim().slice(0, 500);
         if (!isValidNisn(mNisn)) {
@@ -155,12 +166,19 @@ export async function POST(
             { status: 400 }
           );
         }
+        if (!isValidBirthDate(mBirthDate)) {
+          return NextResponse.json(
+            { error: `Tanggal lahir Anggota #${i + 2} wajib diisi dengan tanggal yang valid.` },
+            { status: 400 }
+          );
+        }
         if (mPhoto && !mPhoto.startsWith(`/uploads/events/${event.slug}/`)) {
           return NextResponse.json({ error: 'URL foto anggota tidak valid.' }, { status: 400 });
         }
         normalizedMembers.push({
           nisn: mNisn,
           fullName: mName,
+          birthDate: mBirthDate,
           gradeLevel: mGrade,
           photoUrl: mPhoto,
           memberOrder: i + 2,
@@ -229,6 +247,7 @@ export async function POST(
         registrationNo,
         teamName: branch.participantType === 'tim' ? teamName : '',
         fullName,
+        birthDate,
         schoolName,
         gradeLevel,
         phone,
@@ -246,6 +265,7 @@ export async function POST(
                 branchId: branch.id,
                 nisn: m.nisn,
                 fullName: m.fullName,
+                birthDate: m.birthDate,
                 gradeLevel: m.gradeLevel,
                 photoUrl: m.photoUrl,
                 memberOrder: m.memberOrder,

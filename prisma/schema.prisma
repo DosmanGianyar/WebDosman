@@ -333,6 +333,7 @@ model CompetitionRegistration {
   registrationNo        String    @unique @db.VarChar(64)
   teamName              String    @default("") @db.VarChar(191)
   fullName              String    @db.VarChar(191)
+  birthDate             String    @default("") @db.VarChar(20) // YYYY-MM-DD
   schoolName            String    @default("") @db.VarChar(191)
   gradeLevel            String    @default("") @db.VarChar(64)
   phone                 String    @default("") @db.VarChar(64)
@@ -375,6 +376,7 @@ model CompetitionTeamMember {
   registrationId      Int
   nisn                String    @db.VarChar(20)
   fullName            String    @db.VarChar(191)
+  birthDate           String    @default("") @db.VarChar(20) // YYYY-MM-DD
   gradeLevel          String    @default("") @db.VarChar(64)
   photoUrl            String    @default("") @db.VarChar(500)
   memberOrder         Int       @default(2)

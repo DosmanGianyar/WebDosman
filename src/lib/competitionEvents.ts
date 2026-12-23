@@ -312,6 +312,31 @@ export function isValidNisn(nisn: string): boolean {
   return /^\d{10}$/.test(nisn);
 }
 
+export function normalizeBirthDate(input: unknown): string {
+  const raw = String(input ?? '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return '';
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+export function isValidBirthDate(dateStr: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const maxYear = new Date().getFullYear() - 4;
+  if (year < 1990 || year > maxYear || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
 export function parseFormSchema(raw?: string | null): EventFormField[] {
   if (!raw) return [];
   try {

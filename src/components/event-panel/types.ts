@@ -60,6 +60,7 @@ export interface TeamMemberDTO {
   id: number;
   nisn: string;
   fullName: string;
+  birthDate?: string;
   gradeLevel: string;
   photoUrl: string;
   memberOrder: number;
@@ -84,6 +85,7 @@ export interface RegistrationDTO {
   registrationNo: string;
   teamName: string;
   fullName: string;
+  birthDate: string;
   schoolName: string;
   gradeLevel: string;
   phone: string;

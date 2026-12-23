@@ -7,6 +7,8 @@ import {
   generateMoodleCohortId,
   generateMoodlePassword,
   generateMoodleUsername,
+  isValidBirthDate,
+  normalizeBirthDate,
 } from '@/lib/competitionEvents';
 
 export async function PATCH(
@@ -83,6 +85,12 @@ export async function PATCH(
     }
     if (typeof body.fullName === 'string' && body.fullName.trim().length >= 2) {
       data.fullName = body.fullName.trim().slice(0, 191);
+    }
+    if (typeof body.birthDate === 'string' && body.birthDate.trim()) {
+      const normalizedDob = normalizeBirthDate(body.birthDate);
+      if (isValidBirthDate(normalizedDob)) {
+        data.birthDate = normalizedDob;
+      }
     }
     if (typeof body.schoolName === 'string') {
       data.schoolName = body.schoolName.trim().slice(0, 191);

@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
-import { isValidNisn, normalizeNisn } from '@/lib/competitionEvents';
+import {
+  isValidBirthDate,
+  isValidNisn,
+  normalizeBirthDate,
+  normalizeNisn,
+} from '@/lib/competitionEvents';
 import { createSignedEventToken } from '@/lib/eventSecurity';
 
 export async function POST(
@@ -28,16 +33,23 @@ export async function POST(
   try {
     const body = await req.json();
     const nisn = normalizeNisn(body.nisn);
+    const birthDate = normalizeBirthDate(body.birthDate);
     if (!isValidNisn(nisn)) {
       return NextResponse.json(
         { error: 'Masukkan NISN yang valid (tepat 10 digit angka).' },
         { status: 400 }
       );
     }
+    if (!isValidBirthDate(birthDate)) {
+      return NextResponse.json(
+        { error: 'Pilih Tanggal Lahir yang sesuai dengan data pendaftaran.' },
+        { status: 400 }
+      );
+    }
 
     const [asLead, asMember] = await Promise.all([
       prisma.competitionRegistration.findMany({
-        where: { eventId: event.id, nisn },
+        where: { eventId: event.id, nisn, birthDate },
         orderBy: { createdAt: 'desc' },
         include: {
           branch: { select: { code: true, name: true, level: true, participantType: true, feeAmount: true } },
@@ -45,7 +57,7 @@ export async function POST(
         },
       }),
       prisma.competitionTeamMember.findMany({
-        where: { eventId: event.id, nisn },
+        where: { eventId: event.id, nisn, birthDate },
         orderBy: { createdAt: 'desc' },
         include: {
           registration: {
