@@ -18,6 +18,7 @@ import {
   CreditCard,
   ExternalLink,
   Image as ImageIcon,
+  RotateCcw,
 } from 'lucide-react';
 import { swalConfirm, swalError, swalToast } from '@/lib/swal';
 import type {
@@ -196,6 +197,30 @@ export default function EventRegistrationsTab({
   const handleSaveDetail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
+
+    if (selected.status === 'verified' && editStatus !== 'verified') {
+      const ok = await swalConfirm({
+        title: `Ubah status verifikasi "${selected.fullName}"?`,
+        text:
+          editStatus === 'pending'
+            ? 'Status pendaftaran akan dikembalikan ke Menunggu Verifikasi (Pending).'
+            : 'Status pendaftaran akan diubah menjadi Ditolak.',
+        icon: 'warning',
+        variant: 'warning',
+        confirmText: 'Ya, Ubah Status',
+      });
+      if (!ok) return;
+    } else if (selected.status !== 'rejected' && editStatus === 'rejected') {
+      const ok = await swalConfirm({
+        title: `Tolak pendaftaran "${selected.fullName}"?`,
+        text: 'Peserta akan melihat status Ditolak beserta catatan panitia saat memeriksa NISN.',
+        icon: 'warning',
+        variant: 'danger',
+        confirmText: 'Ya, Tolak Pendaftaran',
+      });
+      if (!ok) return;
+    }
+
     setSavingDetail(true);
     try {
       const res = await fetch(
@@ -222,6 +247,42 @@ export default function EventRegistrationsTab({
       swalError(err instanceof Error ? err.message : 'Gagal menyimpan');
     } finally {
       setSavingDetail(false);
+    }
+  };
+
+  const handleCancelVerification = async (r: RegistrationDTO) => {
+    const resetPayment = r.branch.feeAmount > 0 && r.paymentStatus === 'verified';
+    const ok = await swalConfirm({
+      title: `Batalkan verifikasi "${r.fullName}"?`,
+      text: resetPayment
+        ? 'Status pendaftaran akan dikembalikan ke Menunggu Verifikasi (Pending) dan status pembayaran dikembalikan ke Menunggu Cek Bukti.'
+        : 'Status pendaftaran akan dikembalikan ke Menunggu Verifikasi (Pending). Anda dapat memverifikasi ulang kapan saja.',
+      icon: 'warning',
+      variant: 'warning',
+      confirmText: 'Ya, Batalkan Verifikasi',
+      cancelText: 'Tidak',
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/event-panel/${event.slug}/registrations/${r.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'pending',
+          ...(resetPayment
+            ? { paymentStatus: r.paymentProofUrl ? 'pending' : 'unpaid' }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal membatalkan verifikasi');
+      swalToast('Verifikasi peserta berhasil dibatalkan', 'info');
+      if (selected?.id === r.id) {
+        setSelected(null);
+      }
+      await loadData();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal membatalkan verifikasi');
     }
   };
 
@@ -538,6 +599,17 @@ export default function EventRegistrationsTab({
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
+                        {r.status === 'verified' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelVerification(r)}
+                            title="Batalkan Verifikasi (Kembalikan ke Pending)"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[11px] font-bold"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span className="hidden xl:inline">Batal Verif</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openDetail(r)}
@@ -805,22 +877,36 @@ export default function EventRegistrationsTab({
                 </span>
               </label>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelected(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
-                >
-                  Tutup
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingDetail}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
-                >
-                  {savingDetail && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Simpan Perubahan
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div>
+                  {selected.status === 'verified' && (
+                    <button
+                      type="button"
+                      disabled={savingDetail}
+                      onClick={() => handleCancelVerification(selected)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs sm:text-sm font-bold disabled:opacity-60"
+                    >
+                      <RotateCcw className="w-4 h-4" /> Batalkan Verifikasi
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingDetail}
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
+                  >
+                    {savingDetail && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Simpan Perubahan
+                  </button>
+                </div>
               </div>
             </form>
           </div>

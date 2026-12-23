@@ -163,6 +163,18 @@ export default function EventBranchesTab({
   };
 
   const handleToggleActive = async (b: BranchDTO) => {
+    const ok = await swalConfirm({
+      title: b.isActive
+        ? `Nonaktifkan cabang "${b.name}"?`
+        : `Aktifkan kembali cabang "${b.name}"?`,
+      text: b.isActive
+        ? 'Cabang yang dinonaktifkan tidak akan muncul pada formulir pendaftaran publik.'
+        : 'Cabang akan muncul kembali dan dapat dipilih pada formulir pendaftaran.',
+      icon: 'warning',
+      variant: b.isActive ? 'warning' : 'success',
+      confirmText: b.isActive ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/event-panel/${slug}/branches/${b.id}`, {
         method: 'PATCH',

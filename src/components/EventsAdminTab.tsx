@@ -21,7 +21,7 @@ import {
   X,
   RefreshCw,
 } from 'lucide-react';
-import { swalConfirm, swalError, swalToast } from '@/lib/swal';
+import { swalConfirm, swalError, swalPrompt, swalToast, swalWarning } from '@/lib/swal';
 
 interface EventManagerDTO {
   id: number;
@@ -205,19 +205,22 @@ export default function EventsAdminTab({ isSuperAdmin }: { isSuperAdmin: boolean
   };
 
   const handleResetPassword = async (ev: EventSummaryDTO, acc: EventManagerDTO) => {
-    const nextPw = window.prompt(
-      `Masukkan password baru untuk akun "${acc.username}" (min. 6 karakter):`
-    );
-    if (!nextPw) return;
-    if (nextPw.length < 6) {
-      swalError('Password baru minimal 6 karakter.');
+    const nextPw = await swalPrompt({
+      title: `Reset Password "${acc.username}"`,
+      inputLabel: 'Masukkan password baru (minimal 6 karakter)',
+      inputPlaceholder: 'Minimal 6 karakter...',
+      confirmText: 'Simpan Password',
+    });
+    if (nextPw === null) return;
+    if (nextPw.trim().length < 6) {
+      swalWarning('Password baru minimal 6 karakter.', 'Password Terlalu Pendek');
       return;
     }
     try {
       const res = await fetch(`/api/admin/events/${ev.id}/accounts/${acc.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: nextPw }),
+        body: JSON.stringify({ password: nextPw.trim() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal reset password');
@@ -228,6 +231,18 @@ export default function EventsAdminTab({ isSuperAdmin }: { isSuperAdmin: boolean
   };
 
   const handleToggleAccount = async (ev: EventSummaryDTO, acc: EventManagerDTO) => {
+    const ok = await swalConfirm({
+      title: acc.isActive
+        ? `Nonaktifkan akun "${acc.username}"?`
+        : `Aktifkan kembali akun "${acc.username}"?`,
+      text: acc.isActive
+        ? 'Akun ini sementara tidak dapat login ke panel kegiatan.'
+        : 'Akun ini akan dapat login kembali ke panel kegiatan.',
+      icon: 'warning',
+      variant: acc.isActive ? 'warning' : 'success',
+      confirmText: acc.isActive ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/admin/events/${ev.id}/accounts/${acc.id}`, {
         method: 'PATCH',

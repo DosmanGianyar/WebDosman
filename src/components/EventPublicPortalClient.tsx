@@ -25,6 +25,7 @@ import {
   Crop,
 } from 'lucide-react';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
+import { swalError, swalSuccess, swalToast, swalWarning } from '@/lib/swal';
 import type {
   EventContactInfo,
   EventFormField,
@@ -184,7 +185,9 @@ export default function EventPublicPortalClient({
   const runLookup = async (targetNisn: string) => {
     const clean = targetNisn.replace(/\D+/g, '');
     if (clean.length !== 10) {
-      setLookupError('Masukkan NISN tepat 10 digit angka.');
+      const msg = 'Masukkan NISN tepat 10 digit angka.';
+      setLookupError(msg);
+      swalWarning(msg, 'NISN Tidak Valid');
       return;
     }
     setLookupError('');
@@ -199,7 +202,9 @@ export default function EventPublicPortalClient({
       if (!res.ok) throw new Error(data.error || 'Gagal memeriksa NISN');
       setLookupItems(data.items || []);
     } catch (err) {
-      setLookupError(err instanceof Error ? err.message : 'Gagal memeriksa NISN');
+      const msg = err instanceof Error ? err.message : 'Gagal memeriksa NISN';
+      setLookupError(msg);
+      swalError(msg, 'Gagal Memeriksa NISN');
     } finally {
       setLookupLoading(false);
     }
@@ -231,11 +236,15 @@ export default function EventPublicPortalClient({
 
   const handleSelectParticipantPhoto = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setFormError('Pas foto wajib berupa file gambar (JPG, PNG, atau WebP).');
+      const msg = 'Pas foto wajib berupa file gambar (JPG, PNG, atau WebP).';
+      setFormError(msg);
+      swalWarning(msg, 'Format Foto Tidak Sesuai');
       return;
     }
     if (file.size > 15 * 1024 * 1024) {
-      setFormError('Ukuran file gambar terlalu besar (maks. 15 MB sebelum dipotong).');
+      const msg = 'Ukuran file gambar terlalu besar (maks. 15 MB sebelum dipotong).';
+      setFormError(msg);
+      swalWarning(msg, 'Ukuran Foto Terlalu Besar');
       return;
     }
     setFormError('');
@@ -267,9 +276,18 @@ export default function EventPublicPortalClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal mengunggah berkas');
       onDone(data.url);
+      swalToast(
+        kind === 'photo'
+          ? 'Pas foto berhasil disimpan'
+          : kind === 'payment'
+            ? 'Bukti transfer berhasil diunggah'
+            : 'Berkas berhasil diunggah'
+      );
       return true;
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Gagal unggah berkas');
+      const msg = err instanceof Error ? err.message : 'Gagal unggah berkas';
+      setFormError(msg);
+      swalError(msg, 'Gagal Mengunggah Berkas');
       return false;
     } finally {
       setUploadingKey(null);
@@ -308,12 +326,15 @@ export default function EventPublicPortalClient({
       const saveData = await saveRes.json();
       if (!saveRes.ok) throw new Error(saveData.error || 'Gagal menyimpan bukti bayar');
 
-      setLatePayMessage('Bukti pembayaran berhasil diunggah! Bukti pendaftaran kini siap diunduh.');
+      const okMsg = 'Bukti pembayaran berhasil diunggah! Bukti pendaftaran kini siap diunduh.';
+      setLatePayMessage(okMsg);
+      swalSuccess(okMsg, 'Bukti Bayar Tersimpan');
       onUnlocked(saveData.proofDownloadUrl);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengunggah bukti pembayaran';
       setLookupError(msg);
       setFormError(msg);
+      swalError(msg, 'Gagal Mengunggah Bukti Bayar');
     } finally {
       setLatePayUploading(null);
     }
@@ -324,7 +345,9 @@ export default function EventPublicPortalClient({
     setFormError('');
 
     if (event.requireParticipantPhoto && !photoUrl) {
-      setFormError('Pas foto peserta wajib diunggah terlebih dahulu.');
+      const msg = 'Pas foto peserta wajib diunggah terlebih dahulu.';
+      setFormError(msg);
+      swalWarning(msg, 'Pas Foto Belum Diunggah');
       window.scrollTo({ top: 180, behavior: 'smooth' });
       return;
     }
@@ -334,13 +357,17 @@ export default function EventPublicPortalClient({
       const val = answers[field.id];
       if (field.type === 'file') {
         if (typeof val !== 'string' || !val.trim()) {
-          setFormError(`Berkas "${field.label}" wajib diunggah sebelum mengirim pendaftaran.`);
+          const msg = `Berkas "${field.label}" wajib diunggah sebelum mengirim pendaftaran.`;
+          setFormError(msg);
+          swalWarning(msg, 'Berkas Wajib Belum Diunggah');
           window.scrollTo({ top: 180, behavior: 'smooth' });
           return;
         }
       } else if (field.type === 'checkbox') {
         if (!Array.isArray(val) || val.length === 0) {
-          setFormError(`Kolom "${field.label}" wajib dipilih minimal satu.`);
+          const msg = `Kolom "${field.label}" wajib dipilih minimal satu.`;
+          setFormError(msg);
+          swalWarning(msg, 'Formulir Belum Lengkap');
           window.scrollTo({ top: 180, behavior: 'smooth' });
           return;
         }
@@ -370,9 +397,15 @@ export default function EventPublicPortalClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Pendaftaran gagal');
       setSuccessResult(data.registration);
+      swalSuccess(
+        `Pendaftaran atas nama ${data.registration.fullName} (No. Peserta: ${data.registration.registrationNo}) berhasil tercatat.`,
+        'Pendaftaran Berhasil!'
+      );
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Terjadi kesalahan saat mendaftar');
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat mendaftar';
+      setFormError(msg);
+      swalError(msg, 'Pendaftaran Tidak Dapat Diproses');
     } finally {
       setSubmitting(false);
     }
