@@ -65,11 +65,29 @@ export async function GET(
     );
   }
 
-  const tpl =
-    reg.certificateTemplate ||
+  const isWinner = Boolean(
+    reg.awardLabel && reg.awardLabel.trim().toLowerCase() !== 'peserta'
+  );
+  const winnerTpl =
+    event.certificateTemplates.find((t) => t.targetType === 'juara') || null;
+  const participantTpl =
+    event.certificateTemplates.find((t) => t.targetType === 'peserta') ||
+    event.certificateTemplates.find((t) => t.isDefault && t.targetType !== 'juara') ||
     event.certificateTemplates.find((t) => t.isDefault) ||
     event.certificateTemplates[0] ||
     null;
+
+  const tpl = isWinner
+    ? (reg.certificateTemplate?.targetType === 'juara'
+        ? reg.certificateTemplate
+        : winnerTpl) ||
+      reg.certificateTemplate ||
+      participantTpl
+    : (reg.certificateTemplate?.targetType === 'peserta'
+        ? reg.certificateTemplate
+        : null) ||
+      participantTpl ||
+      reg.certificateTemplate;
 
   const layout = parseCertificateLayout(tpl?.layoutConfigJson);
   const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id').replace(

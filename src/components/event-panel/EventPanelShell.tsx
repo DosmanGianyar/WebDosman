@@ -23,6 +23,7 @@ import EventSettingsTab from '@/components/event-panel/EventSettingsTab';
 import EventBranchesTab from '@/components/event-panel/EventBranchesTab';
 import EventFormBuilderTab from '@/components/event-panel/EventFormBuilderTab';
 import EventRegistrationsTab from '@/components/event-panel/EventRegistrationsTab';
+import EventWinnersTab from '@/components/event-panel/EventWinnersTab';
 import EventCertificateBuilderTab from '@/components/event-panel/EventCertificateBuilderTab';
 import { swalToast } from '@/lib/swal';
 import type {
@@ -31,7 +32,13 @@ import type {
   EventDetailDTO,
 } from '@/components/event-panel/types';
 
-type EventTabId = 'settings' | 'branches' | 'form' | 'registrations' | 'certificates';
+type EventTabId =
+  | 'settings'
+  | 'branches'
+  | 'form'
+  | 'registrations'
+  | 'winners'
+  | 'certificates';
 
 interface EventPanelShellProps {
   adminName: string;
@@ -54,6 +61,7 @@ export default function EventPanelShell({
 }: EventPanelShellProps) {
   const router = useRouter();
   const [tab, setTab] = useState<EventTabId>('registrations');
+  const [certRoleTab, setCertRoleTab] = useState<'peserta' | 'juara'>('peserta');
   const [event, setEvent] = useState<EventDetailDTO>(initialEvent);
   const [branches, setBranches] = useState<BranchDTO[]>(initialBranches);
   const [templates, setTemplates] = useState<CertificateTemplateDTO[]>(initialTemplates);
@@ -82,9 +90,10 @@ export default function EventPanelShell({
     badge?: number;
   }> = [
     { id: 'registrations', label: 'Data Peserta', icon: Users, badge: regCount },
+    { id: 'winners', label: 'Penetapan Juara', icon: Trophy },
     { id: 'branches', label: 'Cabang Lomba', icon: Layers, badge: branches.length },
     { id: 'form', label: 'Form Builder', icon: ClipboardList, badge: event.formSchema.length },
-    { id: 'certificates', label: 'E-Sertifikat', icon: Award, badge: templates.length },
+    { id: 'certificates', label: 'E-Sertifikat', icon: Award },
     { id: 'settings', label: 'Pengaturan Kegiatan', icon: Settings },
   ];
 
@@ -220,6 +229,15 @@ export default function EventPanelShell({
             onCountChange={setRegCount}
           />
         )}
+        {tab === 'winners' && (
+          <EventWinnersTab
+            event={event}
+            onOpenWinnerTemplate={() => {
+              setCertRoleTab('juara');
+              setTab('certificates');
+            }}
+          />
+        )}
         {tab === 'branches' && (
           <EventBranchesTab
             slug={event.slug}
@@ -238,6 +256,7 @@ export default function EventPanelShell({
           <EventCertificateBuilderTab
             event={event}
             templates={templates}
+            initialRoleTab={certRoleTab}
             onTemplatesChange={setTemplates}
             onEventUpdated={setEvent}
           />

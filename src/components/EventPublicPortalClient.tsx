@@ -1578,8 +1578,17 @@ export default function EventPublicPortalClient({
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-slate-600">
-                          Predikat: <strong>{item.awardLabel}</strong>
+                        <span className="text-xs text-slate-600 flex items-center gap-1">
+                          Predikat:{' '}
+                          {item.awardLabel &&
+                          item.awardLabel.trim().toLowerCase() !== 'peserta' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-extrabold">
+                              <Trophy className="w-3 h-3 text-amber-600" />
+                              {item.awardLabel}
+                            </span>
+                          ) : (
+                            <strong>{item.awardLabel || 'Peserta'}</strong>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -1663,7 +1672,11 @@ export default function EventPublicPortalClient({
                           href={item.certificateDownloadUrl}
                           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-sm"
                         >
-                          <Award className="w-4 h-4" /> Unduh E-Sertifikat PDF
+                          <Award className="w-4 h-4" />{' '}
+                          {item.awardLabel &&
+                          item.awardLabel.trim().toLowerCase() !== 'peserta'
+                            ? `Unduh Piagam ${item.awardLabel} (PDF)`
+                            : 'Unduh E-Sertifikat Peserta (PDF)'}
                         </a>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-200/70 text-slate-600 text-xs font-semibold">

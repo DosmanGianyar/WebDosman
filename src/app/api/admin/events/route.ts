@@ -133,21 +133,42 @@ export async function POST(req: Request) {
         paymentConfigJson: JSON.stringify(DEFAULT_PAYMENT_CONFIG),
         contactInfoJson: JSON.stringify(DEFAULT_CONTACT_INFO),
         certificateTemplates: {
-          create: {
-            name: `Piagam Penghargaan ${name}`,
-            targetType: 'all',
-            pageSize: 'A4',
-            orientation: 'landscape',
-            layoutConfigJson: JSON.stringify({
-              ...DEFAULT_CERTIFICATE_LAYOUT,
-              meta: {
-                ...DEFAULT_CERTIFICATE_LAYOUT.meta,
-                eventDisplayTitle: `${name.toUpperCase()} ${year}`,
-              },
-            }),
-            numberPrefix: slug.toUpperCase().replace(/-/g, '').slice(0, 16) || 'CERT',
-            isDefault: true,
-          },
+          create: [
+            {
+              name: `Sertifikat Peserta ${name}`,
+              targetType: 'peserta',
+              pageSize: 'A4',
+              orientation: 'landscape',
+              layoutConfigJson: JSON.stringify({
+                ...DEFAULT_CERTIFICATE_LAYOUT,
+                meta: {
+                  ...DEFAULT_CERTIFICATE_LAYOUT.meta,
+                  titleText: 'SERTIFIKAT',
+                  eventDisplayTitle: `${name.toUpperCase()} ${year}`,
+                  themeAccent: 'navy_gold',
+                },
+              }),
+              numberPrefix: slug.toUpperCase().replace(/-/g, '').slice(0, 16) || 'CERT',
+              isDefault: true,
+            },
+            {
+              name: `Piagam Juara ${name}`,
+              targetType: 'juara',
+              pageSize: 'A4',
+              orientation: 'landscape',
+              layoutConfigJson: JSON.stringify({
+                ...DEFAULT_CERTIFICATE_LAYOUT,
+                meta: {
+                  ...DEFAULT_CERTIFICATE_LAYOUT.meta,
+                  titleText: 'PIAGAM PENGHARGAAN',
+                  eventDisplayTitle: `${name.toUpperCase()} ${year}`,
+                  themeAccent: 'crimson_gold',
+                },
+              }),
+              numberPrefix: slug.toUpperCase().replace(/-/g, '').slice(0, 16) || 'CERT',
+              isDefault: false,
+            },
+          ],
         },
       },
       include: {

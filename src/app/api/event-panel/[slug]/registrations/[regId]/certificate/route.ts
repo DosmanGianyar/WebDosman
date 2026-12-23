@@ -38,11 +38,29 @@ export async function GET(
   const memberId = Number(searchParams.get('memberId') || 0);
   const member = memberId ? reg.members.find((m) => m.id === memberId) : null;
 
-  const tpl =
-    reg.certificateTemplate ||
+  const isWinner = Boolean(
+    reg.awardLabel && reg.awardLabel.trim().toLowerCase() !== 'peserta'
+  );
+  const winnerTpl =
+    reg.event.certificateTemplates.find((t) => t.targetType === 'juara') || null;
+  const participantTpl =
+    reg.event.certificateTemplates.find((t) => t.targetType === 'peserta') ||
+    reg.event.certificateTemplates.find((t) => t.isDefault && t.targetType !== 'juara') ||
     reg.event.certificateTemplates.find((t) => t.isDefault) ||
     reg.event.certificateTemplates[0] ||
     null;
+
+  const tpl = isWinner
+    ? (reg.certificateTemplate?.targetType === 'juara'
+        ? reg.certificateTemplate
+        : winnerTpl) ||
+      reg.certificateTemplate ||
+      participantTpl
+    : (reg.certificateTemplate?.targetType === 'peserta'
+        ? reg.certificateTemplate
+        : null) ||
+      participantTpl ||
+      reg.certificateTemplate;
 
   const layout = parseCertificateLayout(tpl?.layoutConfigJson);
   const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id').replace(

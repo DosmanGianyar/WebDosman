@@ -9,6 +9,7 @@ import {
   normalizeRole,
 } from '@/lib/auth';
 import {
+  DEFAULT_CERTIFICATE_LAYOUT,
   parseCertificateLayout,
   parseContactInfo,
   parseFormSchema,
@@ -109,7 +110,54 @@ export default async function EventPanelPage({
     _count: b._count,
   }));
 
-  const initialTemplates = event.certificateTemplates.map((t) => ({
+  // Pastikan setiap kegiatan selalu memiliki 2 template khusus: Peserta & Juara
+  let eventTemplates = event.certificateTemplates;
+  const hasWinnerTpl = eventTemplates.some((t) => t.targetType === 'juara');
+  if (!hasWinnerTpl) {
+    const baseTpl = eventTemplates.find((t) => t.isDefault) || eventTemplates[0] || null;
+    const baseLayout = parseCertificateLayout(baseTpl?.layoutConfigJson);
+
+    if (baseTpl && baseTpl.targetType === 'all') {
+      await prisma.certificateTemplate.update({
+        where: { id: baseTpl.id },
+        data: {
+          targetType: 'peserta',
+          name: baseTpl.name.includes('Peserta')
+            ? baseTpl.name
+            : `Sertifikat Peserta ${event.name}`,
+        },
+      });
+    }
+
+    await prisma.certificateTemplate.create({
+      data: {
+        eventId: event.id,
+        name: `Piagam Juara ${event.name}`,
+        targetType: 'juara',
+        pageSize: 'A4',
+        orientation: baseTpl?.orientation || 'landscape',
+        numberPrefix: baseTpl?.numberPrefix || event.slug.toUpperCase().slice(0, 12),
+        issueDateText: baseTpl?.issueDateText || '',
+        isDefault: false,
+        layoutConfigJson: JSON.stringify({
+          ...DEFAULT_CERTIFICATE_LAYOUT,
+          ...baseLayout,
+          meta: {
+            ...baseLayout.meta,
+            titleText: 'PIAGAM PENGHARGAAN',
+            themeAccent: 'crimson_gold',
+          },
+        }),
+      },
+    });
+
+    eventTemplates = await prisma.certificateTemplate.findMany({
+      where: { eventId: event.id },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  const initialTemplates = eventTemplates.map((t) => ({
     id: t.id,
     name: t.name,
     targetType: t.targetType as 'all' | 'peserta' | 'juara',
