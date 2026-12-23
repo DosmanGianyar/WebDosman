@@ -281,313 +281,750 @@ export interface RegistrationProofInput {
 }
 
 /**
- * Menghasilkan PDF Bukti Pendaftaran / Kartu Peserta resmi dengan pas foto, data tim, & QR Code.
+ * Menghasilkan PDF Bukti Pendaftaran / Kartu Peserta resmi bergaya formal instansi sekolah
+ * (Kop Surat SMA Negeri 1 Gianyar, tabel biodata terstruktur, pas foto 3x4 berbingkai,
+ * ketentuan pelaksanaan, QR Code verifikasi, dan kolom pengesahan panitia).
  */
 export async function generateRegistrationProofPdf(
   input: RegistrationProofInput
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  pdfDoc.setTitle(`Bukti Pendaftaran ${input.eventName} - ${input.registrationNo}`);
+  pdfDoc.setTitle(`Kartu Peserta ${input.eventName} - ${input.registrationNo}`);
   pdfDoc.setAuthor('SMA Negeri 1 Gianyar (DOSMAN)');
 
-  const pageW = 210 * MM_TO_PT;
-  const pageH = 297 * MM_TO_PT;
+  const pageW = 210 * MM_TO_PT; // 595.28 pt
+  const pageH = 297 * MM_TO_PT; // 841.89 pt
   const page = pdfDoc.addPage([pageW, pageH]);
 
-  const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontSans = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontSansBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontSansItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+  const fontSerif = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+  const fontSerifBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
 
-  const navy = rgb(0.05, 0.16, 0.32);
-  const gold = rgb(0.83, 0.65, 0.2);
-  const slate = rgb(0.28, 0.34, 0.42);
-  const dark = rgb(0.07, 0.1, 0.16);
-  const border = rgb(0.84, 0.87, 0.92);
+  // Palet formal instansi (Royal Navy, Emas Klasik, Slate Gelap)
+  const navy = rgb(0.06, 0.16, 0.32);
+  const navySoft = rgb(0.11, 0.24, 0.44);
+  const gold = rgb(0.75, 0.56, 0.16);
+  const goldDark = rgb(0.56, 0.39, 0.08);
+  const ink = rgb(0.09, 0.12, 0.18);
+  const slate = rgb(0.32, 0.38, 0.46);
+  const muted = rgb(0.47, 0.53, 0.61);
+  const borderColor = rgb(0.78, 0.82, 0.88);
+  const tintBg = rgb(0.965, 0.975, 0.99);
+  const zebraBg = rgb(0.98, 0.985, 0.995);
+  const white = rgb(1, 1, 1);
 
-  // Header Banner
-  const headerH = 104;
-  page.drawRectangle({ x: 0, y: pageH - headerH, width: pageW, height: headerH, color: navy });
-  page.drawRectangle({ x: 0, y: pageH - headerH - 4, width: pageW, height: 4, color: gold });
+  const marginX = 38;
+  const contentW = pageW - marginX * 2;
 
-  const schoolLogo =
-    (await embedImageFromUrl(pdfDoc, input.eventLogoUrl)) ||
-    (await embedImageFromUrl(pdfDoc, '/images/logo-dosman.webp'));
-  if (schoolLogo) {
-    page.drawImage(schoolLogo, {
-      x: 38,
-      y: pageH - headerH + 18,
-      width: 66,
-      height: 66,
+  const drawCenteredText = (
+    text: string,
+    y: number,
+    size: number,
+    font: PDFFont,
+    color: ReturnType<typeof rgb>,
+    centerX = pageW / 2
+  ) => {
+    const clean = sanitizePdfText(text);
+    const w = font.widthOfTextAtSize(clean, size);
+    page.drawText(clean, { x: centerX - w / 2, y, size, font, color });
+  };
+
+  // 1. Bingkai Ganda Formal Dokumen (Luar Navy + Dalam Emas Halus)
+  page.drawRectangle({
+    x: 22,
+    y: 22,
+    width: pageW - 44,
+    height: pageH - 44,
+    borderColor: navy,
+    borderWidth: 1.4,
+    color: white,
+  });
+  page.drawRectangle({
+    x: 26,
+    y: 26,
+    width: pageW - 52,
+    height: pageH - 52,
+    borderColor: gold,
+    borderWidth: 0.6,
+  });
+
+  // 2. KOP SURAT RESMI SMA NEGERI 1 GIANYAR
+  const kopTopY = pageH - 42;
+  const schoolLogo = await embedImageFromUrl(pdfDoc, '/images/logo-dosman.webp');
+  const customEventLogo =
+    input.eventLogoUrl && !input.eventLogoUrl.includes('logo-dosman')
+      ? await embedImageFromUrl(pdfDoc, input.eventLogoUrl)
+      : null;
+
+  const drawFittedImage = (
+    img: NonNullable<Awaited<ReturnType<typeof embedImageFromUrl>>>,
+    boxX: number,
+    boxY: number,
+    boxW: number,
+    boxH: number
+  ) => {
+    const sc = Math.min(boxW / img.width, boxH / img.height);
+    const dw = img.width * sc;
+    const dh = img.height * sc;
+    page.drawImage(img, {
+      x: boxX + (boxW - dw) / 2,
+      y: boxY + (boxH - dh) / 2,
+      width: dw,
+      height: dh,
     });
+  };
+
+  if (schoolLogo) {
+    drawFittedImage(schoolLogo, marginX + 2, kopTopY - 68, 60, 64);
+  }
+  if (customEventLogo) {
+    drawFittedImage(customEventLogo, pageW - marginX - 62, kopTopY - 68, 60, 64);
   }
 
-  const textStartX = schoolLogo ? 118 : 42;
-  page.drawText('SMA NEGERI 1 GIANYAR (DOSMAN)', {
-    x: textStartX,
-    y: pageH - 34,
-    size: 10,
-    font: fontBold,
-    color: rgb(0.95, 0.85, 0.56),
+  const kopCenterX = customEventLogo ? pageW / 2 : pageW / 2 + 20;
+  drawCenteredText('PEMERINTAH PROVINSI BALI', kopTopY - 11, 9.5, fontSerifBold, slate, kopCenterX);
+  drawCenteredText(
+    'DINAS PENDIDIKAN KEPEMUDAAN DAN OLAHRAGA',
+    kopTopY - 23,
+    10,
+    fontSerifBold,
+    navy,
+    kopCenterX
+  );
+  drawCenteredText('SMA NEGERI 1 GIANYAR', kopTopY - 40, 15.5, fontSerifBold, navy, kopCenterX);
+  drawCenteredText(
+    `PANITIA PELAKSANA ${input.eventName.toUpperCase()} TAHUN ${input.eventYear}`,
+    kopTopY - 53,
+    9,
+    fontSansBold,
+    goldDark,
+    kopCenterX
+  );
+  drawCenteredText(
+    'Jl. Ratna Tegal Tugu, Gianyar, Bali  |  Telp. (0361) 943034  |  sman1-gianyar.sch.id',
+    kopTopY - 65,
+    7.8,
+    fontSans,
+    muted,
+    kopCenterX
+  );
+
+  // Garis Kop Ganda (Tebal Navy + Tipis Emas)
+  const kopLineY = kopTopY - 76;
+  page.drawLine({
+    start: { x: marginX, y: kopLineY },
+    end: { x: pageW - marginX, y: kopLineY },
+    thickness: 2.2,
+    color: navy,
   });
-  page.drawText(sanitizePdfText(input.eventName.toUpperCase()).slice(0, 48), {
-    x: textStartX,
-    y: pageH - 58,
-    size: 18,
-    font: fontBold,
-    color: rgb(1, 1, 1),
-  });
-  page.drawText('BUKTI PENDAFTARAN & KARTU PESERTA RESMI', {
-    x: textStartX,
-    y: pageH - 78,
-    size: 10.5,
-    font: fontReg,
-    color: rgb(0.85, 0.91, 0.98),
+  page.drawLine({
+    start: { x: marginX, y: kopLineY - 3.5 },
+    end: { x: pageW - marginX, y: kopLineY - 3.5 },
+    thickness: 0.8,
+    color: gold,
   });
 
-  // Status & Nomor Peserta Strip
-  let cursorY = pageH - headerH - 36;
+  // 3. JUDUL DOKUMEN FORMAL
+  let cursorY = kopLineY - 22;
+  drawCenteredText('KARTU TANDA PESERTA & BUKTI PENDAFTARAN', cursorY, 13, fontSerifBold, navy);
+  const titleRuleW = 248;
+  page.drawLine({
+    start: { x: (pageW - titleRuleW) / 2, y: cursorY - 4 },
+    end: { x: (pageW + titleRuleW) / 2, y: cursorY - 4 },
+    thickness: 1,
+    color: gold,
+  });
+
+  cursorY -= 15;
+  const subTitle = input.eventTagline
+    ? `${input.eventName} (${input.eventYear}) - ${input.eventTagline}`
+    : `${input.eventName} | Tahun ${input.eventYear}`;
+  drawCenteredText(subTitle.slice(0, 86), cursorY, 8.8, fontSansItalic, slate);
+
+  // 4. STRIP NOMOR PESERTA & STATUS VERIFIKASI
+  cursorY -= 11;
+  const stripH = 42;
+  const stripY = cursorY - stripH;
+
   page.drawRectangle({
-    x: 38,
-    y: cursorY - 40,
-    width: pageW - 76,
-    height: 48,
-    color: rgb(0.96, 0.98, 1),
-    borderColor: border,
-    borderWidth: 1,
+    x: marginX,
+    y: stripY,
+    width: contentW,
+    height: stripH,
+    color: tintBg,
+    borderColor: borderColor,
+    borderWidth: 0.9,
   });
-
-  page.drawText('NOMOR PESERTA', {
-    x: 52,
-    y: cursorY - 12,
-    size: 8.5,
-    font: fontBold,
-    color: slate,
-  });
-  page.drawText(sanitizePdfText(input.registrationNo), {
-    x: 52,
-    y: cursorY - 30,
-    size: 16,
-    font: fontBold,
+  // Bar aksen kiri navy
+  page.drawRectangle({
+    x: marginX,
+    y: stripY,
+    width: 4.5,
+    height: stripH,
     color: navy,
   });
 
+  // Kiri: Nomor Peserta
+  page.drawText('NOMOR PESERTA', {
+    x: marginX + 16,
+    y: stripY + stripH - 14,
+    size: 7.5,
+    font: fontSansBold,
+    color: muted,
+  });
+  page.drawText(sanitizePdfText(input.registrationNo), {
+    x: marginX + 16,
+    y: stripY + 11,
+    size: 15,
+    font: fontSansBold,
+    color: navy,
+  });
+
+  // Garis pemisah vertikal tengah-kanan
+  const dividerX = marginX + contentW - 210;
+  page.drawLine({
+    start: { x: dividerX, y: stripY + 8 },
+    end: { x: dividerX, y: stripY + stripH - 8 },
+    thickness: 0.7,
+    color: borderColor,
+  });
+
+  // Kanan: Status Pendaftaran & Status Pembayaran
   const statusText =
     input.status === 'verified'
       ? 'TERVERIFIKASI'
       : input.status === 'rejected'
-        ? 'DITOLAK / PERLU PERBAIKAN'
+        ? 'DITOLAK'
         : 'MENUNGGU VERIFIKASI';
-  const statusColor =
+  const statusFg =
     input.status === 'verified'
-      ? rgb(0.06, 0.48, 0.28)
+      ? rgb(0.05, 0.44, 0.25)
       : input.status === 'rejected'
-        ? rgb(0.75, 0.14, 0.14)
-        : rgb(0.72, 0.45, 0.05);
-  const stW = fontBold.widthOfTextAtSize(statusText, 11);
+        ? rgb(0.72, 0.12, 0.14)
+        : rgb(0.68, 0.41, 0.04);
+  const statusBg =
+    input.status === 'verified'
+      ? rgb(0.89, 0.97, 0.92)
+      : input.status === 'rejected'
+        ? rgb(0.99, 0.91, 0.91)
+        : rgb(0.99, 0.95, 0.85);
+
   page.drawText('STATUS PENDAFTARAN', {
-    x: pageW - 52 - Math.max(stW, 110),
-    y: cursorY - 12,
-    size: 8.5,
-    font: fontBold,
-    color: slate,
+    x: dividerX + 14,
+    y: stripY + stripH - 14,
+    size: 7.2,
+    font: fontSansBold,
+    color: muted,
+  });
+  const stBadgeW = Math.min(182, fontSansBold.widthOfTextAtSize(statusText, 9) + 18);
+  page.drawRectangle({
+    x: dividerX + 14,
+    y: stripY + 10,
+    width: stBadgeW,
+    height: 17,
+    color: statusBg,
+    borderColor: statusFg,
+    borderWidth: 0.6,
   });
   page.drawText(statusText, {
-    x: pageW - 52 - stW,
-    y: cursorY - 30,
-    size: 11,
-    font: fontBold,
-    color: statusColor,
+    x: dividerX + 23,
+    y: stripY + 15,
+    size: 9,
+    font: fontSansBold,
+    color: statusFg,
   });
 
-  // Main Card: Photo + Detail Peserta
-  cursorY -= 64;
-  const photoBoxW = 104;
-  const photoBoxH = 132;
-  const photoX = 42;
-  const photoY = cursorY - photoBoxH;
+  // 5. SEKSI I: IDENTITAS PESERTA (Pas Foto 3x4 Berbingkai + Tabel Biodata Terstruktur)
+  cursorY = stripY - 16;
+  const drawSectionBar = (title: string, topY: number) => {
+    const barH = 20;
+    page.drawRectangle({
+      x: marginX,
+      y: topY - barH,
+      width: contentW,
+      height: barH,
+      color: navy,
+    });
+    page.drawRectangle({
+      x: marginX,
+      y: topY - barH,
+      width: 4,
+      height: barH,
+      color: gold,
+    });
+    page.drawText(sanitizePdfText(title), {
+      x: marginX + 12,
+      y: topY - 13.5,
+      size: 9,
+      font: fontSansBold,
+      color: white,
+    });
+    return topY - barH;
+  };
 
+  cursorY = drawSectionBar('I. IDENTITAS PESERTA', cursorY) - 10;
+
+  // Pas Foto 3x4 Berbingkai Formal
+  const photoW = 96;
+  const photoH = 128; // rasio tepat 3:4
+  const photoX = marginX + 2;
+  const photoY = cursorY - photoH;
+
+  // Bingkai luar + mat putih
+  page.drawRectangle({
+    x: photoX - 3,
+    y: photoY - 3,
+    width: photoW + 6,
+    height: photoH + 6,
+    color: white,
+    borderColor: navySoft,
+    borderWidth: 1,
+  });
   page.drawRectangle({
     x: photoX,
     y: photoY,
-    width: photoBoxW,
-    height: photoBoxH,
-    color: rgb(0.96, 0.97, 0.98),
-    borderColor: border,
-    borderWidth: 1,
+    width: photoW,
+    height: photoH,
+    color: tintBg,
+    borderColor: borderColor,
+    borderWidth: 0.5,
   });
 
   const photoImg = await embedImageFromUrl(pdfDoc, input.photoUrl);
   if (photoImg) {
-    const scale = Math.min(photoBoxW / photoImg.width, photoBoxH / photoImg.height);
-    const drawW = photoImg.width * scale;
-    const drawH = photoImg.height * scale;
-    page.drawImage(photoImg, {
-      x: photoX + (photoBoxW - drawW) / 2,
-      y: photoY + (photoBoxH - drawH) / 2,
-      width: drawW,
-      height: drawH,
-    });
+    drawFittedImage(photoImg, photoX, photoY, photoW, photoH);
   } else {
-    const ph = 'PAS FOTO';
-    const phW = fontBold.widthOfTextAtSize(ph, 9);
-    page.drawText(ph, {
-      x: photoX + (photoBoxW - phW) / 2,
-      y: photoY + photoBoxH / 2 - 4,
-      size: 9,
-      font: fontBold,
-      color: slate,
-    });
+    drawCenteredText('PAS FOTO', photoY + photoH / 2 + 4, 8.5, fontSansBold, muted, photoX + photoW / 2);
+    drawCenteredText('3 x 4 cm', photoY + photoH / 2 - 9, 8, fontSans, muted, photoX + photoW / 2);
   }
 
-  const infoX = photoX + photoBoxW + 22;
-  const valX = infoX + 126;
-  const maxValW = pageW - valX - 42;
-  let rowY = cursorY - 12;
+  // Keterangan kecil di bawah foto
+  drawCenteredText('Pas Foto Peserta (3x4)', photoY - 14, 7.3, fontSansItalic, muted, photoX + photoW / 2);
+
+  // Tabel Biodata Terstruktur di kanan Pas Foto
+  const tableX = photoX + photoW + 18;
+  const tableW = marginX + contentW - tableX;
+  const labelColW = 118;
+  const valColX = tableX + labelColW + 12;
+  const maxValW = tableW - labelColW - 20;
 
   const payLabel =
     input.feeAmount <= 0
-      ? 'Gratis'
+      ? 'Gratis (Bebas Biaya)'
       : `Rp ${input.feeAmount.toLocaleString('id-ID')} (${
           input.paymentStatus === 'verified'
-            ? 'Lunas / Terverifikasi'
+            ? 'LUNAS / TERVERIFIKASI'
             : input.paymentStatus === 'rejected'
               ? 'Bukti Ditolak'
-              : 'Menunggu Cek Bukti'
+              : input.paymentStatus === 'unpaid'
+                ? 'Belum Dibayar'
+                : 'Menunggu Verifikasi Bukti'
         })`;
 
-  const rows: Array<[string, string]> = [
-    ['NISN (ID Utama)', input.nisn],
-    [input.participantType === 'tim' ? 'Nama Ketua Tim' : 'Nama Lengkap', input.fullName],
-    ...(input.teamName ? [['Nama Tim', input.teamName] as [string, string]] : []),
-    ['Cabang Lomba', `${input.branchName} (${input.branchLevel})`],
-    ['Kategori', input.participantType === 'tim' ? 'Tim / Beregu' : 'Individu'],
-    ['Asal Sekolah', input.schoolName || '-'],
-    ['Kelas / Jenjang', input.gradeLevel || '-'],
-    ['No. WhatsApp', input.phone || '-'],
-    ['Biaya / Pembayaran', payLabel],
-    ['Waktu Daftar', input.registeredAtText],
+  const biodataRows: Array<{ label: string; value: string; bold?: boolean }> = [
+    { label: 'NISN (ID Utama)', value: input.nisn, bold: true },
+    {
+      label: input.participantType === 'tim' ? 'Nama Ketua Tim' : 'Nama Lengkap',
+      value: input.fullName,
+      bold: true,
+    },
+    ...(input.teamName ? [{ label: 'Nama Tim / Regu', value: input.teamName, bold: true }] : []),
+    {
+      label: 'Cabang Lomba',
+      value: `${input.branchName} (${input.branchLevel})`,
+      bold: true,
+    },
+    {
+      label: 'Kategori Peserta',
+      value: input.participantType === 'tim' ? 'Tim / Beregu' : 'Individu',
+    },
+    { label: 'Asal Sekolah', value: input.schoolName || '-' },
+    { label: 'Kelas / Tingkat', value: input.gradeLevel || '-' },
+    { label: 'No. WhatsApp', value: input.phone || '-' },
+    { label: 'Biaya Pendaftaran', value: payLabel, bold: input.paymentStatus === 'verified' },
+    { label: 'Waktu Pendaftaran', value: input.registeredAtText },
   ];
 
-  for (const [label, value] of rows) {
-    page.drawText(label, { x: infoX, y: rowY, size: 9.5, font: fontBold, color: slate });
-    page.drawText(':', { x: valX - 10, y: rowY, size: 9.5, font: fontBold, color: slate });
-    const lines = wrapTextToWidth(value, fontReg, 9.8, maxValW);
-    for (let i = 0; i < Math.min(2, lines.length); i++) {
-      page.drawText(lines[i], {
-        x: valX,
-        y: rowY - i * 13,
-        size: 9.8,
-        font: label === 'NISN (ID Utama)' || label === 'Cabang Lomba' ? fontBold : fontReg,
-        color: dark,
-      });
-    }
-    rowY -= Math.max(19, lines.length * 13 + 6);
-  }
+  const tableTopY = cursorY + 3;
+  let rowTopY = tableTopY;
 
-  // Team members section (jika tim/beregu)
-  let nextY = Math.min(photoY - 22, rowY - 12);
-  if (input.members.length > 0) {
-    page.drawText('ANGGOTA TIM TERDAFTAR', {
-      x: 42,
-      y: nextY,
-      size: 10,
-      font: fontBold,
-      color: navy,
-    });
-    nextY -= 16;
+  biodataRows.forEach((row, idx) => {
+    const valFont = row.bold ? fontSansBold : fontSans;
+    const lines = wrapTextToWidth(row.value, valFont, 9, maxValW);
+    const lineCount = Math.max(1, Math.min(2, lines.length));
+    const rowH = lineCount === 1 ? 18 : 27;
+    const rowBottomY = rowTopY - rowH;
 
     page.drawRectangle({
-      x: 42,
-      y: nextY - 4,
-      width: pageW - 84,
-      height: 20,
-      color: rgb(0.94, 0.96, 0.99),
-      borderColor: border,
-      borderWidth: 0.8,
+      x: tableX,
+      y: rowBottomY,
+      width: tableW,
+      height: rowH,
+      color: idx % 2 === 0 ? white : zebraBg,
+      borderColor: borderColor,
+      borderWidth: 0.5,
     });
-    page.drawText('No', { x: 50, y: nextY + 2, size: 9, font: fontBold, color: navy });
-    page.drawText('NISN', { x: 80, y: nextY + 2, size: 9, font: fontBold, color: navy });
-    page.drawText('Nama Lengkap Anggota', { x: 180, y: nextY + 2, size: 9, font: fontBold, color: navy });
-    page.drawText('Kelas', { x: pageW - 115, y: nextY + 2, size: 9, font: fontBold, color: navy });
-    nextY -= 20;
 
-    input.members.forEach((m, idx) => {
-      page.drawRectangle({
-        x: 42,
-        y: nextY - 4,
-        width: pageW - 84,
-        height: 20,
-        borderColor: border,
-        borderWidth: 0.6,
-      });
-      page.drawText(String(idx + 2), { x: 50, y: nextY + 2, size: 9, font: fontReg, color: dark });
-      page.drawText(sanitizePdfText(m.nisn), { x: 80, y: nextY + 2, size: 9, font: fontBold, color: dark });
-      page.drawText(sanitizePdfText(m.fullName).slice(0, 42), {
-        x: 180,
-        y: nextY + 2,
-        size: 9,
-        font: fontReg,
-        color: dark,
-      });
-      page.drawText(sanitizePdfText(m.gradeLevel || '-').slice(0, 14), {
-        x: pageW - 115,
-        y: nextY + 2,
-        size: 9,
-        font: fontReg,
-        color: dark,
-      });
-      nextY -= 20;
+    const textBaseY = rowTopY - 12.2;
+    page.drawText(sanitizePdfText(row.label), {
+      x: tableX + 8,
+      y: textBaseY,
+      size: 8.6,
+      font: fontSansBold,
+      color: slate,
     });
-    nextY -= 14;
+    page.drawText(':', {
+      x: tableX + labelColW + 2,
+      y: textBaseY,
+      size: 8.6,
+      font: fontSansBold,
+      color: slate,
+    });
+
+    for (let i = 0; i < lineCount; i++) {
+      page.drawText(lines[i], {
+        x: valColX,
+        y: textBaseY - i * 10.8,
+        size: 9,
+        font: valFont,
+        color: row.label === 'Biaya Pendaftaran' && input.paymentStatus === 'verified'
+          ? rgb(0.05, 0.44, 0.25)
+          : ink,
+      });
+    }
+
+    rowTopY = rowBottomY;
+  });
+
+  // Garis bingkai luar tabel biodata
+  page.drawRectangle({
+    x: tableX,
+    y: rowTopY,
+    width: tableW,
+    height: tableTopY - rowTopY,
+    borderColor: navySoft,
+    borderWidth: 0.8,
+  });
+
+  let nextY = Math.min(photoY - 22, rowTopY - 12);
+  let sectionNum = 2;
+
+  // 6. SEKSI II (OPSIONAL): DAFTAR ANGGOTA TIM
+  if (input.members.length > 0) {
+    nextY = drawSectionBar('II. DAFTAR ANGGOTA TIM', nextY) - 6;
+    sectionNum = 3;
+
+    const headH = 18;
+    page.drawRectangle({
+      x: marginX,
+      y: nextY - headH,
+      width: contentW,
+      height: headH,
+      color: tintBg,
+      borderColor: navySoft,
+      borderWidth: 0.7,
+    });
+    page.drawText('No', { x: marginX + 10, y: nextY - 12.5, size: 8.3, font: fontSansBold, color: navy });
+    page.drawText('NISN', { x: marginX + 38, y: nextY - 12.5, size: 8.3, font: fontSansBold, color: navy });
+    page.drawText('Nama Lengkap Anggota', {
+      x: marginX + 132,
+      y: nextY - 12.5,
+      size: 8.3,
+      font: fontSansBold,
+      color: navy,
+    });
+    page.drawText('Kelas', {
+      x: marginX + contentW - 118,
+      y: nextY - 12.5,
+      size: 8.3,
+      font: fontSansBold,
+      color: navy,
+    });
+    page.drawText('Peran', {
+      x: marginX + contentW - 64,
+      y: nextY - 12.5,
+      size: 8.3,
+      font: fontSansBold,
+      color: navy,
+    });
+    nextY -= headH;
+
+    const allTeamRows = [
+      { nisn: input.nisn, fullName: input.fullName, gradeLevel: input.gradeLevel || '-', role: 'Ketua' },
+      ...input.members.map((m) => ({
+        nisn: m.nisn,
+        fullName: m.fullName,
+        gradeLevel: m.gradeLevel || '-',
+        role: 'Anggota',
+      })),
+    ];
+
+    allTeamRows.forEach((m, idx) => {
+      const rH = 16.5;
+      page.drawRectangle({
+        x: marginX,
+        y: nextY - rH,
+        width: contentW,
+        height: rH,
+        color: idx % 2 === 0 ? white : zebraBg,
+        borderColor: borderColor,
+        borderWidth: 0.5,
+      });
+      page.drawText(String(idx + 1), {
+        x: marginX + 12,
+        y: nextY - 11.5,
+        size: 8.3,
+        font: fontSans,
+        color: ink,
+      });
+      page.drawText(sanitizePdfText(m.nisn), {
+        x: marginX + 38,
+        y: nextY - 11.5,
+        size: 8.3,
+        font: fontSansBold,
+        color: ink,
+      });
+      page.drawText(sanitizePdfText(m.fullName).slice(0, 42), {
+        x: marginX + 132,
+        y: nextY - 11.5,
+        size: 8.3,
+        font: idx === 0 ? fontSansBold : fontSans,
+        color: ink,
+      });
+      page.drawText(sanitizePdfText(m.gradeLevel).slice(0, 10), {
+        x: marginX + contentW - 118,
+        y: nextY - 11.5,
+        size: 8.3,
+        font: fontSans,
+        color: slate,
+      });
+      page.drawText(m.role, {
+        x: marginX + contentW - 64,
+        y: nextY - 11.5,
+        size: 8,
+        font: fontSansBold,
+        color: idx === 0 ? navy : slate,
+      });
+      nextY -= rH;
+    });
+
+    nextY -= 11;
   }
 
-  // Footer Info + QR Code Cek Status
-  const boxH = 112;
-  const boxY = Math.max(54, Math.min(nextY - boxH, 165));
+  // 7. SEKSI KETENTUAN & PETUNJUK PELAKSANAAN
+  const secRoman = sectionNum === 2 ? 'II' : 'III';
+  nextY = drawSectionBar(`${secRoman}. INFORMASI PELAKSANAAN & KETENTUAN PESERTA`, nextY) - 7;
+
+  const infoItems = [
+    `Lokasi Pelaksanaan: ${input.venue || 'SMA Negeri 1 Gianyar, Jl. Ratna Tegal Tugu, Gianyar'}${
+      input.eventDateText ? `  |  Jadwal: ${input.eventDateText}` : ''
+    }.`,
+    'Kartu Tanda Peserta ini wajib dicetak dan dibawa saat registrasi ulang serta selama perlombaan berlangsung.',
+    'Peserta mengenakan seragam sekolah asal yang rapi, hadir minimal 30 menit sebelum lomba, dan membawa kartu pelajar asli.',
+    'Keaslian kartu, status verifikasi terbaru, dan unduhan E-Sertifikat resmi dapat diakses melalui QR Code di bawah ini.',
+  ];
+
+  // Kotak latar halus untuk daftar ketentuan
+  const ruleLinesAll: Array<{ num: string; lines: string[] }> = infoItems.map((txt, idx) => ({
+    num: `${idx + 1}.`,
+    lines: wrapTextToWidth(txt, fontSans, 8.3, contentW - 36),
+  }));
+  const totalRuleLines = ruleLinesAll.reduce((acc, it) => acc + it.lines.length, 0);
+  const rulesBoxH = totalRuleLines * 11.2 + infoItems.length * 3 + 12;
+  const rulesBoxY = nextY - rulesBoxH;
+
   page.drawRectangle({
-    x: 42,
-    y: boxY,
-    width: pageW - 84,
-    height: boxH,
-    color: rgb(0.98, 0.99, 1),
-    borderColor: border,
-    borderWidth: 1,
+    x: marginX,
+    y: rulesBoxY,
+    width: contentW,
+    height: rulesBoxH,
+    color: zebraBg,
+    borderColor: borderColor,
+    borderWidth: 0.7,
+  });
+
+  let ry = nextY - 12.5;
+  for (const item of ruleLinesAll) {
+    page.drawText(item.num, {
+      x: marginX + 10,
+      y: ry,
+      size: 8.3,
+      font: fontSansBold,
+      color: navy,
+    });
+    for (let i = 0; i < item.lines.length; i++) {
+      page.drawText(item.lines[i], {
+        x: marginX + 24,
+        y: ry - i * 11.2,
+        size: 8.3,
+        font: i === 0 && item.num === '1.' ? fontSansBold : fontSans,
+        color: ink,
+      });
+    }
+    ry -= item.lines.length * 11.2 + 3;
+  }
+
+  // 8. BLOK PENGESAHAN & VERIFIKASI QR CODE (2 Kolom Formal Seimbang)
+  const footerBlockH = 108;
+  const footerBlockY = Math.max(48, rulesBoxY - footerBlockH - 16);
+
+  // Kolom Kiri: Kotak Verifikasi Digital & QR Code
+  const qrCardW = 270;
+  page.drawRectangle({
+    x: marginX,
+    y: footerBlockY,
+    width: qrCardW,
+    height: footerBlockH,
+    color: tintBg,
+    borderColor: borderColor,
+    borderWidth: 0.8,
   });
 
   const qrBuf = await QRCode.toBuffer(input.lookupUrl, {
     type: 'png',
-    width: 220,
+    width: 240,
     margin: 1,
-    color: { dark: '#0f172a', light: '#ffffff' },
+    color: { dark: '#0f294a', light: '#ffffff' },
   });
   const qrImg = await pdfDoc.embedPng(qrBuf);
-  page.drawImage(qrImg, { x: 56, y: boxY + 14, width: 84, height: 84 });
+  const qrSize = 78;
+  page.drawRectangle({
+    x: marginX + 11,
+    y: footerBlockY + (footerBlockH - qrSize) / 2 - 2,
+    width: qrSize + 4,
+    height: qrSize + 4,
+    color: white,
+    borderColor: borderColor,
+    borderWidth: 0.6,
+  });
+  page.drawImage(qrImg, {
+    x: marginX + 13,
+    y: footerBlockY + (footerBlockH - qrSize) / 2,
+    width: qrSize,
+    height: qrSize,
+  });
 
-  const noteX = 156;
-  page.drawText('INFORMASI PELAKSANAAN & VERIFIKASI', {
-    x: noteX,
-    y: boxY + boxH - 22,
-    size: 9.5,
-    font: fontBold,
+  const qrTextX = marginX + 108;
+  const qrTextMaxW = qrCardW - 118;
+  page.drawText('VERIFIKASI DIGITAL', {
+    x: qrTextX,
+    y: footerBlockY + footerBlockH - 22,
+    size: 8.8,
+    font: fontSansBold,
     color: navy,
   });
-  const notes = [
-    `Lokasi: ${input.venue || 'SMA Negeri 1 Gianyar'}`,
-    ...(input.eventDateText ? [`Jadwal: ${input.eventDateText}`] : []),
-    'Simpan dan bawa bukti pendaftaran ini saat registrasi ulang / pelaksanaan lomba.',
-    'Pindai QR Code di samping atau masukkan NISN di halaman kegiatan untuk cek status & unduh E-Sertifikat.',
-  ];
-  let ny = boxY + boxH - 38;
-  for (const line of notes) {
-    const wrapped = wrapTextToWidth(line, fontReg, 8.6, pageW - noteX - 52);
-    for (const w of wrapped) {
-      page.drawText(w, { x: noteX, y: ny, size: 8.6, font: fontReg, color: slate });
-      ny -= 12;
-    }
+  const qrDescLines = wrapTextToWidth(
+    'Pindai QR Code ini untuk memvalidasi keaslian kartu peserta, memeriksa status verifikasi, dan mengunduh E-Sertifikat.',
+    fontSans,
+    7.8,
+    qrTextMaxW
+  );
+  qrDescLines.forEach((ln, idx) => {
+    page.drawText(ln, {
+      x: qrTextX,
+      y: footerBlockY + footerBlockH - 36 - idx * 10.5,
+      size: 7.8,
+      font: fontSans,
+      color: slate,
+    });
+  });
+  page.drawText(`ID: ${sanitizePdfText(input.registrationNo)}`, {
+    x: qrTextX,
+    y: footerBlockY + 24,
+    size: 7.6,
+    font: fontSansBold,
+    color: navySoft,
+  });
+  page.drawText(`NISN: ${sanitizePdfText(input.nisn)}`, {
+    x: qrTextX,
+    y: footerBlockY + 13,
+    size: 7.6,
+    font: fontSans,
+    color: slate,
+  });
+
+  // Kolom Kanan: Kolom Pengesahan & Paraf Panitia Registrasi Ulang
+  const sigCardX = marginX + qrCardW + 14;
+  const sigCardW = contentW - qrCardW - 14;
+  const sigCenterX = sigCardX + sigCardW / 2;
+  const printDateStr = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
+
+  page.drawRectangle({
+    x: sigCardX,
+    y: footerBlockY,
+    width: sigCardW,
+    height: footerBlockH,
+    color: white,
+    borderColor: borderColor,
+    borderWidth: 0.8,
+  });
+
+  drawCenteredText(`Gianyar, ${printDateStr}`, footerBlockY + footerBlockH - 18, 8.5, fontSerif, ink, sigCenterX);
+  drawCenteredText(
+    `Panitia Pelaksana ${input.eventName}`.slice(0, 38),
+    footerBlockY + footerBlockH - 31,
+    8.5,
+    fontSerifBold,
+    navy,
+    sigCenterX
+  );
+  drawCenteredText('SMA Negeri 1 Gianyar', footerBlockY + footerBlockH - 43, 8.2, fontSerif, slate, sigCenterX);
+
+  if (input.status === 'verified') {
+    const stampW = 138;
+    const stampH = 20;
+    page.drawRectangle({
+      x: sigCenterX - stampW / 2,
+      y: footerBlockY + 34,
+      width: stampW,
+      height: stampH,
+      color: rgb(0.92, 0.98, 0.94),
+      borderColor: rgb(0.08, 0.48, 0.28),
+      borderWidth: 0.8,
+    });
+    drawCenteredText(
+      'TERVERIFIKASI ELEKTRONIK',
+      footerBlockY + 41,
+      7.4,
+      fontSansBold,
+      rgb(0.05, 0.44, 0.25),
+      sigCenterX
+    );
   }
 
-  page.drawText(
-    sanitizePdfText(`Dicetak otomatis melalui Portal Kegiatan SMA Negeri 1 Gianyar • ${input.eventName}`),
-    { x: 42, y: 26, size: 8, font: fontReg, color: slate }
+  // Garis paraf panitia registrasi ulang
+  page.drawLine({
+    start: { x: sigCardX + 30, y: footerBlockY + 23 },
+    end: { x: sigCardX + sigCardW - 30, y: footerBlockY + 23 },
+    thickness: 0.7,
+    color: slate,
+  });
+  drawCenteredText(
+    'Paraf Petugas Registrasi Ulang',
+    footerBlockY + 11,
+    7.4,
+    fontSansItalic,
+    muted,
+    sigCenterX
+  );
+
+  // 9. FOOTER RESMI BAGIAN BAWAH
+  const printTimeStr = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date());
+  drawCenteredText(
+    `Dokumen resmi Portal Kegiatan SMA Negeri 1 Gianyar (sman1-gianyar.sch.id)  |  Dicetak pada ${printTimeStr}`,
+    33,
+    7.3,
+    fontSansItalic,
+    muted
   );
 
   return pdfDoc.save();
