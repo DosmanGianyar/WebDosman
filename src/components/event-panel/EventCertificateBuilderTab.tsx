@@ -113,6 +113,7 @@ export default function EventCertificateBuilderTab({
 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingWatermark, setUploadingWatermark] = useState(false);
   const [previewing, setPreviewing] = useState(false);
 
   const meta = layout.meta || DEFAULT_PIAGAM_META;
@@ -206,6 +207,27 @@ export default function EventCertificateBuilderTab({
       swalError(err instanceof Error ? err.message : 'Gagal unggah');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleUploadWatermark = async (file: File) => {
+    setUploadingWatermark(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('category', 'certificates');
+      const res = await fetch(`/api/event-panel/${event.slug}/upload`, {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal mengunggah logo watermark');
+      updateMeta({ watermarkUrl: data.url, watermarkEnabled: true });
+      swalToast('Logo watermark berhasil diunggah! Klik Simpan Template untuk menerapkan.');
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal unggah logo watermark');
+    } finally {
+      setUploadingWatermark(false);
     }
   };
 
@@ -462,13 +484,16 @@ export default function EventCertificateBuilderTab({
                   className="absolute bottom-0 left-0 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none"
                 />
 
-                {/* Watermark Logo Sekolah */}
-                <img
-                  src="/images/logo-dosman.webp"
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute left-1/2 top-[50%] -translate-x-1/2 -translate-y-1/2 w-28 sm:w-36 opacity-[0.07] pointer-events-none"
-                />
+                {/* Watermark Logo Tengah (Logo OSIS / Kegiatan / Sekolah) */}
+                {meta.watermarkEnabled !== false && (
+                  <img
+                    src={meta.watermarkUrl || '/images/logo-dosman.webp'}
+                    alt=""
+                    aria-hidden="true"
+                    style={{ opacity: meta.watermarkOpacity ?? 0.08 }}
+                    className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 w-28 sm:w-36 max-h-[38%] object-contain pointer-events-none"
+                  />
+                )}
 
                 {/* Konten Piagam Resmi */}
                 <div className="relative h-full flex flex-col justify-between px-6 sm:px-9 py-3.5 sm:py-5 text-center">
@@ -935,43 +960,125 @@ export default function EventCertificateBuilderTab({
             </div>
           </div>
 
-          {/* Card 3: Tema Warna Desain Piagam Resmi (jika tidak pakai BG Kustom) */}
+          {/* Card 3: Tema Warna & Logo Watermark Tengah (jika tidak pakai BG Kustom) */}
           {!isCustomBg && (
-            <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-3">
-              <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                <Palette className="w-4 h-4 text-brand-gold-dark" /> Tema Warna Piagam Resmi
-              </h4>
-              <div className="grid grid-cols-3 gap-2">
-                {THEME_OPTIONS.map((opt) => {
-                  const selected = meta.themeAccent === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => updateMeta({ themeAccent: opt.id })}
-                      className={`rounded-xl border-2 p-2.5 text-left transition ${
-                        selected
-                          ? 'border-brand-blue bg-sky-50/70 shadow-sm'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 mb-1.5">
-                        <span
-                          style={{ backgroundColor: opt.primaryHex }}
-                          className="w-4 h-4 rounded-full border border-black/10"
-                        />
-                        <span
-                          style={{ backgroundColor: opt.goldHex }}
-                          className="w-4 h-4 rounded-full border border-black/10"
-                        />
-                      </div>
-                      <div className="text-[11px] font-bold text-slate-800 leading-tight">
-                        {opt.label}
-                      </div>
-                    </button>
-                  );
-                })}
+            <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="space-y-3">
+                <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-brand-gold-dark" /> Tema Warna &amp; Watermark
+                  Piagam
+                </h4>
+                <div className="grid grid-cols-3 gap-2">
+                  {THEME_OPTIONS.map((opt) => {
+                    const selected = meta.themeAccent === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateMeta({ themeAccent: opt.id })}
+                        className={`rounded-xl border-2 p-2.5 text-left transition ${
+                          selected
+                            ? 'border-brand-blue bg-sky-50/70 shadow-sm'
+                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                          <span
+                            style={{ backgroundColor: opt.primaryHex }}
+                            className="w-4 h-4 rounded-full border border-black/10"
+                          />
+                          <span
+                            style={{ backgroundColor: opt.goldHex }}
+                            className="w-4 h-4 rounded-full border border-black/10"
+                          />
+                        </div>
+                        <div className="text-[11px] font-bold text-slate-800 leading-tight">
+                          {opt.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              {/* Upload Logo Watermark Tengah (mis. Logo OSIS / MACDOS) */}
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={meta.watermarkEnabled !== false}
+                      onChange={(e) => updateMeta({ watermarkEnabled: e.target.checked })}
+                      className="rounded border-slate-300"
+                    />
+                    Logo Watermark Tengah (OSIS / Kegiatan)
+                  </label>
+                  {meta.watermarkUrl && (
+                    <button
+                      type="button"
+                      onClick={() => updateMeta({ watermarkUrl: '' })}
+                      className="text-[11px] font-bold text-slate-500 hover:text-rose-600 underline"
+                    >
+                      Reset ke Logo Sekolah
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-14 h-14 rounded-xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shrink-0">
+                    <img
+                      src={meta.watermarkUrl || '/images/logo-dosman.webp'}
+                      alt="Logo Watermark"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </div>
+                  <div className="flex-1 space-y-1.5 min-w-0">
+                    <div className="text-[11px] text-slate-600">
+                      {meta.watermarkUrl
+                        ? 'Menggunakan logo watermark kustom (mis. Logo OSIS / Kegiatan).'
+                        : 'Saat ini memakai logo sekolah bawaan. Unggah PNG transparan (mis. Logo OSIS) untuk menggantinya.'}
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-brand-blue text-xs font-bold text-slate-800 cursor-pointer shadow-sm">
+                      {uploadingWatermark ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5 text-brand-blue" />
+                      )}
+                      {meta.watermarkUrl ? 'Ganti Logo Watermark' : 'Upload Logo Watermark'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleUploadWatermark(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {meta.watermarkEnabled !== false && (
+                  <div className="flex items-center gap-2.5 pt-1">
+                    <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                      Kepekatan ({Math.round((meta.watermarkOpacity ?? 0.08) * 100)}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={0.03}
+                      max={0.25}
+                      step={0.01}
+                      value={meta.watermarkOpacity ?? 0.08}
+                      onChange={(e) =>
+                        updateMeta({ watermarkOpacity: Number(e.target.value) })
+                      }
+                      className="flex-1 accent-[#058fd3]"
+                    />
+                  </div>
+                )}
+              </div>
+
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">
                 <strong>Data otomatis dari pendaftaran peserta:</strong> Nama Lengkap Peserta, Asal
                 Sekolah, Nama Tim (jika beregu), Cabang Lomba, Predikat (Peserta/Juara), dan NISN

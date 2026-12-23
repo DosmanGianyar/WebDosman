@@ -83,6 +83,9 @@ export interface CertificatePiagamMeta {
   electronicSignEnabled: boolean;
   showSchoolKop: boolean;
   themeAccent: CertificateThemeAccent;
+  watermarkUrl: string;
+  watermarkEnabled: boolean;
+  watermarkOpacity: number;
 }
 
 export interface CertificateLayoutConfig {
@@ -131,6 +134,9 @@ export const DEFAULT_PIAGAM_META: CertificatePiagamMeta = {
   electronicSignEnabled: true,
   showSchoolKop: true,
   themeAccent: 'navy_gold',
+  watermarkUrl: '',
+  watermarkEnabled: true,
+  watermarkOpacity: 0.08,
 };
 
 export const DEFAULT_CERTIFICATE_LAYOUT: CertificateLayoutConfig = {
@@ -457,6 +463,20 @@ export function parseCertificateLayout(raw?: string | null): CertificateLayoutCo
         showSchoolKop:
           metaRaw.showSchoolKop !== undefined ? Boolean(metaRaw.showSchoolKop) : true,
         themeAccent,
+        watermarkUrl:
+          typeof metaRaw.watermarkUrl === 'string' &&
+          (metaRaw.watermarkUrl.startsWith('/uploads/') ||
+            metaRaw.watermarkUrl.startsWith('/images/'))
+            ? metaRaw.watermarkUrl.trim().slice(0, 500)
+            : '',
+        watermarkEnabled:
+          metaRaw.watermarkEnabled !== undefined ? Boolean(metaRaw.watermarkEnabled) : true,
+        watermarkOpacity: clampNum(
+          Number(metaRaw.watermarkOpacity),
+          0.02,
+          0.35,
+          DEFAULT_PIAGAM_META.watermarkOpacity
+        ),
       },
     };
   } catch {

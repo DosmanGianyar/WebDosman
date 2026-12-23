@@ -361,19 +361,23 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       });
     }
 
-    // 3. Watermark halus Logo SMA Negeri 1 Gianyar di tengah
-    const watermark = await embedWatermarkFromUrl(pdfDoc, '/images/logo-dosman.webp', 0.06);
-    if (watermark) {
-      const wmSize = isLandscape ? 235 : 210;
-      const wmScale = Math.min(wmSize / watermark.width, wmSize / watermark.height);
-      const wmW = watermark.width * wmScale;
-      const wmH = watermark.height * wmScale;
-      page.drawImage(watermark, {
-        x: (pageW - wmW) / 2,
-        y: pageH * 0.46 - wmH / 2,
-        width: wmW,
-        height: wmH,
-      });
+    // 3. Watermark halus di tengah (bisa pakai Logo OSIS / logo kegiatan hasil upload manual atau default logo sekolah)
+    if (meta.watermarkEnabled !== false) {
+      const wmSrc = meta.watermarkUrl || '/images/logo-dosman.webp';
+      const wmOpacity = Math.min(0.35, Math.max(0.02, Number(meta.watermarkOpacity) || 0.08));
+      const watermark = await embedWatermarkFromUrl(pdfDoc, wmSrc, wmOpacity);
+      if (watermark) {
+        const wmSize = isLandscape ? 235 : 210;
+        const wmScale = Math.min(wmSize / watermark.width, wmSize / watermark.height);
+        const wmW = watermark.width * wmScale;
+        const wmH = watermark.height * wmScale;
+        page.drawImage(watermark, {
+          x: (pageW - wmW) / 2,
+          y: pageH * 0.44 - wmH / 2,
+          width: wmW,
+          height: wmH,
+        });
+      }
     }
 
     // 4. Kop Surat Resmi SMA Negeri 1 Gianyar (dari SIMAK — ukuran besar & tegas)
