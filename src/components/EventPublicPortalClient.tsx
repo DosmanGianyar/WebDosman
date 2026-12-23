@@ -455,7 +455,7 @@ export default function EventPublicPortalClient({
               <img
                 src={event.logoUrl}
                 alt={`Logo ${event.name}`}
-                className="w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-2xl bg-white/10 p-2 border border-white/15 shrink-0"
+                className="w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-2xl bg-white/95 p-2 border border-white/30 shadow-md shrink-0"
               />
             )}
             <div className="space-y-1.5">

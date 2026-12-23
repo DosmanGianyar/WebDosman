@@ -103,12 +103,18 @@ export default function EventPanelShell({
       <header className="sticky top-0 z-30 bg-gradient-to-r from-brand-night via-brand-deep to-brand-blue-dark text-white border-b border-white/10 shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-brand-gold/20 border border-brand-gold/40 flex items-center justify-center shrink-0">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                event.logoUrl
+                  ? 'bg-white/95 border border-white/40 p-1 shadow-sm'
+                  : 'bg-brand-gold/20 border border-brand-gold/40'
+              }`}
+            >
               {event.logoUrl ? (
                 <img
                   src={event.logoUrl}
                   alt={event.name}
-                  className="w-8 h-8 object-contain rounded"
+                  className="w-full h-full object-contain rounded"
                 />
               ) : (
                 <Trophy className="w-5 h-5 text-brand-gold-light" />
