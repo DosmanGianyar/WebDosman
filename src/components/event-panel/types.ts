@@ -102,6 +102,9 @@ export interface RegistrationDTO {
   certificateIssued: boolean;
   certificateIssuedAt: string | null;
   certificateTemplateId: number | null;
+  moodleUsername: string;
+  moodlePassword: string;
+  moodleCohort: string;
   createdAt: string;
   members: TeamMemberDTO[];
 }

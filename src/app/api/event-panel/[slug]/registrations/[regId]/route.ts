@@ -4,6 +4,9 @@ import { requireEventAdmin } from '@/lib/auth';
 import {
   formatCertificateNumber,
   generateCertificateCode,
+  generateMoodleCohortId,
+  generateMoodlePassword,
+  generateMoodleUsername,
 } from '@/lib/competitionEvents';
 
 export async function PATCH(
@@ -22,7 +25,7 @@ export async function PATCH(
   const existing = await prisma.competitionRegistration.findFirst({
     where: { id, eventId: auth.event.id },
     include: {
-      branch: { select: { code: true } },
+      branch: { select: { code: true, level: true } },
       event: {
         select: {
           id: true,
@@ -47,6 +50,27 @@ export async function PATCH(
       data.status = body.status;
       data.reviewedBy = auth.session.name || auth.session.username;
       data.reviewedAt = new Date();
+      // Otomatis buatkan kredensial Moodle & Cohort saat peserta diverifikasi
+      if (body.status === 'verified') {
+        if (!existing.moodleUsername) {
+          data.moodleUsername = generateMoodleUsername(
+            existing.event.slug,
+            existing.branch.code,
+            existing.nisn
+          );
+        }
+        if (!existing.moodlePassword) {
+          data.moodlePassword = generateMoodlePassword();
+        }
+        if (!existing.moodleCohort) {
+          data.moodleCohort = generateMoodleCohortId(
+            existing.event.slug,
+            existing.event.year,
+            existing.branch.code,
+            existing.branch.level
+          );
+        }
+      }
     }
     if (['free', 'unpaid', 'pending', 'verified', 'rejected'].includes(body.paymentStatus)) {
       data.paymentStatus = body.paymentStatus;

@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { parseContactInfo } from '@/lib/competitionEvents';
+import {
+  generateMoodleCohortId,
+  generateMoodlePassword,
+  generateMoodleUsername,
+  parseContactInfo,
+} from '@/lib/competitionEvents';
 import { generateRegistrationProofPdf } from '@/lib/certificatePdf';
 import { verifySignedEventToken } from '@/lib/eventSecurity';
 import { checkRateLimit, getClientIp } from '@/lib/tracerStudyServer';
@@ -77,6 +82,25 @@ export async function GET(
     );
   }
 
+  // Pastikan peserta yang sudah terverifikasi selalu memiliki kredensial Moodle & Cohort
+  let moodleUsername = '';
+  let moodlePassword = '';
+  let moodleCohort = '';
+  if (reg.status === 'verified') {
+    moodleUsername =
+      reg.moodleUsername || generateMoodleUsername(event.slug, reg.branch.code, reg.nisn);
+    moodlePassword = reg.moodlePassword || generateMoodlePassword();
+    moodleCohort =
+      reg.moodleCohort ||
+      generateMoodleCohortId(event.slug, event.year, reg.branch.code, reg.branch.level);
+    if (!reg.moodleUsername || !reg.moodlePassword || !reg.moodleCohort) {
+      await prisma.competitionRegistration.update({
+        where: { id: reg.id },
+        data: { moodleUsername, moodlePassword, moodleCohort },
+      });
+    }
+  }
+
   const contact = parseContactInfo(event.contactInfoJson);
   const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id').replace(
     /\/+$/,
@@ -117,6 +141,9 @@ export async function GET(
       gradeLevel: m.gradeLevel,
     })),
     lookupUrl,
+    moodleUsername,
+    moodlePassword,
+    moodleCohort,
   });
 
   return new NextResponse(Buffer.from(pdfBytes), {

@@ -616,6 +616,88 @@ export function formatCertificateNumber(
   return `${String(seq).padStart(3, '0')}/${cleanPrefix}-${cleanCode}/SMAN1GYR/${year}`;
 }
 
+/**
+ * Generator kredensial akun Moodle & Cohort sesuai standar EXAM DOSMAN + kebijakan password Moodle:
+ * - Username: huruf kecil [a-z0-9_], unik per kegiatan + cabang + NISN
+ * - Password: 10 karakter (Huruf Besar, huruf kecil, angka 2-9, simbol * # @ !),
+ *   bebas karakter rancu (0/O/1/l/I) dan bebas titik dua (:) agar 100% kompatibel dengan QR Scanner EXAM DOSMAN.
+ * - Cohort ID: kode unik per kegiatan + tahun + cabang + jenjang (siap pakai di kolom `cohort1` Upload Users Moodle).
+ */
+export function generateMoodleUsername(
+  eventSlug: string,
+  branchCode: string,
+  nisn: string
+): string {
+  const evPart = sanitizeEventSlug(eventSlug).replace(/[^a-z0-9]+/g, '').slice(0, 10) || 'evt';
+  const brPart = String(branchCode || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 8) || 'lmb';
+  const nisnPart = normalizeNisn(nisn).slice(0, 10);
+  return `${evPart}_${brPart}_${nisnPart}`.slice(0, 48);
+}
+
+export function generateMoodlePassword(): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // tanpa I, O
+  const lower = 'abcdefghjkmnpqrstuvwxyz'; // tanpa i, l, o
+  const digits = '23456789'; // tanpa 0, 1
+  const specials = '*#@!'; // tanpa ':' agar aman untuk payload QR DOSMAN_LOGIN:user:pass:name
+
+  const pick = (chars: string) => chars[crypto.randomInt(0, chars.length)];
+  return [
+    pick(upper),
+    pick(lower),
+    pick(lower),
+    pick(digits),
+    pick(digits),
+    pick(specials),
+    pick(upper),
+    pick(upper),
+    pick(digits),
+    pick(digits),
+  ].join('');
+}
+
+export function generateMoodleCohortId(
+  eventSlug: string,
+  eventYear: number,
+  branchCode: string,
+  branchLevel: string
+): string {
+  const evPart =
+    sanitizeEventSlug(eventSlug).replace(/[^a-z0-9]+/g, '').toUpperCase().slice(0, 12) || 'EVENT';
+  const brPart = sanitizeBranchCode(branchCode).slice(0, 12) || 'UMUM';
+  const lvlPart = String(branchLevel || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '')
+    .slice(0, 8);
+  return [evPart + String(eventYear || ''), brPart, lvlPart].filter(Boolean).join('-').slice(0, 80);
+}
+
+export function splitFullNameForMoodle(
+  fullName: string,
+  fallbackLastName: string
+): { firstname: string; lastname: string } {
+  const parts = String(fullName || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return { firstname: 'Peserta', lastname: fallbackLastName || 'DOSMAN' };
+  }
+  if (parts.length === 1) {
+    return {
+      firstname: parts[0],
+      lastname: String(fallbackLastName || 'Peserta').trim().slice(0, 64) || 'Peserta',
+    };
+  }
+  return {
+    firstname: parts.slice(0, -1).join(' '),
+    lastname: parts[parts.length - 1],
+  };
+}
+
 export function csvEscape(value: unknown): string {
   const raw = Array.isArray(value) ? value.join('; ') : String(value ?? '');
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;

@@ -93,6 +93,9 @@ export async function GET(
       certificateIssued: r.certificateIssued,
       certificateIssuedAt: r.certificateIssuedAt?.toISOString() || null,
       certificateTemplateId: r.certificateTemplateId,
+      moodleUsername: r.moodleUsername,
+      moodlePassword: r.moodlePassword,
+      moodleCohort: r.moodleCohort,
       createdAt: r.createdAt.toISOString(),
       members: r.members.map((m) => ({
         id: m.id,

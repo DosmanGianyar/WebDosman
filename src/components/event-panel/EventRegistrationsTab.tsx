@@ -26,6 +26,7 @@ import {
   Copy,
   User,
   GraduationCap,
+  KeyRound,
 } from 'lucide-react';
 import { swalConfirm, swalError, swalToast, swalWarning } from '@/lib/swal';
 import { toWhatsappUrl } from '@/lib/tracerStudy';
@@ -633,6 +634,13 @@ export default function EventRegistrationsTab({
             Terbitkan Sertifikat Massal
           </button>
           <a
+            href={`/api/event-panel/${event.slug}/registrations/export-moodle${branchFilter ? `?branchId=${encodeURIComponent(branchFilter)}` : ''}`}
+            title="Unduh CSV akun peserta Terverifikasi siap upload ke Moodle lengkap dengan Cohort per cabang lomba"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+          >
+            <KeyRound className="w-3.5 h-3.5" /> Export Akun Moodle (CSV)
+          </a>
+          <a
             href={`/api/event-panel/${event.slug}/registrations/export`}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
           >
@@ -943,6 +951,56 @@ export default function EventRegistrationsTab({
                   )}
                 </div>
               </div>
+
+              {/* Akun CBT / Moodle Peserta (otomatis terbit saat terverifikasi) */}
+              {selected.status === 'verified' && selected.moodleUsername && (
+                <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                      <KeyRound className="w-4 h-4 text-indigo-600" /> Akun CBT Moodle / EXAM
+                      DOSMAN (Tercetak di Kartu Peserta)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(
+                          `Username: ${selected.moodleUsername}\nPassword: ${selected.moodlePassword}\nCohort: ${selected.moodleCohort}`
+                        );
+                        swalToast('Kredensial Moodle disalin');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100"
+                    >
+                      <Copy className="w-3 h-3" /> Salin Akun
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div className="bg-white rounded-lg p-2.5 border border-indigo-100">
+                      <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                        Username Moodle
+                      </div>
+                      <div className="font-mono font-bold text-slate-900 mt-0.5 break-all">
+                        {selected.moodleUsername}
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-lg p-2.5 border border-indigo-100">
+                      <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                        Password Moodle
+                      </div>
+                      <div className="font-mono font-bold text-emerald-700 mt-0.5">
+                        {selected.moodlePassword}
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-lg p-2.5 border border-indigo-100">
+                      <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                        Cohort Kategori
+                      </div>
+                      <div className="font-mono font-bold text-indigo-800 mt-0.5 break-all">
+                        {selected.moodleCohort || '-'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Anggota Tim */}
               {selected.members.length > 0 && (

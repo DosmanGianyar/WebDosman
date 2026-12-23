@@ -1044,6 +1044,9 @@ export interface RegistrationProofInput {
   registeredAtText: string;
   members: Array<{ nisn: string; fullName: string; gradeLevel?: string }>;
   lookupUrl: string;
+  moodleUsername?: string;
+  moodlePassword?: string;
+  moodleCohort?: string;
 }
 
 /**
@@ -1067,6 +1070,7 @@ export async function generateRegistrationProofPdf(
   const fontSansItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
   const fontSerif = await pdfDoc.embedFont(StandardFonts.TimesRoman);
   const fontSerifBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const fontMonoBold = await pdfDoc.embedFont(StandardFonts.CourierBold);
 
   // Palet formal instansi (Royal Navy, Emas Klasik, Slate Gelap)
   const navy = rgb(0.06, 0.16, 0.32);
@@ -1579,9 +1583,151 @@ export async function generateRegistrationProofPdf(
     nextY -= 11;
   }
 
+  // 6b. SEKSI AKSES UJIAN CBT / MOODLE (OTOMATIS TAMPIL HANYA JIKA TERVERIFIKASI)
+  const hasMoodleCreds =
+    input.status === 'verified' &&
+    Boolean(input.moodleUsername?.trim()) &&
+    Boolean(input.moodlePassword?.trim());
+
+  const toRoman = (n: number) => (n === 2 ? 'II' : n === 3 ? 'III' : 'IV');
+
+  if (hasMoodleCreds) {
+    const moodleSecTitle = `${toRoman(sectionNum)}. AKSES UJIAN CBT / MOODLE (EXAM DOSMAN)`;
+    sectionNum++;
+    nextY = drawSectionBar(moodleSecTitle, nextY) - 6;
+
+    const credH = 74;
+    const credY = nextY - credH;
+    page.drawRectangle({
+      x: marginX,
+      y: credY,
+      width: contentW,
+      height: credH,
+      color: rgb(0.95, 0.975, 1),
+      borderColor: navySoft,
+      borderWidth: 0.9,
+    });
+    // Bar aksen kiri biru tegas
+    page.drawRectangle({
+      x: marginX,
+      y: credY,
+      width: 4.5,
+      height: credH,
+      color: rgb(0.02, 0.45, 0.78),
+    });
+
+    const mUser = sanitizePdfText(input.moodleUsername || '');
+    const mPass = sanitizePdfText(input.moodlePassword || '');
+    const mCohort = sanitizePdfText(input.moodleCohort || '-');
+
+    // Kolom kiri: Username & Password (Courier Bold agar sangat jelas membedakan huruf/angka)
+    const leftColX = marginX + 14;
+    const midColX = marginX + 225;
+
+    page.drawText('USERNAME MOODLE', {
+      x: leftColX,
+      y: credY + credH - 13,
+      size: 7,
+      font: fontSansBold,
+      color: muted,
+    });
+    page.drawRectangle({
+      x: leftColX,
+      y: credY + credH - 34,
+      width: 196,
+      height: 18,
+      color: white,
+      borderColor: borderColor,
+      borderWidth: 0.7,
+    });
+    page.drawText(mUser.slice(0, 26), {
+      x: leftColX + 6,
+      y: credY + credH - 28.5,
+      size: 9.8,
+      font: fontMonoBold,
+      color: navy,
+    });
+
+    page.drawText('PASSWORD MOODLE', {
+      x: midColX,
+      y: credY + credH - 13,
+      size: 7,
+      font: fontSansBold,
+      color: muted,
+    });
+    page.drawRectangle({
+      x: midColX,
+      y: credY + credH - 34,
+      width: 146,
+      height: 18,
+      color: white,
+      borderColor: rgb(0.1, 0.52, 0.34),
+      borderWidth: 0.8,
+    });
+    page.drawText(mPass.slice(0, 20), {
+      x: midColX + 6,
+      y: credY + credH - 28.5,
+      size: 10.5,
+      font: fontMonoBold,
+      color: rgb(0.04, 0.42, 0.24),
+    });
+
+    // Baris bawah kiri: Cohort + Catatan singkat
+    page.drawText(`Cohort / Kategori Moodle : ${mCohort}`, {
+      x: leftColX,
+      y: credY + 22,
+      size: 8,
+      font: fontSansBold,
+      color: navySoft,
+    });
+    page.drawText(
+      'Login di aplikasi EXAM DOSMAN dengan ketik akun di atas atau pindai QR di samping. Rahasiakan password.',
+      {
+        x: leftColX,
+        y: credY + 9,
+        size: 7.1,
+        font: fontSansItalic,
+        color: slate,
+      }
+    );
+
+    // Kanan dalam kotak: QR Code Login EXAM DOSMAN (format resmi DOSMAN_LOGIN:user:pass:name)
+    const loginQrPayload = `DOSMAN_LOGIN:${mUser}:${mPass}:${sanitizePdfText(input.fullName)}`;
+    const loginQrBuf = await QRCode.toBuffer(loginQrPayload, {
+      type: 'png',
+      width: 240,
+      margin: 1,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+    const loginQrImg = await pdfDoc.embedPng(loginQrBuf);
+    const lqrSize = 52;
+    const lqrX = marginX + contentW - lqrSize - 16;
+    const lqrY = credY + 15;
+    page.drawRectangle({
+      x: lqrX - 2,
+      y: lqrY - 2,
+      width: lqrSize + 4,
+      height: lqrSize + 4,
+      color: white,
+      borderColor: borderColor,
+      borderWidth: 0.6,
+    });
+    page.drawImage(loginQrImg, { x: lqrX, y: lqrY, width: lqrSize, height: lqrSize });
+    drawCenteredText(
+      'SCAN LOGIN CBT',
+      credY + 5,
+      6.2,
+      fontSansBold,
+      navy,
+      lqrX + lqrSize / 2
+    );
+
+    nextY = credY - 10;
+  }
+
   // 7. SEKSI KETENTUAN & PETUNJUK PELAKSANAAN
-  const secRoman = sectionNum === 2 ? 'II' : 'III';
-  nextY = drawSectionBar(`${secRoman}. INFORMASI PELAKSANAAN & KETENTUAN PESERTA`, nextY) - 7;
+  const secRoman = toRoman(sectionNum);
+  nextY = drawSectionBar(`${secRoman}. INFORMASI PELAKSANAAN & KETENTUAN PESERTA`, nextY) - 6;
 
   const infoItems = [
     `Lokasi Pelaksanaan: ${input.venue || 'SMA Negeri 1 Gianyar, Jl. Ratna Tegal Tugu, Gianyar'}${
@@ -1589,16 +1735,16 @@ export async function generateRegistrationProofPdf(
     }.`,
     'Kartu Tanda Peserta ini wajib dicetak dan dibawa saat registrasi ulang serta selama perlombaan berlangsung.',
     'Peserta mengenakan seragam sekolah asal yang rapi, hadir minimal 30 menit sebelum lomba, dan membawa kartu pelajar asli.',
-    'Keaslian kartu, status verifikasi terbaru, dan unduhan E-Sertifikat resmi dapat diakses melalui QR Code di bawah ini.',
+    'Keaslian kartu, status verifikasi terbaru, dan unduhan E-Sertifikat resmi dapat diakses melalui QR Code verifikasi di bawah ini.',
   ];
 
   // Kotak latar halus untuk daftar ketentuan
   const ruleLinesAll: Array<{ num: string; lines: string[] }> = infoItems.map((txt, idx) => ({
     num: `${idx + 1}.`,
-    lines: wrapTextToWidth(txt, fontSans, 8.3, contentW - 36),
+    lines: wrapTextToWidth(txt, fontSans, 8.1, contentW - 36),
   }));
   const totalRuleLines = ruleLinesAll.reduce((acc, it) => acc + it.lines.length, 0);
-  const rulesBoxH = totalRuleLines * 11.2 + infoItems.length * 3 + 12;
+  const rulesBoxH = totalRuleLines * 10.6 + infoItems.length * 2.5 + 10;
   const rulesBoxY = nextY - rulesBoxH;
 
   page.drawRectangle({
@@ -1611,30 +1757,30 @@ export async function generateRegistrationProofPdf(
     borderWidth: 0.7,
   });
 
-  let ry = nextY - 12.5;
+  let ry = nextY - 11.5;
   for (const item of ruleLinesAll) {
     page.drawText(item.num, {
       x: marginX + 10,
       y: ry,
-      size: 8.3,
+      size: 8.1,
       font: fontSansBold,
       color: navy,
     });
     for (let i = 0; i < item.lines.length; i++) {
       page.drawText(item.lines[i], {
         x: marginX + 24,
-        y: ry - i * 11.2,
-        size: 8.3,
+        y: ry - i * 10.6,
+        size: 8.1,
         font: i === 0 && item.num === '1.' ? fontSansBold : fontSans,
         color: ink,
       });
     }
-    ry -= item.lines.length * 11.2 + 3;
+    ry -= item.lines.length * 10.6 + 2.5;
   }
 
   // 8. BLOK PENGESAHAN & VERIFIKASI QR CODE (2 Kolom Formal Seimbang)
-  const footerBlockH = 108;
-  const footerBlockY = Math.max(48, rulesBoxY - footerBlockH - 16);
+  const footerBlockH = 100;
+  const footerBlockY = Math.max(44, rulesBoxY - footerBlockH - 12);
 
   // Kolom Kiri: Kotak Verifikasi Digital & QR Code
   const qrCardW = 270;
