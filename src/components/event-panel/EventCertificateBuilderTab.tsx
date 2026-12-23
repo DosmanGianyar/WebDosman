@@ -452,14 +452,14 @@ export default function EventCertificateBuilderTab({
                   style={{
                     background: `linear-gradient(225deg, ${activeTheme.primaryHex} 0%, ${activeTheme.primaryHex} 42%, ${activeTheme.goldHex} 42%, ${activeTheme.goldHex} 54%, ${activeTheme.primaryHex} 54%, ${activeTheme.primaryHex} 62%, transparent 62%)`,
                   }}
-                  className="absolute top-0 right-0 w-16 h-16 sm:w-24 sm:h-24 pointer-events-none"
+                  className="absolute top-0 right-0 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none"
                 />
                 <div
                   aria-hidden="true"
                   style={{
                     background: `linear-gradient(45deg, ${activeTheme.primaryHex} 0%, ${activeTheme.primaryHex} 42%, ${activeTheme.goldHex} 42%, ${activeTheme.goldHex} 54%, ${activeTheme.primaryHex} 54%, ${activeTheme.primaryHex} 62%, transparent 62%)`,
                   }}
-                  className="absolute bottom-0 left-0 w-16 h-16 sm:w-24 sm:h-24 pointer-events-none"
+                  className="absolute bottom-0 left-0 w-14 h-14 sm:w-20 sm:h-20 pointer-events-none"
                 />
 
                 {/* Watermark Logo Sekolah */}
@@ -467,18 +467,18 @@ export default function EventCertificateBuilderTab({
                   src="/images/logo-dosman.webp"
                   alt=""
                   aria-hidden="true"
-                  className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 w-28 sm:w-36 opacity-[0.07] pointer-events-none"
+                  className="absolute left-1/2 top-[50%] -translate-x-1/2 -translate-y-1/2 w-28 sm:w-36 opacity-[0.07] pointer-events-none"
                 />
 
                 {/* Konten Piagam Resmi */}
-                <div className="relative h-full flex flex-col justify-between px-6 sm:px-9 py-4 sm:py-6 text-center">
-                  {/* Kop SIMAK */}
+                <div className="relative h-full flex flex-col justify-between px-6 sm:px-9 py-3.5 sm:py-5 text-center">
+                  {/* Kop SIMAK (Ukuran Besar & Tegas) */}
                   <div className="flex flex-col items-center">
                     {meta.showSchoolKop && (
                       <img
                         src="/images/kop-surat-sman1-gianyar.png"
                         alt="Kop Surat SMA Negeri 1 Gianyar"
-                        className="w-[62%] max-w-[300px] h-auto object-contain mb-1.5"
+                        className="w-[78%] h-auto object-contain mb-1.5 mix-blend-multiply"
                       />
                     )}
                     <div
@@ -550,7 +550,7 @@ export default function EventCertificateBuilderTab({
                   </div>
 
                   {/* Baris Bawah: Kiri QR + Kanan TTE Kepsek */}
-                  <div className="flex items-end justify-between gap-2 text-left pt-1">
+                  <div className="flex items-end justify-between gap-2 text-left pt-1 pl-6 sm:pl-9">
                     {layout.qr.enabled ? (
                       <div className="flex items-center gap-2 max-w-[46%]">
                         <div

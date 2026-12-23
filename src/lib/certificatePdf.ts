@@ -151,7 +151,7 @@ const PIAGAM_THEMES: Record<
     gold: rgb(0.75, 0.56, 0.17), // Antique Gold
     goldDark: rgb(0.57, 0.4, 0.08),
     goldLight: rgb(0.91, 0.82, 0.56),
-    parchment: rgb(0.99, 0.985, 0.97),
+    parchment: rgb(0.998, 0.996, 0.992),
   },
   crimson_gold: {
     primary: rgb(0.43, 0.08, 0.14), // Balinese Crimson Maroon
@@ -159,7 +159,7 @@ const PIAGAM_THEMES: Record<
     gold: rgb(0.76, 0.57, 0.18),
     goldDark: rgb(0.58, 0.4, 0.08),
     goldLight: rgb(0.92, 0.83, 0.58),
-    parchment: rgb(0.992, 0.985, 0.972),
+    parchment: rgb(0.998, 0.996, 0.992),
   },
   emerald_gold: {
     primary: rgb(0.05, 0.26, 0.2), // Deep Academic Emerald
@@ -167,7 +167,7 @@ const PIAGAM_THEMES: Record<
     gold: rgb(0.75, 0.56, 0.17),
     goldDark: rgb(0.56, 0.39, 0.08),
     goldLight: rgb(0.9, 0.82, 0.57),
-    parchment: rgb(0.986, 0.992, 0.985),
+    parchment: rgb(0.996, 0.998, 0.996),
   },
 };
 
@@ -284,9 +284,9 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
 
     // Aksen sudut dekoratif elegan (pita diagonal emas & primer di kanan-atas & kiri-bawah + ornamen sudut)
     const drawCornerRibbonTopRight = () => {
-      const s1 = 108;
-      const s2 = 86;
-      const s3 = 72;
+      const s1 = 92;
+      const s2 = 74;
+      const s3 = 62;
       // Lapisan primer luar (segitiga sudut kanan atas)
       page.drawSvgPath(`M 0 0 L ${s1} 0 L ${s1} ${s1} Z`, {
         x: pageW - outerPad - s1,
@@ -308,9 +308,9 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     };
 
     const drawCornerRibbonBottomLeft = () => {
-      const s1 = 108;
-      const s2 = 86;
-      const s3 = 72;
+      const s1 = 92;
+      const s2 = 74;
+      const s3 = 62;
       page.drawSvgPath(`M 0 0 L 0 ${s1} L ${s1} ${s1} Z`, {
         x: outerPad,
         y: outerPad + s1,
@@ -376,12 +376,12 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       });
     }
 
-    // 4. Kop Surat Resmi SMA Negeri 1 Gianyar (dari SIMAK)
-    let cursorY = pageH - 50;
+    // 4. Kop Surat Resmi SMA Negeri 1 Gianyar (dari SIMAK — ukuran besar & tegas)
+    let cursorY = pageH - 42;
     if (meta.showSchoolKop) {
       const kopImg = await embedImageFromUrl(pdfDoc, '/images/kop-surat-sman1-gianyar.png');
       if (kopImg) {
-        const maxKopW = isLandscape ? 430 : pageW - 110;
+        const maxKopW = isLandscape ? 585 : pageW - 92;
         const sc = maxKopW / kopImg.width;
         const kopW = kopImg.width * sc;
         const kopH = kopImg.height * sc;
@@ -391,7 +391,7 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
           width: kopW,
           height: kopH,
         });
-        cursorY = cursorY - kopH - (isLandscape ? 24 : 34);
+        cursorY = cursorY - kopH - (isLandscape ? 21 : 30);
       } else {
         drawCentered('PEMERINTAH PROVINSI BALI', cursorY - 12, 10, fonts.serif_bold, slate);
         drawCentered('SMA NEGERI 1 GIANYAR', cursorY - 28, 15, fonts.serif_bold, theme.primary);
@@ -402,7 +402,7 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     }
 
     // 5. Judul Piagam Penghargaan + Garis Ornamen Emas
-    const titleSize = isLandscape ? 23.5 : 22;
+    const titleSize = isLandscape ? 22 : 21;
     const titleW = drawCentered(
       meta.titleText.toUpperCase(),
       cursorY,
@@ -430,25 +430,25 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     }
 
     // 6. Nomor Surat Resmi (Input manual admin atau otomatis)
-    cursorY -= isLandscape ? 19 : 24;
+    cursorY -= isLandscape ? 17 : 22;
     const displayNumber = resolvedLetterNo
       ? /^(no\.?|nomor)/i.test(resolvedLetterNo)
         ? resolvedLetterNo
         : `Nomor : ${resolvedLetterNo}`
       : '';
     if (displayNumber) {
-      drawCentered(displayNumber, cursorY, 10, fonts.sans_bold, theme.primarySoft, pageW * 0.8);
+      drawCentered(displayNumber, cursorY, 9.8, fonts.sans_bold, theme.primarySoft, pageW * 0.8);
     }
 
     // 7. Data Penerima (Dinamis dari pendaftar)
-    cursorY -= isLandscape ? 22 : 34;
-    drawCentered('Diberikan dengan hormat kepada :', cursorY, 10.5, fonts.serif_italic, slate);
+    cursorY -= isLandscape ? 18 : 30;
+    drawCentered('Diberikan dengan hormat kepada :', cursorY, 10, fonts.serif_italic, slate);
 
-    cursorY -= isLandscape ? 32 : 40;
+    cursorY -= isLandscape ? 28 : 36;
     const nameW = drawCentered(
       input.values.NAMA,
       cursorY,
-      isLandscape ? 27 : 24,
+      isLandscape ? 26 : 24,
       fonts.serif_bold,
       theme.primary,
       pageW * 0.78
@@ -457,14 +457,14 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     // Garis bawah emas halus di bawah nama penerima
     const nameRuleW = Math.max(190, Math.min(pageW * 0.56, nameW + 46));
     page.drawLine({
-      start: { x: (pageW - nameRuleW) / 2, y: cursorY - 7 },
-      end: { x: (pageW + nameRuleW) / 2, y: cursorY - 7 },
+      start: { x: (pageW - nameRuleW) / 2, y: cursorY - 6 },
+      end: { x: (pageW + nameRuleW) / 2, y: cursorY - 6 },
       thickness: 1.1,
       color: theme.gold,
     });
 
     // Asal Sekolah (+ Nama Tim bila beregu)
-    cursorY -= isLandscape ? 22 : 26;
+    cursorY -= isLandscape ? 19 : 24;
     const schoolLine = [
       input.values.ASAL_SEKOLAH,
       input.values.NAMA_TIM ? `Tim: ${input.values.NAMA_TIM}` : '',
@@ -472,25 +472,25 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       .filter(Boolean)
       .join('  |  ');
     if (schoolLine) {
-      drawCentered(schoolLine, cursorY, 11.5, fonts.sans_bold, ink, pageW * 0.78);
+      drawCentered(schoolLine, cursorY, 11, fonts.sans_bold, ink, pageW * 0.78);
     }
 
     // 8. Predikat / Peran & Cabang Lomba
-    cursorY -= isLandscape ? 22 : 30;
-    drawCentered('Sebagai :', cursorY, 10, fonts.serif_italic, slate);
+    cursorY -= isLandscape ? 18 : 26;
+    drawCentered('Sebagai :', cursorY, 9.5, fonts.serif_italic, slate);
 
-    cursorY -= isLandscape ? 25 : 30;
+    cursorY -= isLandscape ? 21 : 26;
     drawCentered(
       input.values.PREDIKAT || 'Peserta',
       cursorY,
-      isLandscape ? 20 : 19,
+      isLandscape ? 19 : 18.5,
       fonts.serif_bold_italic,
       theme.goldDark,
       pageW * 0.75
     );
 
     // Garis pembatas ornamen dengan permata emas di tengah
-    cursorY -= isLandscape ? 13 : 18;
+    cursorY -= isLandscape ? 11 : 16;
     const divW = isLandscape ? 310 : 240;
     page.drawLine({
       start: { x: (pageW - divW) / 2, y: cursorY },
@@ -511,17 +511,17 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     });
 
     // Nama Cabang Lomba & Judul Kegiatan
-    cursorY -= isLandscape ? 19 : 24;
+    cursorY -= isLandscape ? 17 : 22;
     if (input.values.CABANG_LOMBA) {
       drawCentered(
         input.values.CABANG_LOMBA.toUpperCase(),
         cursorY,
-        isLandscape ? 13 : 12.5,
+        isLandscape ? 12.5 : 12,
         fonts.sans_bold,
         theme.primary,
         pageW * 0.78
       );
-      cursorY -= isLandscape ? 17 : 20;
+      cursorY -= isLandscape ? 15 : 19;
     }
 
     const eventBannerTitle = (
@@ -531,19 +531,19 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     drawCentered(
       eventBannerTitle,
       cursorY,
-      isLandscape ? 11.5 : 11,
+      isLandscape ? 11 : 10.5,
       fonts.sans_bold,
       theme.goldDark,
       pageW * 0.8
     );
 
     // 9. BAGIAN BAWAH: KIRI (QR VERIFIKASI & INFO TTE) + KANAN (TANGGAL & BLOK TTE KEPALA SEKOLAH)
-    const bottomY = isLandscape ? 54 : 68;
+    const bottomY = isLandscape ? 48 : 64;
 
-    // 9a. Kiri Bawah — QR Code Verifikasi & Keterangan Keaslian Elektronik
+    // 9a. Kiri Bawah — QR Code Verifikasi & Keterangan Keaslian Elektronik (bebas dari pita sudut kiri bawah)
     if (input.layout.qr.enabled && input.verifyUrl) {
-      const qrSize = isLandscape ? 60 : 54;
-      const qrBoxX = isLandscape ? 60 : 50;
+      const qrSize = isLandscape ? 58 : 52;
+      const qrBoxX = isLandscape ? 92 : 64;
       const qrBoxY = bottomY;
 
       const qrBuf = await QRCode.toBuffer(input.verifyUrl, {
