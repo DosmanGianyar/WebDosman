@@ -46,6 +46,20 @@ export async function GET(
     return NextResponse.json({ error: 'Bukti pendaftaran tidak ditemukan.' }, { status: 404 });
   }
 
+  // Kunci unduhan bukti pendaftaran jika cabang berbayar dan bukti bayar belum diunggah / ditolak
+  if (
+    reg.branch.feeAmount > 0 &&
+    (!reg.paymentProofUrl || reg.paymentStatus === 'unpaid' || reg.paymentStatus === 'rejected')
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          'Bukti pendaftaran baru dapat diunduh setelah Anda mengunggah bukti pembayaran yang valid.',
+      },
+      { status: 403 }
+    );
+  }
+
   const contact = parseContactInfo(event.contactInfoJson);
   const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id').replace(
     /\/+$/,

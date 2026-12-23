@@ -57,33 +57,51 @@ export async function POST(
       }),
     ]);
 
+    const canDownload = (r: {
+      branch: { feeAmount: number };
+      paymentProofUrl: string;
+      paymentStatus: string;
+    }) =>
+      r.branch.feeAmount <= 0 ||
+      (Boolean(r.paymentProofUrl) &&
+        r.paymentStatus !== 'unpaid' &&
+        r.paymentStatus !== 'rejected');
+
     const items = [
-      ...asLead.map((r) => ({
-        registrationNo: r.registrationNo,
-        roleInTeam: r.branch.participantType === 'tim' ? 'Ketua Tim' : 'Peserta Individu',
-        nisn: r.nisn,
-        participantName: r.fullName,
-        teamName: r.teamName,
-        schoolName: r.schoolName,
-        branchName: r.branch.name,
-        branchLevel: r.branch.level,
-        status: r.status,
-        paymentStatus: r.paymentStatus,
-        feeAmount: r.branch.feeAmount,
-        reviewNote: r.reviewNote,
-        awardLabel: r.awardLabel,
-        certificateAvailable: Boolean(event.certificateDownloadEnabled && r.certificateIssued),
-        certificateNumber: r.certificateIssued ? r.certificateNumber : '',
-        proofDownloadUrl: `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`,
-        certificateDownloadUrl:
-          event.certificateDownloadEnabled && r.certificateIssued
-            ? `/api/public/events/${encodeURIComponent(event.slug)}/certificate?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`
+      ...asLead.map((r) => {
+        const allowProof = canDownload(r);
+        return {
+          registrationNo: r.registrationNo,
+          roleInTeam: r.branch.participantType === 'tim' ? 'Ketua Tim' : 'Peserta Individu',
+          nisn: r.nisn,
+          participantName: r.fullName,
+          teamName: r.teamName,
+          schoolName: r.schoolName,
+          branchName: r.branch.name,
+          branchLevel: r.branch.level,
+          status: r.status,
+          paymentStatus: r.paymentStatus,
+          hasPaymentProof: Boolean(r.paymentProofUrl),
+          canDownloadProof: allowProof,
+          feeAmount: r.branch.feeAmount,
+          reviewNote: r.reviewNote,
+          awardLabel: r.awardLabel,
+          certificateAvailable: Boolean(event.certificateDownloadEnabled && r.certificateIssued),
+          certificateNumber: r.certificateIssued ? r.certificateNumber : '',
+          proofDownloadUrl: allowProof
+            ? `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`
             : null,
-        members: r.members,
-        registeredAt: r.createdAt.toISOString(),
-      })),
+          certificateDownloadUrl:
+            event.certificateDownloadEnabled && r.certificateIssued
+              ? `/api/public/events/${encodeURIComponent(event.slug)}/certificate?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`
+              : null,
+          members: r.members,
+          registeredAt: r.createdAt.toISOString(),
+        };
+      }),
       ...asMember.map((m) => {
         const r = m.registration;
+        const allowProof = canDownload(r);
         const canDownloadCert = Boolean(event.certificateDownloadEnabled && m.certificateIssued);
         return {
           registrationNo: r.registrationNo,
@@ -96,12 +114,16 @@ export async function POST(
           branchLevel: r.branch.level,
           status: r.status,
           paymentStatus: r.paymentStatus,
+          hasPaymentProof: Boolean(r.paymentProofUrl),
+          canDownloadProof: allowProof,
           feeAmount: r.branch.feeAmount,
           reviewNote: r.reviewNote,
           awardLabel: r.awardLabel,
           certificateAvailable: canDownloadCert,
           certificateNumber: m.certificateIssued ? m.certificateNumber : '',
-          proofDownloadUrl: `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`,
+          proofDownloadUrl: allowProof
+            ? `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`
+            : null,
           certificateDownloadUrl: canDownloadCert
             ? `/api/public/events/${encodeURIComponent(event.slug)}/certificate?nisn=${encodeURIComponent(nisn)}&regNo=${encodeURIComponent(r.registrationNo)}`
             : null,

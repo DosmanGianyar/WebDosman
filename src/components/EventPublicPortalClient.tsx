@@ -78,12 +78,14 @@ interface LookupItem {
   branchLevel: string;
   status: string;
   paymentStatus: string;
+  hasPaymentProof: boolean;
+  canDownloadProof: boolean;
   feeAmount: number;
   reviewNote: string;
   awardLabel: string;
   certificateAvailable: boolean;
   certificateNumber: string;
-  proofDownloadUrl: string;
+  proofDownloadUrl: string | null;
   certificateDownloadUrl: string | null;
   members: Array<{ nisn: string; fullName: string; gradeLevel: string }>;
   registeredAt: string;
@@ -122,8 +124,13 @@ export default function EventPublicPortalClient({
     fullName: string;
     teamName: string;
     branchName: string;
-    proofDownloadUrl: string;
+    feeAmount: number;
+    hasPaymentProof: boolean;
+    canDownloadProof: boolean;
+    proofDownloadUrl: string | null;
   } | null>(null);
+  const [latePayUploading, setLatePayUploading] = useState<string | null>(null);
+  const [latePayMessage, setLatePayMessage] = useState('');
 
   // Cek status via NISN
   const [lookupNisn, setLookupNisn] = useState(initialNisn);
@@ -222,6 +229,49 @@ export default function EventPublicPortalClient({
       setFormError(err instanceof Error ? err.message : 'Gagal unggah berkas');
     } finally {
       setUploadingKey(null);
+    }
+  };
+
+  const handleLatePaymentProofUpload = async (
+    file: File,
+    targetNisn: string,
+    regNo: string,
+    onUnlocked: (proofUrl: string) => void
+  ) => {
+    setLatePayUploading(regNo);
+    setLatePayMessage('');
+    setLookupError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('kind', 'payment');
+      const upRes = await fetch(`/api/public/events/${event.slug}/upload`, {
+        method: 'POST',
+        body: fd,
+      });
+      const upData = await upRes.json();
+      if (!upRes.ok) throw new Error(upData.error || 'Gagal mengunggah bukti bayar');
+
+      const saveRes = await fetch(`/api/public/events/${event.slug}/payment-proof`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nisn: targetNisn,
+          registrationNo: regNo,
+          paymentProofUrl: upData.url,
+        }),
+      });
+      const saveData = await saveRes.json();
+      if (!saveRes.ok) throw new Error(saveData.error || 'Gagal menyimpan bukti bayar');
+
+      setLatePayMessage('Bukti pembayaran berhasil diunggah! Bukti pendaftaran kini siap diunduh.');
+      onUnlocked(saveData.proofDownloadUrl);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah bukti pembayaran';
+      setLookupError(msg);
+      setFormError(msg);
+    } finally {
+      setLatePayUploading(null);
     }
   };
 
@@ -402,26 +452,96 @@ export default function EventPublicPortalClient({
                   {successResult.registrationNo}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <a
-                  href={successResult.proofDownloadUrl}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold shadow"
-                >
-                  <Download className="w-4 h-4" /> Unduh Bukti Pendaftaran / Kartu Peserta (PDF)
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLookupNisn(successResult.nisn);
-                    setSuccessResult(null);
-                    setTab('cek');
-                    runLookup(successResult.nisn);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <Search className="w-4 h-4" /> Cek Status Pendaftaran
-                </button>
-              </div>
+
+              {latePayMessage && (
+                <div className="max-w-lg mx-auto rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800">
+                  {latePayMessage}
+                </div>
+              )}
+
+              {successResult.canDownloadProof && successResult.proofDownloadUrl ? (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <a
+                    href={successResult.proofDownloadUrl}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold shadow"
+                  >
+                    <Download className="w-4 h-4" /> Unduh Bukti Pendaftaran / Kartu Peserta (PDF)
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLookupNisn(successResult.nisn);
+                      setSuccessResult(null);
+                      setTab('cek');
+                      runLookup(successResult.nisn);
+                    }}
+                    className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Search className="w-4 h-4" /> Cek Status Pendaftaran
+                  </button>
+                </div>
+              ) : (
+                <div className="max-w-xl mx-auto rounded-2xl bg-amber-50 border border-amber-200 p-5 text-left space-y-3">
+                  <div className="text-sm font-bold text-amber-950 flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    Unggah Bukti Pembayaran untuk Mengunduh Bukti Pendaftaran
+                  </div>
+                  <p className="text-xs text-amber-900">
+                    Cabang <strong>{successResult.branchName}</strong> dikenakan biaya{' '}
+                    <strong>Rp {successResult.feeAmount.toLocaleString('id-ID')}</strong>. Bukti
+                    Pendaftaran / Kartu Peserta PDF baru dapat diunduh setelah Anda mengunggah bukti
+                    transfer (bisa sekarang atau nanti di tab <strong>Cek Status via NISN</strong>).
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold cursor-pointer shadow-sm">
+                      {latePayUploading === successResult.registrationNo ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Upload className="w-4 h-4" />
+                      )}
+                      Upload Bukti Bayar Sekarang
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,.pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            handleLatePaymentProofUpload(
+                              f,
+                              successResult.nisn,
+                              successResult.registrationNo,
+                              (proofUrl) =>
+                                setSuccessResult((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        hasPaymentProof: true,
+                                        canDownloadProof: true,
+                                        proofDownloadUrl: proofUrl,
+                                      }
+                                    : null
+                                )
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLookupNisn(successResult.nisn);
+                        setSuccessResult(null);
+                        setTab('cek');
+                        runLookup(successResult.nisn);
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Search className="w-3.5 h-3.5" /> Ke Tab Cek Status
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : !event.registrationOpen ? (
             <div className="rounded-2xl bg-amber-50 border border-amber-200 p-8 text-center space-y-2">
@@ -1144,8 +1264,8 @@ export default function EventPublicPortalClient({
                   )}
 
                   <div className="rounded-xl bg-white border border-amber-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-slate-700">
-                      <strong>Upload Bukti Transfer Pembayaran *</strong>
+                    <div className="text-xs text-slate-700 space-y-0.5">
+                      <strong>Upload Bukti Transfer Pembayaran</strong>
                       <div className="text-slate-500">
                         {paymentProofUrl ? (
                           <a
@@ -1157,7 +1277,7 @@ export default function EventPublicPortalClient({
                             Bukti transfer berhasil diunggah (Lihat)
                           </a>
                         ) : (
-                          'Unggah foto struk/screenshot transfer (JPG, PNG, WebP, atau PDF, maks. 5 MB)'
+                          'Bisa diunggah sekarang atau menyusul via Cek Status (NISN). Bukti Pendaftaran PDF baru dapat diunduh setelah bukti bayar diunggah.'
                         )}
                       </div>
                     </div>
@@ -1311,14 +1431,74 @@ export default function EventPublicPortalClient({
                       </div>
                     )}
 
+                    {item.feeAmount > 0 && !item.canDownloadProof && (
+                      <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-2.5">
+                        <div className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                          <CreditCard className="w-4 h-4" />
+                          {item.paymentStatus === 'rejected'
+                            ? 'Bukti Pembayaran Ditolak — Silakan Unggah Ulang Bukti Transfer'
+                            : `Belum Unggah Bukti Pembayaran (Rp ${item.feeAmount.toLocaleString('id-ID')})`}
+                        </div>
+                        <p className="text-xs text-amber-900">
+                          Unggah bukti transfer terlebih dahulu agar tombol{' '}
+                          <strong>Unduh Bukti Pendaftaran / Kartu Peserta (PDF)</strong> terbuka.
+                        </p>
+                        {(event.paymentConfig.bankName || event.paymentConfig.accountNumber) && (
+                          <div className="text-xs text-slate-700 bg-white rounded-lg px-3 py-2 border border-amber-200">
+                            {event.paymentConfig.bankName}{' '}
+                            {event.paymentConfig.accountNumber && (
+                              <strong className="font-mono">
+                                {event.paymentConfig.accountNumber}
+                              </strong>
+                            )}{' '}
+                            {event.paymentConfig.accountHolder &&
+                              `a.n. ${event.paymentConfig.accountHolder}`}
+                          </div>
+                        )}
+                        <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold cursor-pointer">
+                          {latePayUploading === item.registrationNo ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          {item.paymentStatus === 'rejected'
+                            ? 'Unggah Ulang Bukti Bayar'
+                            : 'Upload Bukti Bayar Sekarang'}
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,.pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) {
+                                handleLatePaymentProofUpload(
+                                  f,
+                                  item.nisn,
+                                  item.registrationNo,
+                                  () => runLookup(lookupNisn)
+                                );
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap gap-2.5 pt-1">
-                      <a
-                        href={item.proofDownloadUrl}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-xs font-bold shadow-sm"
-                      >
-                        <Download className="w-4 h-4" /> Unduh Bukti Pendaftaran / Kartu Peserta
-                        (PDF)
-                      </a>
+                      {item.canDownloadProof && item.proofDownloadUrl ? (
+                        <a
+                          href={item.proofDownloadUrl}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-xs font-bold shadow-sm"
+                        >
+                          <Download className="w-4 h-4" /> Unduh Bukti Pendaftaran / Kartu Peserta
+                          (PDF)
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-100/80 text-amber-900 border border-amber-200 text-xs font-bold">
+                          <CreditCard className="w-4 h-4" /> Upload bukti bayar untuk unduh Bukti
+                          Pendaftaran
+                        </span>
+                      )}
                       {item.certificateAvailable && item.certificateDownloadUrl ? (
                         <a
                           href={item.certificateDownloadUrl}

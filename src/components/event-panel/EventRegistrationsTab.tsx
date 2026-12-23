@@ -46,7 +46,9 @@ export default function EventRegistrationsTab({
   // Detail & edit modal
   const [selected, setSelected] = useState<RegistrationDTO | null>(null);
   const [editStatus, setEditStatus] = useState<'pending' | 'verified' | 'rejected'>('pending');
-  const [editPayStatus, setEditPayStatus] = useState<'free' | 'pending' | 'verified' | 'rejected'>('free');
+  const [editPayStatus, setEditPayStatus] = useState<
+    'free' | 'unpaid' | 'pending' | 'verified' | 'rejected'
+  >('free');
   const [editAward, setEditAward] = useState('Peserta');
   const [editNote, setEditNote] = useState('');
   const [editCertIssued, setEditCertIssued] = useState(false);
@@ -366,14 +368,18 @@ export default function EventRegistrationsTab({
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : r.paymentStatus === 'rejected'
                                   ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-amber-100 text-amber-800'
+                                  : r.paymentStatus === 'unpaid'
+                                    ? 'bg-slate-200 text-slate-700'
+                                    : 'bg-amber-100 text-amber-800'
                             }`}
                           >
                             {r.paymentStatus === 'verified'
                               ? 'Lunas'
                               : r.paymentStatus === 'rejected'
                                 ? 'Ditolak'
-                                : 'Cek Bukti'}
+                                : r.paymentStatus === 'unpaid'
+                                  ? 'Belum Bayar'
+                                  : 'Cek Bukti'}
                           </span>
                           {r.paymentProofUrl && (
                             <div>
@@ -621,12 +627,13 @@ export default function EventRegistrationsTab({
                     value={editPayStatus}
                     onChange={(e) =>
                       setEditPayStatus(
-                        e.target.value as 'free' | 'pending' | 'verified' | 'rejected'
+                        e.target.value as 'free' | 'unpaid' | 'pending' | 'verified' | 'rejected'
                       )
                     }
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
                   >
                     <option value="free">Gratis</option>
+                    <option value="unpaid">Belum Bayar / Belum Upload Bukti</option>
                     <option value="pending">Menunggu Cek Bukti</option>
                     <option value="verified">Lunas / Terverifikasi</option>
                     <option value="rejected">Bukti Ditolak</option>

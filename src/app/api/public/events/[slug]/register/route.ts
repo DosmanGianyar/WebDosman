@@ -88,12 +88,6 @@ export async function POST(
     }
 
     const isPaid = branch.feeAmount > 0;
-    if (isPaid && !paymentProofUrl.startsWith(`/uploads/events/${event.slug}/`)) {
-      return NextResponse.json(
-        { error: 'Bukti transfer pembayaran wajib diunggah untuk cabang berbayar.' },
-        { status: 400 }
-      );
-    }
     if (paymentProofUrl && !paymentProofUrl.startsWith(`/uploads/events/${event.slug}/`)) {
       return NextResponse.json({ error: 'URL bukti transfer tidak valid.' }, { status: 400 });
     }
@@ -231,7 +225,7 @@ export async function POST(
         email,
         photoUrl,
         paymentProofUrl: isPaid ? paymentProofUrl : '',
-        paymentStatus: isPaid ? 'pending' : 'free',
+        paymentStatus: isPaid ? (paymentProofUrl ? 'pending' : 'unpaid') : 'free',
         answersJson: JSON.stringify(answerCheck.answers),
         status: 'pending',
         awardLabel: 'Peserta',
@@ -255,6 +249,8 @@ export async function POST(
       },
     });
 
+    const canDownloadProof = !isPaid || Boolean(created.paymentProofUrl);
+
     return NextResponse.json(
       {
         registration: {
@@ -265,9 +261,14 @@ export async function POST(
           teamName: created.teamName,
           schoolName: created.schoolName,
           branchName: created.branch.name,
+          feeAmount: created.branch.feeAmount,
           status: created.status,
           paymentStatus: created.paymentStatus,
-          proofDownloadUrl: `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(created.nisn)}&regNo=${encodeURIComponent(created.registrationNo)}`,
+          hasPaymentProof: Boolean(created.paymentProofUrl),
+          canDownloadProof,
+          proofDownloadUrl: canDownloadProof
+            ? `/api/public/events/${encodeURIComponent(event.slug)}/proof?nisn=${encodeURIComponent(created.nisn)}&regNo=${encodeURIComponent(created.registrationNo)}`
+            : null,
         },
       },
       { status: 201 }

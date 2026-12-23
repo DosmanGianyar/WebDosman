@@ -90,7 +90,7 @@ export interface RegistrationDTO {
   email: string;
   photoUrl: string;
   paymentProofUrl: string;
-  paymentStatus: 'free' | 'pending' | 'verified' | 'rejected';
+  paymentStatus: 'free' | 'unpaid' | 'pending' | 'verified' | 'rejected';
   answers: Record<string, string | string[]>;
   status: 'pending' | 'verified' | 'rejected';
   reviewNote: string;

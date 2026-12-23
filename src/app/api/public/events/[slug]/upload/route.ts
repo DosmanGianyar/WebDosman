@@ -28,12 +28,8 @@ export async function POST(
   const event = await prisma.competitionEvent.findUnique({
     where: { slug: String(slug || '').trim().toLowerCase() },
   });
-  if (!event) {
+  if (!event || !event.isActive) {
     return NextResponse.json({ error: 'Kegiatan tidak ditemukan.' }, { status: 404 });
-  }
-  const openState = isRegistrationCurrentlyOpen(event);
-  if (!openState.open) {
-    return NextResponse.json({ error: openState.reason }, { status: 403 });
   }
 
   try {
@@ -41,6 +37,14 @@ export async function POST(
     const file = formData.get('file');
     const kindRaw = String(formData.get('kind') || 'attachment').toLowerCase();
     const kind = ['photo', 'payment', 'attachment'].includes(kindRaw) ? kindRaw : 'attachment';
+
+    // Upload bukti pembayaran tetap diizinkan selama kegiatan aktif (untuk susulan/revisi bukti bayar)
+    if (kind !== 'payment') {
+      const openState = isRegistrationCurrentlyOpen(event);
+      if (!openState.open) {
+        return NextResponse.json({ error: openState.reason }, { status: 403 });
+      }
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'File tidak ditemukan.' }, { status: 400 });

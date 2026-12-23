@@ -46,7 +46,7 @@ export async function PATCH(
       data.reviewedBy = auth.session.name || auth.session.username;
       data.reviewedAt = new Date();
     }
-    if (['free', 'pending', 'verified', 'rejected'].includes(body.paymentStatus)) {
+    if (['free', 'unpaid', 'pending', 'verified', 'rejected'].includes(body.paymentStatus)) {
       data.paymentStatus = body.paymentStatus;
     }
     if (typeof body.reviewNote === 'string') {
