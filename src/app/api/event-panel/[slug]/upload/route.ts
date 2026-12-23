@@ -9,6 +9,7 @@ import { checkRateLimit } from '@/lib/tracerStudyServer';
 const ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const MAX_BYTES = 12 * 1024 * 1024; // 12 MB
+const MAX_GUIDEBOOK_BYTES = 25 * 1024 * 1024; // 25 MB untuk Juknis PDF
 
 export async function POST(
   req: Request,
@@ -43,14 +44,29 @@ export async function POST(
     }
 
     const ext = path.extname(file.name).toLowerCase();
+    if (category === 'guidebook' && ext !== '.pdf') {
+      return NextResponse.json(
+        { error: 'File Juknis / Buku Panduan harus berformat PDF (.pdf).' },
+        { status: 400 }
+      );
+    }
     if (!ALLOWED_EXTS.has(ext)) {
       return NextResponse.json(
         { error: 'Format file tidak didukung (gunakan JPG, PNG, WebP, atau PDF).' },
         { status: 400 }
       );
     }
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json({ error: 'Ukuran file maksimal 12 MB.' }, { status: 400 });
+    const maxLimit = category === 'guidebook' ? MAX_GUIDEBOOK_BYTES : MAX_BYTES;
+    if (file.size > maxLimit) {
+      return NextResponse.json(
+        {
+          error:
+            category === 'guidebook'
+              ? 'Ukuran file Juknis PDF maksimal 25 MB.'
+              : 'Ukuran file maksimal 12 MB.',
+        },
+        { status: 400 }
+      );
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());

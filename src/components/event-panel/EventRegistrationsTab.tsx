@@ -28,6 +28,7 @@ import {
   GraduationCap,
   KeyRound,
   Lock,
+  Printer,
 } from 'lucide-react';
 import { swalConfirm, swalError, swalToast, swalWarning } from '@/lib/swal';
 import { toWhatsappUrl } from '@/lib/tracerStudy';
@@ -107,6 +108,37 @@ export default function EventRegistrationsTab({
     teacherPhone: string;
     message: string;
   } | null>(null);
+
+  // Modal cetak daftar hadir / absensi (PDF)
+  const [attendanceModalOpen, setAttendanceModalOpen] = useState(false);
+  const [attBranchId, setAttBranchId] = useState('');
+  const [attStatus, setAttStatus] = useState<'verified' | 'all' | 'pending'>('verified');
+  const [attSortBy, setAttSortBy] = useState<'regNo' | 'name' | 'school'>('regNo');
+  const [attTitle, setAttTitle] = useState('DAFTAR HADIR PESERTA LOMBA');
+  const [attRoom, setAttRoom] = useState('');
+  const [attIncludeMembers, setAttIncludeMembers] = useState(true);
+
+  const openAttendanceModal = () => {
+    setAttBranchId(branchFilter);
+    setAttendanceModalOpen(true);
+  };
+
+  const handleOpenAttendancePdf = (e: React.FormEvent) => {
+    e.preventDefault();
+    const qs = new URLSearchParams();
+    if (attBranchId) qs.set('branchId', attBranchId);
+    qs.set('status', attStatus);
+    qs.set('sortBy', attSortBy);
+    if (attTitle.trim()) qs.set('title', attTitle.trim());
+    if (attRoom.trim()) qs.set('room', attRoom.trim());
+    qs.set('includeMembers', attIncludeMembers ? '1' : '0');
+    window.open(
+      `/api/event-panel/${event.slug}/registrations/attendance?${qs.toString()}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+    setAttendanceModalOpen(false);
+  };
 
   const extractTeacherContact = useCallback(
     (r: RegistrationDTO): { name: string; phone: string } => {
@@ -638,6 +670,14 @@ export default function EventRegistrationsTab({
               <Award className="w-3.5 h-3.5" />
             )}
             Terbitkan Sertifikat Massal
+          </button>
+          <button
+            type="button"
+            onClick={openAttendanceModal}
+            title="Cetak Daftar Hadir / Absensi Peserta resmi ber-Kop SMAN 1 Gianyar (PDF)"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-night hover:bg-brand-blue-dark text-white text-xs font-bold"
+          >
+            <Printer className="w-3.5 h-3.5" /> Cetak Absensi (PDF)
           </button>
           <a
             href={`/api/event-panel/${event.slug}/registrations/export-moodle${branchFilter ? `?branchId=${encodeURIComponent(branchFilter)}` : ''}`}
@@ -1445,6 +1485,172 @@ export default function EventRegistrationsTab({
           </div>
         );
       })()}
+      {/* Modal Cetak Daftar Hadir / Absensi Peserta (PDF) */}
+      {attendanceModalOpen && (
+        <div
+          className="fixed inset-0 z-[65] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setAttendanceModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-brand-night text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Printer className="w-4 h-4 text-brand-gold-light" />
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold">
+                    Cetak Daftar Hadir / Absensi (PDF)
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    Format A4 formal dengan Kop Surat SMA Negeri 1 Gianyar
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttendanceModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleOpenAttendancePdf} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Cabang Lomba</label>
+                <select
+                  value={attBranchId}
+                  onChange={(e) => setAttBranchId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">
+                    Semua Cabang (Otomatis dipisah halaman per cabang lomba)
+                  </option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.name} ({b.code} • {b.level})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Status Peserta
+                  </label>
+                  <select
+                    value={attStatus}
+                    onChange={(e) =>
+                      setAttStatus(e.target.value as 'verified' | 'all' | 'pending')
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="verified">Hanya Terverifikasi (Disarankan)</option>
+                    <option value="all">Semua Aktif (Terverifikasi &amp; Pending)</option>
+                    <option value="pending">Hanya Pending</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Urutkan Daftar
+                  </label>
+                  <select
+                    value={attSortBy}
+                    onChange={(e) =>
+                      setAttSortBy(e.target.value as 'regNo' | 'name' | 'school')
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="regNo">Nomor Peserta</option>
+                    <option value="name">Nama Peserta (A–Z)</option>
+                    <option value="school">Asal Sekolah (A–Z)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Judul Daftar Hadir
+                </label>
+                <input
+                  type="text"
+                  value={attTitle}
+                  onChange={(e) => setAttTitle(e.target.value)}
+                  placeholder="DAFTAR HADIR PESERTA LOMBA"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {[
+                    'DAFTAR HADIR PESERTA LOMBA',
+                    'DAFTAR HADIR REGISTRASI ULANG',
+                    'DAFTAR HADIR TECHNICAL MEETING',
+                    'DAFTAR HADIR BABAK FINAL',
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setAttTitle(preset)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                        attTitle === preset
+                          ? 'bg-brand-night text-white border-brand-night'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-brand-blue'
+                      }`}
+                    >
+                      {preset.replace('DAFTAR HADIR ', '')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nama Ruangan / Lokasi (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={attRoom}
+                  onChange={(e) => setAttRoom(e.target.value)}
+                  placeholder="Kosongkan untuk pakai lokasi kegiatan (mis. Ruang Lab Komputer 1)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={attIncludeMembers}
+                  onChange={(e) => setAttIncludeMembers(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                <span className="text-xs font-semibold text-slate-700">
+                  Sertakan baris tanda tangan untuk seluruh anggota tim (khusus cabang beregu)
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setAttendanceModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-xs sm:text-sm font-bold shadow-sm"
+                >
+                  <Printer className="w-4 h-4" /> Buka &amp; Cetak PDF Absensi
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal Kirim Pesan WhatsApp (Peserta & Guru Pembina) */}
       {waModal && (
         <div
