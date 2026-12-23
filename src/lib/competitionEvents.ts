@@ -70,9 +70,25 @@ export interface CertificateQrPlacement {
   showCaption: boolean;
 }
 
+export type CertificateThemeAccent = 'navy_gold' | 'crimson_gold' | 'emerald_gold';
+
+export interface CertificatePiagamMeta {
+  titleText: string;
+  letterNumber: string;
+  eventDisplayTitle: string;
+  issuedPlace: string;
+  signerTitle: string;
+  signerName: string;
+  signerNip: string;
+  electronicSignEnabled: boolean;
+  showSchoolKop: boolean;
+  themeAccent: CertificateThemeAccent;
+}
+
 export interface CertificateLayoutConfig {
   fields: CertificateFieldPlacement[];
   qr: CertificateQrPlacement;
+  meta: CertificatePiagamMeta;
 }
 
 export const ALLOWED_FIELD_TYPES: EventFormFieldType[] = [
@@ -102,6 +118,19 @@ export const DEFAULT_CONTACT_INFO: EventContactInfo = {
   contactPerson: '',
   venue: 'SMA Negeri 1 Gianyar',
   eventDateText: '',
+};
+
+export const DEFAULT_PIAGAM_META: CertificatePiagamMeta = {
+  titleText: 'PIAGAM PENGHARGAAN',
+  letterNumber: '',
+  eventDisplayTitle: '',
+  issuedPlace: 'Gianyar',
+  signerTitle: 'KEPALA SEKOLAH',
+  signerName: '',
+  signerNip: '',
+  electronicSignEnabled: true,
+  showSchoolKop: true,
+  themeAccent: 'navy_gold',
 };
 
 export const DEFAULT_CERTIFICATE_LAYOUT: CertificateLayoutConfig = {
@@ -215,6 +244,7 @@ export const DEFAULT_CERTIFICATE_LAYOUT: CertificateLayoutConfig = {
     sizeMm: 22,
     showCaption: true,
   },
+  meta: { ...DEFAULT_PIAGAM_META },
 };
 
 export const MACDOS_STARTER_FORM_FIELDS: EventFormField[] = [
@@ -387,6 +417,13 @@ export function parseCertificateLayout(raw?: string | null): CertificateLayoutCo
     }
 
     const qrRaw = obj?.qr || {};
+    const metaRaw = obj?.meta || {};
+    const themeAccent: CertificateThemeAccent = ['navy_gold', 'crimson_gold', 'emerald_gold'].includes(
+      metaRaw.themeAccent
+    )
+      ? metaRaw.themeAccent
+      : DEFAULT_PIAGAM_META.themeAccent;
+
     return {
       fields,
       qr: {
@@ -395,6 +432,31 @@ export function parseCertificateLayout(raw?: string | null): CertificateLayoutCo
         yPct: clampNum(Number(qrRaw.yPct), 5, 95, DEFAULT_CERTIFICATE_LAYOUT.qr.yPct),
         sizeMm: clampNum(Number(qrRaw.sizeMm), 12, 45, DEFAULT_CERTIFICATE_LAYOUT.qr.sizeMm),
         showCaption: qrRaw.showCaption !== undefined ? Boolean(qrRaw.showCaption) : true,
+      },
+      meta: {
+        titleText:
+          String(metaRaw.titleText || DEFAULT_PIAGAM_META.titleText)
+            .trim()
+            .slice(0, 80) || DEFAULT_PIAGAM_META.titleText,
+        letterNumber: String(metaRaw.letterNumber || '').trim().slice(0, 160),
+        eventDisplayTitle: String(metaRaw.eventDisplayTitle || '').trim().slice(0, 180),
+        issuedPlace:
+          String(metaRaw.issuedPlace || DEFAULT_PIAGAM_META.issuedPlace)
+            .trim()
+            .slice(0, 80) || DEFAULT_PIAGAM_META.issuedPlace,
+        signerTitle:
+          String(metaRaw.signerTitle || DEFAULT_PIAGAM_META.signerTitle)
+            .trim()
+            .slice(0, 80) || DEFAULT_PIAGAM_META.signerTitle,
+        signerName: String(metaRaw.signerName || '').trim().slice(0, 160),
+        signerNip: String(metaRaw.signerNip || '').trim().slice(0, 64),
+        electronicSignEnabled:
+          metaRaw.electronicSignEnabled !== undefined
+            ? Boolean(metaRaw.electronicSignEnabled)
+            : true,
+        showSchoolKop:
+          metaRaw.showSchoolKop !== undefined ? Boolean(metaRaw.showSchoolKop) : true,
+        themeAccent,
       },
     };
   } catch {

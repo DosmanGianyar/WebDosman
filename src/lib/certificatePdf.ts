@@ -3,7 +3,11 @@ import path from 'path';
 import sharp from 'sharp';
 import QRCode from 'qrcode';
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
-import type { CertificateLayoutConfig } from '@/lib/competitionEvents';
+import {
+  DEFAULT_PIAGAM_META,
+  type CertificateLayoutConfig,
+  type CertificateThemeAccent,
+} from '@/lib/competitionEvents';
 
 const MM_TO_PT = 72 / 25.4;
 
@@ -53,6 +57,34 @@ async function embedImageFromUrl(pdfDoc: PDFDocument, assetUrl?: string | null) 
   }
 }
 
+async function embedWatermarkFromUrl(
+  pdfDoc: PDFDocument,
+  assetUrl?: string | null,
+  opacity = 0.065
+) {
+  const filePath = resolveLocalPublicAsset(assetUrl);
+  if (!filePath) return null;
+  try {
+    const raw = await fs.readFile(filePath);
+    const { data, info } = await sharp(raw)
+      .resize({ width: 420, height: 420, fit: 'inside' })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    for (let i = 3; i < data.length; i += 4) {
+      data[i] = Math.round(data[i] * opacity);
+    }
+    const pngBuf = await sharp(data, {
+      raw: { width: info.width, height: info.height, channels: info.channels },
+    })
+      .png()
+      .toBuffer();
+    return await pdfDoc.embedPng(pngBuf);
+  } catch {
+    return null;
+  }
+}
+
 function sanitizePdfText(text: string): string {
   // StandardFonts pdf-lib memakai WinAnsi; bersihkan karakter non-WinAnsi agar tidak throw
   return String(text || '')
@@ -83,6 +115,7 @@ function wrapTextToWidth(text: string, font: PDFFont, fontSize: number, maxWidth
 export interface CertificateRenderInput {
   eventName: string;
   eventSlug: string;
+  eventYear?: number;
   backgroundUrl?: string | null;
   pageSize?: string;
   orientation?: string;
@@ -98,14 +131,67 @@ export interface CertificateRenderInput {
     TANGGAL: string;
   };
   verifyUrl: string;
+  verifyCode?: string;
+}
+
+const PIAGAM_THEMES: Record<
+  CertificateThemeAccent,
+  {
+    primary: ReturnType<typeof rgb>;
+    primarySoft: ReturnType<typeof rgb>;
+    gold: ReturnType<typeof rgb>;
+    goldDark: ReturnType<typeof rgb>;
+    goldLight: ReturnType<typeof rgb>;
+    parchment: ReturnType<typeof rgb>;
+  }
+> = {
+  navy_gold: {
+    primary: rgb(0.055, 0.145, 0.285), // Royal Navy
+    primarySoft: rgb(0.11, 0.23, 0.41),
+    gold: rgb(0.75, 0.56, 0.17), // Antique Gold
+    goldDark: rgb(0.57, 0.4, 0.08),
+    goldLight: rgb(0.91, 0.82, 0.56),
+    parchment: rgb(0.99, 0.985, 0.97),
+  },
+  crimson_gold: {
+    primary: rgb(0.43, 0.08, 0.14), // Balinese Crimson Maroon
+    primarySoft: rgb(0.56, 0.13, 0.2),
+    gold: rgb(0.76, 0.57, 0.18),
+    goldDark: rgb(0.58, 0.4, 0.08),
+    goldLight: rgb(0.92, 0.83, 0.58),
+    parchment: rgb(0.992, 0.985, 0.972),
+  },
+  emerald_gold: {
+    primary: rgb(0.05, 0.26, 0.2), // Deep Academic Emerald
+    primarySoft: rgb(0.1, 0.36, 0.28),
+    gold: rgb(0.75, 0.56, 0.17),
+    goldDark: rgb(0.56, 0.39, 0.08),
+    goldLight: rgb(0.9, 0.82, 0.57),
+    parchment: rgb(0.986, 0.992, 0.985),
+  },
+};
+
+function resolveOfficialLetterNumber(
+  manualLetterNumber: string | undefined,
+  fallbackCertNumber: string
+): string {
+  const manual = String(manualLetterNumber || '').trim();
+  if (!manual) return fallbackCertNumber;
+  if (manual.includes('{NO}')) {
+    return manual.replace(/\{NO\}/g, fallbackCertNumber);
+  }
+  return manual;
 }
 
 /**
- * Menghasilkan PDF E-Sertifikat siap cetak dengan gambar latar, teks terposisi, dan QR Verifikasi.
+ * Menghasilkan PDF Piagam Penghargaan / E-Sertifikat resmi per kegiatan.
+ * - Tanpa gambar background kustom: merender desain elegan Piagam Resmi 2027 dengan Kop Surat SIMAK
+ *   SMA Negeri 1 Gianyar, ornamen bingkai vektor, data peserta dinamis, QR verifikasi, & blok TTE Kepala Sekolah.
+ * - Dengan gambar background kustom: merender background + field terposisi + QR verifikasi.
  */
 export async function generateCertificatePdf(input: CertificateRenderInput): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  pdfDoc.setTitle(`Sertifikat ${input.eventName} - ${input.values.NAMA}`);
+  pdfDoc.setTitle(`Piagam Penghargaan ${input.eventName} - ${input.values.NAMA}`);
   pdfDoc.setAuthor('SMA Negeri 1 Gianyar (DOSMAN)');
 
   const isLandscape = (input.orientation || 'landscape') !== 'portrait';
@@ -118,60 +204,577 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
   const fonts: Record<string, PDFFont> = {
     sans: await pdfDoc.embedFont(StandardFonts.Helvetica),
     sans_bold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
+    sans_italic: await pdfDoc.embedFont(StandardFonts.HelveticaOblique),
     serif: await pdfDoc.embedFont(StandardFonts.TimesRoman),
     serif_bold: await pdfDoc.embedFont(StandardFonts.TimesRomanBold),
+    serif_italic: await pdfDoc.embedFont(StandardFonts.TimesRomanItalic),
+    serif_bold_italic: await pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic),
   };
 
-  // 1. Background image atau bingkai elegan bawaan jika belum upload template
+  const meta = { ...DEFAULT_PIAGAM_META, ...(input.layout.meta || {}) };
+  const resolvedLetterNo = resolveOfficialLetterNumber(
+    meta.letterNumber,
+    input.values.NO_SERTIFIKAT
+  );
   const bgImage = await embedImageFromUrl(pdfDoc, input.backgroundUrl);
-  if (bgImage) {
-    page.drawImage(bgImage, { x: 0, y: 0, width: pageW, height: pageH });
-  } else {
-    page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: rgb(0.99, 0.99, 0.97) });
+
+  // =========================================================================
+  // MODE A: DESAIN PIAGAM PENGHARGAAN RESMI BAWAAN (ELEGAN + KOP SIMAK + TTE)
+  // =========================================================================
+  if (!bgImage) {
+    const theme = PIAGAM_THEMES[meta.themeAccent] || PIAGAM_THEMES.navy_gold;
+    const ink = rgb(0.09, 0.12, 0.18);
+    const slate = rgb(0.31, 0.37, 0.45);
+    const white = rgb(1, 1, 1);
+
+    const drawCentered = (
+      raw: string,
+      y: number,
+      fontSize: number,
+      font: PDFFont,
+      color: ReturnType<typeof rgb>,
+      maxWidth = pageW * 0.78
+    ) => {
+      const text = sanitizePdfText(raw);
+      if (!text) return 0;
+      let sz = fontSize;
+      let w = font.widthOfTextAtSize(text, sz);
+      while (w > maxWidth && sz > 8) {
+        sz -= 0.5;
+        w = font.widthOfTextAtSize(text, sz);
+      }
+      page.drawText(text, { x: (pageW - w) / 2, y, size: sz, font, color });
+      return w;
+    };
+
+    // 1. Latar kertas parchment gading hangat
+    page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: theme.parchment });
+
+    // 2. Bingkai arsitektural formal: outer solid frame + gold accents + inner double hairline
+    const outerPad = 14;
+    const band = 11;
+    // Garis luar penuh warna tema
     page.drawRectangle({
-      x: 24,
-      y: 24,
-      width: pageW - 48,
-      height: pageH - 48,
-      borderColor: rgb(0.06, 0.19, 0.36),
-      borderWidth: 4,
+      x: outerPad,
+      y: outerPad,
+      width: pageW - outerPad * 2,
+      height: pageH - outerPad * 2,
+      borderColor: theme.primary,
+      borderWidth: band,
     });
+    // Garis emas halus di dalam pita luar
     page.drawRectangle({
-      x: 34,
-      y: 34,
-      width: pageW - 68,
-      height: pageH - 68,
-      borderColor: rgb(0.82, 0.65, 0.22),
-      borderWidth: 1.5,
+      x: outerPad + band / 2 + 2,
+      y: outerPad + band / 2 + 2,
+      width: pageW - (outerPad + band / 2 + 2) * 2,
+      height: pageH - (outerPad + band / 2 + 2) * 2,
+      borderColor: theme.gold,
+      borderWidth: 1.8,
+    });
+    // Garis bingkai dalam halus
+    const innerPad = 34;
+    page.drawRectangle({
+      x: innerPad,
+      y: innerPad,
+      width: pageW - innerPad * 2,
+      height: pageH - innerPad * 2,
+      borderColor: theme.primarySoft,
+      borderWidth: 0.7,
     });
 
-    const headerTitle = sanitizePdfText('SERTIFIKAT PENGHARGAAN');
-    const titleSize = 26;
-    const titleW = fonts.serif_bold.widthOfTextAtSize(headerTitle, titleSize);
-    page.drawText(headerTitle, {
-      x: (pageW - titleW) / 2,
-      y: pageH - 110,
-      size: titleSize,
-      font: fonts.serif_bold,
-      color: rgb(0.06, 0.19, 0.36),
+    // Aksen sudut dekoratif elegan (pita diagonal emas & primer di kanan-atas & kiri-bawah + ornamen sudut)
+    const drawCornerRibbonTopRight = () => {
+      const s1 = 108;
+      const s2 = 86;
+      const s3 = 72;
+      // Lapisan primer luar (segitiga sudut kanan atas)
+      page.drawSvgPath(`M 0 0 L ${s1} 0 L ${s1} ${s1} Z`, {
+        x: pageW - outerPad - s1,
+        y: pageH - outerPad,
+        color: theme.primary,
+      });
+      // Lapisan emas tengah
+      page.drawSvgPath(`M 0 0 L ${s2} 0 L ${s2} ${s2} Z`, {
+        x: pageW - outerPad - s2,
+        y: pageH - outerPad,
+        color: theme.gold,
+      });
+      // Lapisan primer dalam
+      page.drawSvgPath(`M 0 0 L ${s3} 0 L ${s3} ${s3} Z`, {
+        x: pageW - outerPad - s3,
+        y: pageH - outerPad,
+        color: theme.primarySoft,
+      });
+    };
+
+    const drawCornerRibbonBottomLeft = () => {
+      const s1 = 108;
+      const s2 = 86;
+      const s3 = 72;
+      page.drawSvgPath(`M 0 0 L 0 ${s1} L ${s1} ${s1} Z`, {
+        x: outerPad,
+        y: outerPad + s1,
+        color: theme.primary,
+      });
+      page.drawSvgPath(`M 0 0 L 0 ${s2} L ${s2} ${s2} Z`, {
+        x: outerPad,
+        y: outerPad + s2,
+        color: theme.gold,
+      });
+      page.drawSvgPath(`M 0 0 L 0 ${s3} L ${s3} ${s3} Z`, {
+        x: outerPad,
+        y: outerPad + s3,
+        color: theme.primarySoft,
+      });
+    };
+
+    drawCornerRibbonTopRight();
+    drawCornerRibbonBottomLeft();
+
+    // Ornamen siku geometris emas di 4 sudut bingkai dalam
+    const corners: Array<[number, number, number, number]> = [
+      [innerPad + 6, pageH - innerPad - 6, 1, -1],
+      [pageW - innerPad - 6, pageH - innerPad - 6, -1, -1],
+      [innerPad + 6, innerPad + 6, 1, 1],
+      [pageW - innerPad - 6, innerPad + 6, -1, 1],
+    ];
+    for (const [cx, cy, dx, dy] of corners) {
+      page.drawLine({
+        start: { x: cx, y: cy },
+        end: { x: cx + dx * 22, y: cy },
+        thickness: 1.5,
+        color: theme.gold,
+      });
+      page.drawLine({
+        start: { x: cx, y: cy },
+        end: { x: cx, y: cy + dy * 22 },
+        thickness: 1.5,
+        color: theme.gold,
+      });
+      // Permata sudut kecil
+      page.drawRectangle({
+        x: cx - 2.5,
+        y: cy - 2.5,
+        width: 5,
+        height: 5,
+        color: theme.gold,
+      });
+    }
+
+    // 3. Watermark halus Logo SMA Negeri 1 Gianyar di tengah
+    const watermark = await embedWatermarkFromUrl(pdfDoc, '/images/logo-dosman.webp', 0.06);
+    if (watermark) {
+      const wmSize = isLandscape ? 235 : 210;
+      const wmScale = Math.min(wmSize / watermark.width, wmSize / watermark.height);
+      const wmW = watermark.width * wmScale;
+      const wmH = watermark.height * wmScale;
+      page.drawImage(watermark, {
+        x: (pageW - wmW) / 2,
+        y: pageH * 0.46 - wmH / 2,
+        width: wmW,
+        height: wmH,
+      });
+    }
+
+    // 4. Kop Surat Resmi SMA Negeri 1 Gianyar (dari SIMAK)
+    let cursorY = pageH - 50;
+    if (meta.showSchoolKop) {
+      const kopImg = await embedImageFromUrl(pdfDoc, '/images/kop-surat-sman1-gianyar.png');
+      if (kopImg) {
+        const maxKopW = isLandscape ? 430 : pageW - 110;
+        const sc = maxKopW / kopImg.width;
+        const kopW = kopImg.width * sc;
+        const kopH = kopImg.height * sc;
+        page.drawImage(kopImg, {
+          x: (pageW - kopW) / 2,
+          y: cursorY - kopH,
+          width: kopW,
+          height: kopH,
+        });
+        cursorY = cursorY - kopH - (isLandscape ? 24 : 34);
+      } else {
+        drawCentered('PEMERINTAH PROVINSI BALI', cursorY - 12, 10, fonts.serif_bold, slate);
+        drawCentered('SMA NEGERI 1 GIANYAR', cursorY - 28, 15, fonts.serif_bold, theme.primary);
+        cursorY -= 56;
+      }
+    } else {
+      cursorY -= 26;
+    }
+
+    // 5. Judul Piagam Penghargaan + Garis Ornamen Emas
+    const titleSize = isLandscape ? 23.5 : 22;
+    const titleW = drawCentered(
+      meta.titleText.toUpperCase(),
+      cursorY,
+      titleSize,
+      fonts.serif_bold,
+      theme.primary
+    );
+    const wingW = isLandscape ? 48 : 30;
+    const titleMidY = cursorY + titleSize * 0.34;
+    if (titleW > 0) {
+      const leftStart = (pageW - titleW) / 2 - 14;
+      const rightStart = (pageW + titleW) / 2 + 14;
+      page.drawLine({
+        start: { x: leftStart - wingW, y: titleMidY },
+        end: { x: leftStart, y: titleMidY },
+        thickness: 1.2,
+        color: theme.gold,
+      });
+      page.drawLine({
+        start: { x: rightStart, y: titleMidY },
+        end: { x: rightStart + wingW, y: titleMidY },
+        thickness: 1.2,
+        color: theme.gold,
+      });
+    }
+
+    // 6. Nomor Surat Resmi (Input manual admin atau otomatis)
+    cursorY -= isLandscape ? 19 : 24;
+    const displayNumber = resolvedLetterNo
+      ? /^(no\.?|nomor)/i.test(resolvedLetterNo)
+        ? resolvedLetterNo
+        : `Nomor : ${resolvedLetterNo}`
+      : '';
+    if (displayNumber) {
+      drawCentered(displayNumber, cursorY, 10, fonts.sans_bold, theme.primarySoft, pageW * 0.8);
+    }
+
+    // 7. Data Penerima (Dinamis dari pendaftar)
+    cursorY -= isLandscape ? 22 : 34;
+    drawCentered('Diberikan dengan hormat kepada :', cursorY, 10.5, fonts.serif_italic, slate);
+
+    cursorY -= isLandscape ? 32 : 40;
+    const nameW = drawCentered(
+      input.values.NAMA,
+      cursorY,
+      isLandscape ? 27 : 24,
+      fonts.serif_bold,
+      theme.primary,
+      pageW * 0.78
+    );
+
+    // Garis bawah emas halus di bawah nama penerima
+    const nameRuleW = Math.max(190, Math.min(pageW * 0.56, nameW + 46));
+    page.drawLine({
+      start: { x: (pageW - nameRuleW) / 2, y: cursorY - 7 },
+      end: { x: (pageW + nameRuleW) / 2, y: cursorY - 7 },
+      thickness: 1.1,
+      color: theme.gold,
     });
 
-    const sub = sanitizePdfText(input.eventName.toUpperCase());
-    const subSize = 13;
-    const subW = fonts.sans_bold.widthOfTextAtSize(sub, subSize);
-    page.drawText(sub, {
-      x: (pageW - subW) / 2,
-      y: pageH - 134,
-      size: subSize,
-      font: fonts.sans_bold,
-      color: rgb(0.72, 0.5, 0.1),
+    // Asal Sekolah (+ Nama Tim bila beregu)
+    cursorY -= isLandscape ? 22 : 26;
+    const schoolLine = [
+      input.values.ASAL_SEKOLAH,
+      input.values.NAMA_TIM ? `Tim: ${input.values.NAMA_TIM}` : '',
+    ]
+      .filter(Boolean)
+      .join('  |  ');
+    if (schoolLine) {
+      drawCentered(schoolLine, cursorY, 11.5, fonts.sans_bold, ink, pageW * 0.78);
+    }
+
+    // 8. Predikat / Peran & Cabang Lomba
+    cursorY -= isLandscape ? 22 : 30;
+    drawCentered('Sebagai :', cursorY, 10, fonts.serif_italic, slate);
+
+    cursorY -= isLandscape ? 25 : 30;
+    drawCentered(
+      input.values.PREDIKAT || 'Peserta',
+      cursorY,
+      isLandscape ? 20 : 19,
+      fonts.serif_bold_italic,
+      theme.goldDark,
+      pageW * 0.75
+    );
+
+    // Garis pembatas ornamen dengan permata emas di tengah
+    cursorY -= isLandscape ? 13 : 18;
+    const divW = isLandscape ? 310 : 240;
+    page.drawLine({
+      start: { x: (pageW - divW) / 2, y: cursorY },
+      end: { x: pageW / 2 - 10, y: cursorY },
+      thickness: 0.8,
+      color: theme.gold,
     });
+    page.drawLine({
+      start: { x: pageW / 2 + 10, y: cursorY },
+      end: { x: (pageW + divW) / 2, y: cursorY },
+      thickness: 0.8,
+      color: theme.gold,
+    });
+    page.drawSvgPath('M 0 -4 L 5 0 L 0 4 L -5 0 Z', {
+      x: pageW / 2,
+      y: cursorY,
+      color: theme.gold,
+    });
+
+    // Nama Cabang Lomba & Judul Kegiatan
+    cursorY -= isLandscape ? 19 : 24;
+    if (input.values.CABANG_LOMBA) {
+      drawCentered(
+        input.values.CABANG_LOMBA.toUpperCase(),
+        cursorY,
+        isLandscape ? 13 : 12.5,
+        fonts.sans_bold,
+        theme.primary,
+        pageW * 0.78
+      );
+      cursorY -= isLandscape ? 17 : 20;
+    }
+
+    const eventBannerTitle = (
+      meta.eventDisplayTitle ||
+      `${input.eventName}${input.eventYear ? ` ${input.eventYear}` : ''}`
+    ).toUpperCase();
+    drawCentered(
+      eventBannerTitle,
+      cursorY,
+      isLandscape ? 11.5 : 11,
+      fonts.sans_bold,
+      theme.goldDark,
+      pageW * 0.8
+    );
+
+    // 9. BAGIAN BAWAH: KIRI (QR VERIFIKASI & INFO TTE) + KANAN (TANGGAL & BLOK TTE KEPALA SEKOLAH)
+    const bottomY = isLandscape ? 54 : 68;
+
+    // 9a. Kiri Bawah — QR Code Verifikasi & Keterangan Keaslian Elektronik
+    if (input.layout.qr.enabled && input.verifyUrl) {
+      const qrSize = isLandscape ? 60 : 54;
+      const qrBoxX = isLandscape ? 60 : 50;
+      const qrBoxY = bottomY;
+
+      const qrBuf = await QRCode.toBuffer(input.verifyUrl, {
+        type: 'png',
+        width: 240,
+        margin: 1,
+        color: { dark: '#0f294a', light: '#ffffff' },
+      });
+      const qrImg = await pdfDoc.embedPng(qrBuf);
+
+      page.drawRectangle({
+        x: qrBoxX - 4,
+        y: qrBoxY - 4,
+        width: qrSize + 8,
+        height: qrSize + 8,
+        color: white,
+        borderColor: theme.gold,
+        borderWidth: 0.9,
+      });
+      page.drawImage(qrImg, { x: qrBoxX, y: qrBoxY, width: qrSize, height: qrSize });
+
+      const infoX = qrBoxX + qrSize + 14;
+      const infoMaxW = isLandscape ? 265 : 195;
+      page.drawText('VERIFIKASI KEASLIAN DOKUMEN', {
+        x: infoX,
+        y: qrBoxY + qrSize - 8,
+        size: 7.4,
+        font: fonts.sans_bold,
+        color: theme.primary,
+      });
+      const verifyDesc = meta.electronicSignEnabled
+        ? 'Dokumen ini telah ditandatangani secara elektronik (TTE) melalui Portal Resmi SMA Negeri 1 Gianyar. Pindai QR Code untuk memeriksa keaslian piagam.'
+        : 'Dokumen ini diterbitkan resmi melalui Portal Kegiatan SMA Negeri 1 Gianyar. Pindai QR Code untuk memeriksa keaslian piagam.';
+      const descLines = wrapTextToWidth(verifyDesc, fonts.sans, 6.8, infoMaxW);
+      descLines.slice(0, 4).forEach((ln, idx) => {
+        page.drawText(ln, {
+          x: infoX,
+          y: qrBoxY + qrSize - 19 - idx * 9.5,
+          size: 6.8,
+          font: fonts.sans,
+          color: slate,
+        });
+      });
+
+      const metaFoot = [
+        input.verifyCode ? `Kode: ${input.verifyCode}` : '',
+        input.values.NISN ? `NISN: ${input.values.NISN}` : '',
+      ]
+        .filter(Boolean)
+        .join('  |  ');
+      if (metaFoot) {
+        page.drawText(sanitizePdfText(metaFoot), {
+          x: infoX,
+          y: qrBoxY + 1,
+          size: 6.8,
+          font: fonts.sans_bold,
+          color: theme.primarySoft,
+        });
+      }
+    }
+
+    // 9b. Kanan Bawah — Tempat/Tanggal & Blok TTE Kepala Sekolah
+    const tteBoxW = isLandscape ? 258 : 235;
+    const tteBoxH = 62;
+    const tteBoxX = pageW - (isLandscape ? 58 : 48) - tteBoxW;
+    const tteBoxY = bottomY;
+
+    const placeStr = sanitizePdfText(meta.issuedPlace || 'Gianyar');
+    const cleanDate = sanitizePdfText(input.values.TANGGAL || '').replace(
+      new RegExp(`^${placeStr}\\s*,\\s*`, 'i'),
+      ''
+    );
+
+    const metaYStart = tteBoxY + tteBoxH + 34;
+    page.drawText(`Dikeluarkan di : ${placeStr}`, {
+      x: tteBoxX + 4,
+      y: metaYStart,
+      size: 8.4,
+      font: fonts.sans,
+      color: ink,
+    });
+    page.drawText(`Pada Tanggal  : ${cleanDate || '-'}`, {
+      x: tteBoxX + 4,
+      y: metaYStart - 12,
+      size: 8.4,
+      font: fonts.sans,
+      color: ink,
+    });
+    page.drawText('Mengetahui,', {
+      x: tteBoxX + 4,
+      y: metaYStart - 24,
+      size: 8.4,
+      font: fonts.sans,
+      color: ink,
+    });
+
+    const signerTitle = sanitizePdfText(meta.signerTitle || 'KEPALA SEKOLAH');
+    const signerName = sanitizePdfText(meta.signerName || '(Nama Kepala Sekolah)');
+    const signerNip = sanitizePdfText(meta.signerNip || '-');
+
+    if (meta.electronicSignEnabled) {
+      // Bingkai kotak TTE resmi
+      page.drawRectangle({
+        x: tteBoxX,
+        y: tteBoxY,
+        width: tteBoxW,
+        height: tteBoxH,
+        color: white,
+        borderColor: theme.primary,
+        borderWidth: 1,
+      });
+      page.drawRectangle({
+        x: tteBoxX,
+        y: tteBoxY,
+        width: 3.5,
+        height: tteBoxH,
+        color: theme.gold,
+      });
+
+      // Logo Pemprov Bali di sisi kiri kotak TTE
+      const pemprovLogo =
+        (await embedImageFromUrl(pdfDoc, '/images/logo-pemprov-bali.png')) ||
+        (await embedImageFromUrl(pdfDoc, '/images/logo-dosman.webp'));
+      const logoAreaW = 46;
+      if (pemprovLogo) {
+        const lsc = Math.min(42 / pemprovLogo.width, 46 / pemprovLogo.height);
+        const lw = pemprovLogo.width * lsc;
+        const lh = pemprovLogo.height * lsc;
+        page.drawImage(pemprovLogo, {
+          x: tteBoxX + 9 + (logoAreaW - lw) / 2,
+          y: tteBoxY + (tteBoxH - lh) / 2,
+          width: lw,
+          height: lh,
+        });
+      }
+
+      const tx = tteBoxX + 60;
+      const maxSigTextW = tteBoxW - 68;
+      const tteHeader = 'Ditandatangani secara elektronik oleh :';
+      page.drawText(tteHeader, {
+        x: tx,
+        y: tteBoxY + tteBoxH - 13,
+        size: 7.3,
+        font: fonts.sans,
+        color: slate,
+      });
+      const tteHeadW = fonts.sans.widthOfTextAtSize(tteHeader, 7.3);
+      page.drawLine({
+        start: { x: tx, y: tteBoxY + tteBoxH - 15 },
+        end: { x: tx + Math.min(maxSigTextW, tteHeadW), y: tteBoxY + tteBoxH - 15 },
+        thickness: 0.5,
+        color: slate,
+      });
+
+      page.drawText(signerTitle.toUpperCase(), {
+        x: tx,
+        y: tteBoxY + tteBoxH - 25,
+        size: 8.1,
+        font: fonts.sans_bold,
+        color: theme.primary,
+      });
+
+      let sNameSize = 9.8;
+      while (fonts.sans_bold.widthOfTextAtSize(signerName, sNameSize) > maxSigTextW && sNameSize > 7.5) {
+        sNameSize -= 0.4;
+      }
+      page.drawText(signerName, {
+        x: tx,
+        y: tteBoxY + 20,
+        size: sNameSize,
+        font: fonts.sans_bold,
+        color: ink,
+      });
+
+      const nipText = /^nip/i.test(signerNip) ? signerNip : `NIP. ${signerNip}`;
+      page.drawText(nipText, {
+        x: tx,
+        y: tteBoxY + 8,
+        size: 8,
+        font: fonts.sans,
+        color: slate,
+      });
+    } else {
+      // Mode tanda tangan basah/manual
+      page.drawText(signerTitle, {
+        x: tteBoxX + 4,
+        y: tteBoxY + tteBoxH - 8,
+        size: 8.5,
+        font: fonts.sans_bold,
+        color: theme.primary,
+      });
+      page.drawText(signerName, {
+        x: tteBoxX + 4,
+        y: tteBoxY + 14,
+        size: 9.5,
+        font: fonts.sans_bold,
+        color: ink,
+      });
+      const nameUnderW = Math.min(tteBoxW - 12, fonts.sans_bold.widthOfTextAtSize(signerName, 9.5));
+      page.drawLine({
+        start: { x: tteBoxX + 4, y: tteBoxY + 12 },
+        end: { x: tteBoxX + 4 + nameUnderW, y: tteBoxY + 12 },
+        thickness: 0.7,
+        color: ink,
+      });
+      const nipText = /^nip/i.test(signerNip) ? signerNip : `NIP. ${signerNip}`;
+      page.drawText(nipText, {
+        x: tteBoxX + 4,
+        y: tteBoxY + 2,
+        size: 8.2,
+        font: fonts.sans,
+        color: slate,
+      });
+    }
+
+    return pdfDoc.save();
   }
 
-  // 2. Render seluruh field teks sesuai koordinat persentase
+  // =========================================================================
+  // MODE B: BACKGROUND KUSTOM (UPLOAD GAMBAR SENDIRI + KOORDINAT FIELD)
+  // =========================================================================
+  page.drawImage(bgImage, { x: 0, y: 0, width: pageW, height: pageH });
+
+  const resolvedValues = {
+    ...input.values,
+    NO_SERTIFIKAT: resolvedLetterNo,
+  };
+
   for (const field of input.layout.fields) {
     if (!field.enabled) continue;
-    const rawValue = String(input.values[field.key] || '').trim();
+    const rawValue = String(resolvedValues[field.key] || '').trim();
     if (!rawValue) continue;
 
     let display = `${field.prefix || ''}${rawValue}`;
@@ -185,7 +788,6 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     let fontSize = field.fontSize;
     const maxWidth = pageW * 0.84;
 
-    // Auto-shrink bila nama terlalu panjang agar tetap rapi 1 baris
     let textWidth = font.widthOfTextAtSize(display, fontSize);
     while (textWidth > maxWidth && fontSize > 9) {
       fontSize -= 1;
@@ -210,7 +812,6 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     });
   }
 
-  // 3. Render QR Code Verifikasi Keaslian Sertifikat
   if (input.layout.qr.enabled && input.verifyUrl) {
     const qrBuf = await QRCode.toBuffer(input.verifyUrl, {
       type: 'png',

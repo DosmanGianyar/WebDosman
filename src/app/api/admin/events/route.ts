@@ -134,11 +134,17 @@ export async function POST(req: Request) {
         contactInfoJson: JSON.stringify(DEFAULT_CONTACT_INFO),
         certificateTemplates: {
           create: {
-            name: `Template Utama ${name}`,
+            name: `Piagam Penghargaan ${name}`,
             targetType: 'all',
             pageSize: 'A4',
             orientation: 'landscape',
-            layoutConfigJson: JSON.stringify(DEFAULT_CERTIFICATE_LAYOUT),
+            layoutConfigJson: JSON.stringify({
+              ...DEFAULT_CERTIFICATE_LAYOUT,
+              meta: {
+                ...DEFAULT_CERTIFICATE_LAYOUT.meta,
+                eventDisplayTitle: `${name.toUpperCase()} ${year}`,
+              },
+            }),
             numberPrefix: slug.toUpperCase().replace(/-/g, '').slice(0, 16) || 'CERT',
             isDefault: true,
           },

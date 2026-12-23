@@ -96,6 +96,7 @@ export async function GET(
   const pdfBytes = await generateCertificatePdf({
     eventName: event.name,
     eventSlug: event.slug,
+    eventYear: event.year,
     backgroundUrl: tpl?.backgroundUrl || '',
     pageSize: tpl?.pageSize || 'A4',
     orientation: tpl?.orientation || 'landscape',
@@ -111,6 +112,7 @@ export async function GET(
       TANGGAL: issueDate,
     },
     verifyUrl,
+    verifyCode: code || '',
   });
 
   const safeName = targetName

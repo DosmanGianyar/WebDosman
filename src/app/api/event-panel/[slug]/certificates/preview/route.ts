@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { requireEventAdmin } from '@/lib/auth';
 import { parseCertificateLayout } from '@/lib/competitionEvents';
 import { generateCertificatePdf } from '@/lib/certificatePdf';
@@ -14,6 +15,11 @@ export async function POST(
   try {
     const body = await req.json();
     const layout = parseCertificateLayout(JSON.stringify(body.layout || {}));
+    const evRow = await prisma.competitionEvent.findUnique({
+      where: { id: auth.event.id },
+      select: { year: true },
+    });
+    const eventYear = evRow?.year || new Date().getFullYear();
     const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id').replace(
       /\/+$/,
       ''
@@ -22,27 +28,29 @@ export async function POST(
     const pdfBytes = await generateCertificatePdf({
       eventName: auth.event.name,
       eventSlug: auth.event.slug,
+      eventYear,
       backgroundUrl: String(body.backgroundUrl || ''),
       pageSize: 'A4',
       orientation: body.orientation === 'portrait' ? 'portrait' : 'landscape',
       layout,
       values: {
-        NAMA: String(body.sampleName || 'I Putu Contoh Peserta'),
+        NAMA: String(body.sampleName || 'Kadek Siska Putri Rahmayani'),
         NISN: '0091234567',
-        NAMA_TIM: 'Tim Garuda Dosman',
+        NAMA_TIM: '',
         ASAL_SEKOLAH: String(body.sampleSchool || 'SMP Negeri 1 Gianyar'),
-        CABANG_LOMBA: String(body.sampleBranch || 'Olimpiade Kimia'),
-        PREDIKAT: String(body.sampleAward || 'Juara I'),
-        NO_SERTIFIKAT: `001/${String(body.numberPrefix || 'MACDOS')}-KIM/SMAN1GYR/${new Date().getFullYear()}`,
+        CABANG_LOMBA: String(body.sampleBranch || 'Lomba Debat Bahasa Indonesia'),
+        PREDIKAT: String(body.sampleAward || 'Peserta'),
+        NO_SERTIFIKAT: `001/${String(body.numberPrefix || auth.event.slug.toUpperCase())}/SMAN1GYR/${eventYear}`,
         TANGGAL:
           String(body.issueDateText || '').trim() ||
-          `Gianyar, ${new Intl.DateTimeFormat('id-ID', {
+          new Intl.DateTimeFormat('id-ID', {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
-          }).format(new Date())}`,
+          }).format(new Date()),
       },
       verifyUrl: `${siteBase}/kegiatan/${encodeURIComponent(auth.event.slug)}/verifikasi/CRT-CONTOH123`,
+      verifyCode: 'CRT-CONTOH123',
     });
 
     return new NextResponse(Buffer.from(pdfBytes), {
