@@ -17,7 +17,7 @@ export async function POST(
     const layout = parseCertificateLayout(JSON.stringify(body.layout || {}));
     const evRow = await prisma.competitionEvent.findUnique({
       where: { id: auth.event.id },
-      select: { year: true },
+      select: { year: true, logoUrl: true },
     });
     const eventYear = evRow?.year || new Date().getFullYear();
     const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sman1-gianyar.sch.id').replace(
@@ -29,6 +29,7 @@ export async function POST(
       eventName: auth.event.name,
       eventSlug: auth.event.slug,
       eventYear,
+      eventLogoUrl: evRow?.logoUrl || '',
       templateTargetType: String(body.targetType || ''),
       backgroundUrl: String(body.backgroundUrl || ''),
       pageSize: 'A4',

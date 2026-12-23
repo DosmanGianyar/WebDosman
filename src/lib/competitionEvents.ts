@@ -284,6 +284,15 @@ export const MACDOS_STARTER_FORM_FIELDS: EventFormField[] = [
     acceptedFileTypes: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
     maxFileSizeMb: 5,
   },
+  {
+    id: 'bukti_twibbon',
+    type: 'file',
+    label: 'Bukti Unggah Twibbon / Share Pamflet (Opsional)',
+    description: 'Screenshot unggahan twibbon / pamflet kegiatan di media sosial (JPG/PNG/WebP/PDF, maks. 5 MB).',
+    required: false,
+    acceptedFileTypes: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
+    maxFileSizeMb: 5,
+  },
 ];
 
 export function sanitizeEventSlug(input: string): string {

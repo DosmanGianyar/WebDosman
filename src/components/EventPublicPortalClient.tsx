@@ -23,6 +23,7 @@ import {
   Trash2,
   AlertCircle,
   Crop,
+  AtSign,
 } from 'lucide-react';
 import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import { swalError, swalSuccess, swalToast, swalWarning } from '@/lib/swal';
@@ -494,6 +495,20 @@ export default function EventPublicPortalClient({
                     {event.contactInfo.whatsapp}
                     {event.contactInfo.contactPerson ? ')' : ''}
                   </span>
+                )}
+                {event.contactInfo.instagram && (
+                  <a
+                    href={`https://www.instagram.com/${event.contactInfo.instagram.replace(/^@/, '').trim()}/`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-brand-gold-light hover:underline font-semibold"
+                  >
+                    <AtSign className="w-3.5 h-3.5" />
+                    Instagram:{' '}
+                    {event.contactInfo.instagram.startsWith('@')
+                      ? event.contactInfo.instagram
+                      : `@${event.contactInfo.instagram}`}
+                  </a>
                 )}
               </div>
             </div>

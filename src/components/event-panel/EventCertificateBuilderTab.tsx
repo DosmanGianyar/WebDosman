@@ -185,6 +185,8 @@ export default function EventCertificateBuilderTab({
   }, [roleTab, current?.id]);
 
   const meta = layout.meta || DEFAULT_PIAGAM_META;
+  const effectiveWatermarkUrl =
+    meta.watermarkUrl || event.logoUrl || '/images/logo-dosman.webp';
   const activeTheme =
     THEME_OPTIONS.find((t) => t.id === meta.themeAccent) || THEME_OPTIONS[0];
   const isCustomBg = Boolean(backgroundUrl.trim());
@@ -633,10 +635,10 @@ export default function EventCertificateBuilderTab({
                     </>
                   )}
 
-                  {/* Watermark Logo Tengah */}
+                  {/* Watermark Logo Tengah (Prioritas: Upload Watermark -> Logo Kegiatan -> Logo Sekolah) */}
                   {meta.watermarkEnabled !== false && (
                     <img
-                      src={meta.watermarkUrl || '/images/logo-dosman.webp'}
+                      src={effectiveWatermarkUrl}
                       alt=""
                       aria-hidden="true"
                       style={{
@@ -1344,7 +1346,7 @@ export default function EventCertificateBuilderTab({
                       onChange={(e) => updateMeta({ watermarkEnabled: e.target.checked })}
                       className="rounded border-slate-300"
                     />
-                    Logo Watermark Tengah (OSIS / Kegiatan)
+                    Logo Watermark Tengah (Logo {event.name} / OSIS)
                   </label>
                   {meta.watermarkUrl && (
                     <button
@@ -1352,7 +1354,7 @@ export default function EventCertificateBuilderTab({
                       onClick={() => updateMeta({ watermarkUrl: '' })}
                       className="text-[11px] font-bold text-slate-500 hover:text-rose-600 underline"
                     >
-                      Reset ke Logo Sekolah
+                      {event.logoUrl ? `Pakai Logo ${event.name}` : 'Reset ke Logo Sekolah'}
                     </button>
                   )}
                 </div>
@@ -1360,7 +1362,7 @@ export default function EventCertificateBuilderTab({
                 <div className="flex items-center gap-3">
                   <div className="w-14 h-14 rounded-xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shrink-0">
                     <img
-                      src={meta.watermarkUrl || '/images/logo-dosman.webp'}
+                      src={effectiveWatermarkUrl}
                       alt="Logo Watermark"
                       className="max-w-full max-h-full object-contain"
                     />
@@ -1368,8 +1370,10 @@ export default function EventCertificateBuilderTab({
                   <div className="flex-1 space-y-1.5 min-w-0">
                     <div className="text-[11px] text-slate-600">
                       {meta.watermarkUrl
-                        ? 'Menggunakan logo watermark kustom (mis. Logo OSIS / Kegiatan).'
-                        : 'Saat ini memakai logo sekolah bawaan. Unggah PNG transparan (mis. Logo OSIS) untuk menggantinya.'}
+                        ? 'Menggunakan logo watermark khusus template ini.'
+                        : event.logoUrl
+                          ? `Otomatis menggunakan Logo Kegiatan ${event.name} dari Pengaturan Kegiatan. Anda juga bisa unggah logo berbeda di sini.`
+                          : `Belum ada Logo ${event.name} di Pengaturan Kegiatan (masih memakai logo sekolah). Unggah Logo ${event.name} / OSIS PNG transparan di sini.`}
                     </div>
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-brand-blue text-xs font-bold text-slate-800 cursor-pointer shadow-sm">
                       {uploadingWatermark ? (

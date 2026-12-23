@@ -20,11 +20,11 @@ const MACDOS_QUICK_BRANCHES = [
   { code: 'MAT', name: 'Olimpiade Matematika', level: 'SMP/MTs', participantType: 'individu' as const },
   { code: 'IPA', name: 'Olimpiade IPA', level: 'SMP/MTs', participantType: 'individu' as const },
   { code: 'IPS', name: 'Olimpiade IPS', level: 'SMP/MTs', participantType: 'individu' as const },
-  { code: 'ING', name: 'Olimpiade Bahasa Inggris', level: 'SMP/MTs', participantType: 'individu' as const },
-  { code: 'KIM', name: 'Olimpiade Kimia', level: 'SMA/MA', participantType: 'individu' as const },
-  { code: 'FIS', name: 'Olimpiade Fisika', level: 'SMA/MA', participantType: 'individu' as const },
-  { code: 'BIO', name: 'Olimpiade Biologi', level: 'SMA/MA', participantType: 'individu' as const },
-  { code: 'LCT', name: 'Lomba Cerdas Cermat (Tim)', level: 'SMP/MTs', participantType: 'tim' as const, teamMinSize: 3, teamMaxSize: 3 },
+  { code: 'INF', name: 'Olimpiade Informatika', level: 'SMP/MTs', participantType: 'individu' as const },
+  { code: 'SPC', name: 'Speech Contest', level: 'SMP/MTs', participantType: 'individu' as const },
+  { code: 'STR', name: 'Story Telling', level: 'SMP/MTs', participantType: 'individu' as const },
+  { code: 'DBT', name: 'Lomba Debat Bahasa Indonesia', level: 'SMP/MTs', participantType: 'tim' as const, teamMinSize: 3, teamMaxSize: 3 },
+  { code: 'LKTI', name: 'Lomba Karya Tulis Ilmiah (LKTI)', level: 'SMP/MTs', participantType: 'tim' as const, teamMinSize: 2, teamMaxSize: 3 },
 ];
 
 export default function EventBranchesTab({

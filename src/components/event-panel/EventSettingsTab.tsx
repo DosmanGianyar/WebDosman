@@ -320,7 +320,9 @@ export default function EventSettingsTab({
           </div>
 
           <div className="rounded-xl border border-slate-200 p-3 space-y-2">
-            <label className="block text-xs font-bold text-slate-700">Logo Kegiatan</label>
+            <label className="block text-xs font-bold text-slate-700">
+              Logo Kegiatan (Hero, Kartu &amp; Watermark Sertifikat)
+            </label>
             {logoUrl && (
               <img
                 src={logoUrl}
@@ -488,7 +490,7 @@ export default function EventSettingsTab({
               type="text"
               value={instagram}
               onChange={(e) => setInstagram(e.target.value)}
-              placeholder="@macdos.dosman"
+              placeholder="@macdos.official"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>

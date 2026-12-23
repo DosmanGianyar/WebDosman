@@ -116,6 +116,7 @@ export interface CertificateRenderInput {
   eventName: string;
   eventSlug: string;
   eventYear?: number;
+  eventLogoUrl?: string | null;
   templateTargetType?: 'all' | 'peserta' | 'juara' | string;
   backgroundUrl?: string | null;
   pageSize?: string;
@@ -405,9 +406,9 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       });
     }
 
-    // 3. Watermark halus di tengah (bisa pakai Logo OSIS / logo kegiatan hasil upload manual atau default logo sekolah)
+    // 3. Watermark halus di tengah (prioritas: Watermark kustom template -> Logo Kegiatan / MACDOS -> Logo Sekolah)
     if (meta.watermarkEnabled !== false) {
-      const wmSrc = meta.watermarkUrl || '/images/logo-dosman.webp';
+      const wmSrc = meta.watermarkUrl || input.eventLogoUrl || '/images/logo-dosman.webp';
       const wmOpacity = Math.min(0.35, Math.max(0.02, Number(meta.watermarkOpacity) || 0.08));
       const watermark = await embedWatermarkFromUrl(pdfDoc, wmSrc, wmOpacity);
       if (watermark) {
