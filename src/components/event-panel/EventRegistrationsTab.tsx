@@ -21,8 +21,14 @@ import {
   ShieldX,
   IdCard,
   Receipt,
+  MessageCircle,
+  Send,
+  Copy,
+  User,
+  GraduationCap,
 } from 'lucide-react';
-import { swalConfirm, swalError, swalToast } from '@/lib/swal';
+import { swalConfirm, swalError, swalToast, swalWarning } from '@/lib/swal';
+import { toWhatsappUrl } from '@/lib/tracerStudy';
 import type {
   BranchDTO,
   CertificateTemplateDTO,
@@ -37,6 +43,17 @@ interface PreviewDocItem {
   url: string;
   kind: 'student_card' | 'payment' | 'photo' | 'attachment';
 }
+
+type WaTemplateKey = 'belum_bayar' | 'lengkapi_berkas' | 'terverifikasi' | 'sertifikat' | 'kustom';
+type WaRecipientTarget = 'peserta' | 'guru';
+
+const WA_TEMPLATES: Array<{ key: WaTemplateKey; label: string }> = [
+  { key: 'belum_bayar', label: 'Belum Bayar' },
+  { key: 'lengkapi_berkas', label: 'Lengkapi Berkas' },
+  { key: 'terverifikasi', label: 'Terverifikasi' },
+  { key: 'sertifikat', label: 'Info E-Sertifikat' },
+  { key: 'kustom', label: 'Pesan Manual' },
+];
 
 export default function EventRegistrationsTab({
   event,
@@ -74,6 +91,200 @@ export default function EventRegistrationsTab({
     docs: PreviewDocItem[];
     activeKey: string;
   } | null>(null);
+
+  // Modal kirim pesan WhatsApp (Peserta & Guru Pembina)
+  const [waModal, setWaModal] = useState<{
+    reg: RegistrationDTO;
+    target: WaRecipientTarget;
+    templateKey: WaTemplateKey;
+    participantPhone: string;
+    teacherName: string;
+    teacherPhone: string;
+    message: string;
+  } | null>(null);
+
+  const extractTeacherContact = useCallback(
+    (r: RegistrationDTO): { name: string; phone: string } => {
+      let name = '';
+      let phone = '';
+
+      for (const f of event.formSchema) {
+        const raw = r.answers?.[f.id];
+        const val = typeof raw === 'string' ? raw.trim() : '';
+        if (!val) continue;
+        const idLow = f.id.toLowerCase();
+        const labelLow = f.label.toLowerCase();
+        const isMentor =
+          /pembina|pendamping|guru/.test(idLow) || /pembina|pendamping|guru/.test(labelLow);
+        if (!isMentor) continue;
+        const isPhone = /wa|whatsapp|hp|telp|telepon|nomor|no\./.test(idLow + ' ' + labelLow);
+        if (isPhone && !phone) phone = val;
+        else if (!isPhone && !name) name = val;
+      }
+
+      if (!phone && typeof r.answers?.wa_pembina === 'string') {
+        phone = r.answers.wa_pembina.trim();
+      }
+      if (!name && typeof r.answers?.nama_pembina === 'string') {
+        name = r.answers.nama_pembina.trim();
+      }
+      return { name, phone };
+    },
+    [event.formSchema]
+  );
+
+  const buildWaMessage = useCallback(
+    (
+      r: RegistrationDTO,
+      target: WaRecipientTarget,
+      templateKey: WaTemplateKey,
+      teacherName: string
+    ): string => {
+      const origin =
+        typeof window !== 'undefined' ? window.location.origin : 'https://sman1-gianyar.sch.id';
+      const statusUrl = `${origin}/kegiatan/${encodeURIComponent(event.slug)}?tab=cek&nisn=${encodeURIComponent(r.nisn)}`;
+      const greeting =
+        target === 'guru'
+          ? `Om Swastyastu / Selamat Pagi/Siang,\nYth. Bapak/Ibu Guru Pembina${teacherName ? ` (${teacherName})` : ''}${r.schoolName ? ` - ${r.schoolName}` : ''},`
+          : `Om Swastyastu / Halo *${r.fullName}*,`;
+
+      const identityBlock = [
+        `• Nama Peserta : ${r.fullName}`,
+        `• NISN : ${r.nisn}`,
+        `• No. Peserta : ${r.registrationNo}`,
+        `• Asal Sekolah : ${r.schoolName || '-'}`,
+        `• Cabang Lomba : ${r.branch.name} (${r.branch.level})`,
+        ...(r.teamName ? [`• Nama Tim : ${r.teamName}`] : []),
+      ].join('\n');
+
+      const bankLines: string[] = [];
+      if (event.paymentConfig.bankName) bankLines.push(`Bank : ${event.paymentConfig.bankName}`);
+      if (event.paymentConfig.accountNumber) {
+        bankLines.push(`No. Rekening : ${event.paymentConfig.accountNumber}`);
+      }
+      if (event.paymentConfig.accountHolder) {
+        bankLines.push(`Atas Nama : ${event.paymentConfig.accountHolder}`);
+      }
+      const bankBlock =
+        bankLines.length > 0 ? `\n\n*Informasi Pembayaran:*\n${bankLines.join('\n')}` : '';
+
+      const footer = `\n\nHormat kami,\n*Panitia ${event.name} ${event.year}*\nSMA Negeri 1 Gianyar`;
+
+      if (templateKey === 'belum_bayar') {
+        const feeText =
+          r.branch.feeAmount > 0
+            ? ` sebesar *Rp ${r.branch.feeAmount.toLocaleString('id-ID')}*`
+            : '';
+        const intro =
+          target === 'guru'
+            ? `Kami dari Panitia *${event.name} ${event.year}* SMA Negeri 1 Gianyar menginformasikan bahwa pendaftaran peserta binaan Bapak/Ibu berikut *belum menyelesaikan pembayaran / belum mengunggah bukti pembayaran*${feeText}:`
+            : `Kami dari Panitia *${event.name} ${event.year}* SMA Negeri 1 Gianyar mengingatkan bahwa pendaftaran Anda *belum menyelesaikan pembayaran / belum mengunggah bukti pembayaran*${feeText}:`;
+        return `${greeting}\n\n${intro}\n\n${identityBlock}${bankBlock}\n\nSilakan mengunggah bukti pembayaran melalui tautan Cek Status berikut agar Kartu Peserta dapat diunduh:\n${statusUrl}${footer}`;
+      }
+
+      if (templateKey === 'lengkapi_berkas') {
+        const intro =
+          target === 'guru'
+            ? `Kami dari Panitia *${event.name} ${event.year}* SMA Negeri 1 Gianyar memohon bantuan Bapak/Ibu agar peserta binaan berikut segera melengkapi berkas pendaftaran (Kartu Pelajar / Pas Foto):`
+            : `Kami dari Panitia *${event.name} ${event.year}* SMA Negeri 1 Gianyar menginformasikan bahwa berkas pendaftaran Anda (Kartu Pelajar / Pas Foto) masih perlu dilengkapi:`;
+        return `${greeting}\n\n${intro}\n\n${identityBlock}\n\nSilakan hubungi panitia atau cek status pendaftaran di:\n${statusUrl}${footer}`;
+      }
+
+      if (templateKey === 'terverifikasi') {
+        const scheduleInfo = [
+          event.contactInfo.venue ? `• Lokasi : ${event.contactInfo.venue}` : '',
+          event.contactInfo.eventDateText ? `• Jadwal : ${event.contactInfo.eventDateText}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+        const intro =
+          target === 'guru'
+            ? `Selamat! Pendaftaran peserta binaan Bapak/Ibu pada kegiatan *${event.name} ${event.year}* telah *TERVERIFIKASI*:`
+            : `Selamat! Pendaftaran Anda pada kegiatan *${event.name} ${event.year}* telah *TERVERIFIKASI*:`;
+        return `${greeting}\n\n${intro}\n\n${identityBlock}${scheduleInfo ? `\n\n*Informasi Pelaksanaan:*\n${scheduleInfo}` : ''}\n\nKartu Tanda Peserta & Bukti Pendaftaran (PDF) sudah dapat diunduh melalui:\n${statusUrl}${footer}`;
+      }
+
+      if (templateKey === 'sertifikat') {
+        const intro =
+          target === 'guru'
+            ? `Kami informasikan bahwa *E-Sertifikat / Piagam Penghargaan* (${r.awardLabel || 'Peserta'}) untuk peserta binaan Bapak/Ibu pada kegiatan *${event.name} ${event.year}* sudah diterbitkan:`
+            : `Selamat! *E-Sertifikat / Piagam Penghargaan* (${r.awardLabel || 'Peserta'}) Anda pada kegiatan *${event.name} ${event.year}* sudah diterbitkan:`;
+        return `${greeting}\n\n${intro}\n\n${identityBlock}\n\nSilakan unduh Piagam Penghargaan PDF resmi melalui tautan berikut:\n${statusUrl}${footer}`;
+      }
+
+      return `${greeting}\n\nTerkait pendaftaran kegiatan *${event.name} ${event.year}* SMA Negeri 1 Gianyar:\n\n${identityBlock}\n\n[Tulis pesan Anda di sini]${footer}`;
+    },
+    [event]
+  );
+
+  const openWaModal = (r: RegistrationDTO, initialTarget: WaRecipientTarget = 'peserta') => {
+    const teacher = extractTeacherContact(r);
+    const hasAttachment = event.formSchema.some(
+      (f) => f.type === 'file' && typeof r.answers?.[f.id] === 'string' && String(r.answers[f.id]).startsWith('/uploads/')
+    );
+    const hasRequiredFile = event.formSchema.some((f) => f.type === 'file' && f.required);
+
+    // Pilih template awal paling relevan secara otomatis
+    let defaultTpl: WaTemplateKey = 'kustom';
+    if (r.branch.feeAmount > 0 && (r.paymentStatus === 'unpaid' || r.paymentStatus === 'rejected')) {
+      defaultTpl = 'belum_bayar';
+    } else if (r.certificateIssued) {
+      defaultTpl = 'sertifikat';
+    } else if (r.status === 'verified') {
+      defaultTpl = 'terverifikasi';
+    } else if (hasRequiredFile && !hasAttachment) {
+      defaultTpl = 'lengkapi_berkas';
+    } else if (r.branch.feeAmount > 0 && r.paymentStatus === 'pending') {
+      defaultTpl = 'belum_bayar';
+    }
+
+    setWaModal({
+      reg: r,
+      target: initialTarget,
+      templateKey: defaultTpl,
+      participantPhone: r.phone || '',
+      teacherName: teacher.name,
+      teacherPhone: teacher.phone,
+      message: buildWaMessage(r, initialTarget, defaultTpl, teacher.name),
+    });
+  };
+
+  const handleSendWhatsApp = (sendTo: WaRecipientTarget) => {
+    if (!waModal) return;
+    const rawPhone = sendTo === 'guru' ? waModal.teacherPhone : waModal.participantPhone;
+    const cleanText = waModal.message.trim();
+    if (!cleanText) {
+      swalWarning('Isi pesan tidak boleh kosong.', 'Pesan Kosong');
+      return;
+    }
+    const baseWa = toWhatsappUrl(rawPhone);
+    if (!baseWa) {
+      swalWarning(
+        sendTo === 'guru'
+          ? 'Nomor WhatsApp Guru Pembina belum diisi atau tidak valid. Silakan ketik nomor WA Guru Pembina pada kolom di atas terlebih dahulu.'
+          : 'Nomor WhatsApp Peserta belum diisi atau tidak valid. Silakan periksa nomor WA peserta.',
+        'Nomor WhatsApp Tidak Valid'
+      );
+      return;
+    }
+    const fullUrl = `${baseWa}?text=${encodeURIComponent(cleanText)}`;
+    window.open(fullUrl, '_blank', 'noopener,noreferrer');
+    swalToast(
+      sendTo === 'guru'
+        ? 'Membuka WhatsApp untuk Guru Pembina'
+        : `Membuka WhatsApp untuk ${waModal.reg.fullName}`
+    );
+  };
+
+  const handleCopyWaMessage = async () => {
+    if (!waModal?.message.trim()) return;
+    try {
+      await navigator.clipboard.writeText(waModal.message);
+      swalToast('Teks pesan berhasil disalin');
+    } catch {
+      swalError('Gagal menyalin teks pesan.');
+    }
+  };
 
   const collectPreviewDocs = useCallback(
     (r: RegistrationDTO): PreviewDocItem[] => {
@@ -607,6 +818,15 @@ export default function EventRegistrationsTab({
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openWaModal(r, 'peserta')}
+                          title="Kirim Pesan WhatsApp ke Peserta / Guru Pembina"
+                          aria-label="Kirim Pesan WhatsApp"
+                          className="p-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                        </button>
                         {r.status === 'verified' && (
                           <button
                             type="button"
@@ -888,7 +1108,15 @@ export default function EventRegistrationsTab({
               </label>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingDetail}
+                    onClick={() => openWaModal(selected, 'peserta')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs sm:text-sm font-bold whitespace-nowrap disabled:opacity-60"
+                  >
+                    <MessageCircle className="w-4 h-4" /> Kirim WA
+                  </button>
                   {selected.status === 'verified' && (
                     <button
                       type="button"
@@ -1073,6 +1301,239 @@ export default function EventRegistrationsTab({
           </div>
         );
       })()}
+      {/* Modal Kirim Pesan WhatsApp (Peserta & Guru Pembina) */}
+      {waModal && (
+        <div
+          className="fixed inset-0 z-[65] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setWaModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="bg-emerald-700 text-white px-5 py-3.5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-100">
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Kirim Pesan WhatsApp Otomatis</span>
+                </div>
+                <h3 className="text-base font-bold truncate mt-0.5">
+                  {waModal.reg.fullName} ({waModal.reg.registrationNo})
+                </h3>
+                <p className="text-xs text-emerald-100 truncate">
+                  {waModal.reg.branch.name} • {waModal.reg.schoolName || '-'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWaModal(null)}
+                aria-label="Tutup modal pesan WhatsApp"
+                className="p-1.5 rounded-lg text-emerald-100 hover:text-white hover:bg-white/10 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* Pilih Tujuan & Nomor WA */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className={`rounded-xl border-2 p-3 space-y-2 transition ${
+                    waModal.target === 'peserta'
+                      ? 'border-emerald-500 bg-emerald-50/50'
+                      : 'border-slate-200 bg-slate-50/60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setWaModal((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              target: 'peserta',
+                              message: buildWaMessage(
+                                prev.reg,
+                                'peserta',
+                                prev.templateKey,
+                                prev.teacherName
+                              ),
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full flex items-center justify-between text-left"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <User className="w-3.5 h-3.5 text-emerald-700" /> Peserta
+                    </span>
+                    {waModal.target === 'peserta' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                        Sapaan Aktif
+                      </span>
+                    )}
+                  </button>
+                  <input
+                    type="text"
+                    value={waModal.participantPhone}
+                    onChange={(e) =>
+                      setWaModal((prev) =>
+                        prev ? { ...prev, participantPhone: e.target.value } : null
+                      )
+                    }
+                    placeholder="No. WA Peserta (08xxx)"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+
+                <div
+                  className={`rounded-xl border-2 p-3 space-y-2 transition ${
+                    waModal.target === 'guru'
+                      ? 'border-brand-blue bg-sky-50/50'
+                      : 'border-slate-200 bg-slate-50/60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setWaModal((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              target: 'guru',
+                              message: buildWaMessage(
+                                prev.reg,
+                                'guru',
+                                prev.templateKey,
+                                prev.teacherName
+                              ),
+                            }
+                          : null
+                      )
+                    }
+                    className="w-full flex items-center justify-between text-left"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <GraduationCap className="w-3.5 h-3.5 text-brand-blue" /> Guru Pembina
+                      {waModal.teacherName ? ` (${waModal.teacherName})` : ''}
+                    </span>
+                    {waModal.target === 'guru' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-blue text-white">
+                        Sapaan Aktif
+                      </span>
+                    )}
+                  </button>
+                  <input
+                    type="text"
+                    value={waModal.teacherPhone}
+                    onChange={(e) =>
+                      setWaModal((prev) =>
+                        prev ? { ...prev, teacherPhone: e.target.value } : null
+                      )
+                    }
+                    placeholder="No. WA Guru Pembina (08xxx)"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Pilihan Template Pesan Cepat */}
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-slate-700">Template Pesan Cepat:</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {WA_TEMPLATES.map((tpl) => {
+                    const active = waModal.templateKey === tpl.key;
+                    return (
+                      <button
+                        key={tpl.key}
+                        type="button"
+                        onClick={() =>
+                          setWaModal((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  templateKey: tpl.key,
+                                  message: buildWaMessage(
+                                    prev.reg,
+                                    prev.target,
+                                    tpl.key,
+                                    prev.teacherName
+                                  ),
+                                }
+                              : null
+                          )
+                        }
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                          active
+                            ? 'bg-brand-night text-white border-brand-night shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-brand-blue'
+                        }`}
+                      >
+                        {tpl.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Editor Pesan Manual */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-700">
+                    Isi Pesan (dapat diedit manual sebelum dikirim):
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleCopyWaMessage}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-blue hover:underline"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Salin Teks
+                  </button>
+                </div>
+                <textarea
+                  rows={10}
+                  value={waModal.message}
+                  onChange={(e) =>
+                    setWaModal((prev) => (prev ? { ...prev, message: e.target.value } : null))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed font-sans focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* Footer Tombol Kirim */}
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setWaModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700"
+              >
+                Tutup
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSendWhatsApp('peserta')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+                >
+                  <Send className="w-3.5 h-3.5" /> Kirim ke Peserta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSendWhatsApp('guru')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-xs font-bold shadow-sm"
+                >
+                  <GraduationCap className="w-3.5 h-3.5" /> Kirim ke Guru Pembina
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
