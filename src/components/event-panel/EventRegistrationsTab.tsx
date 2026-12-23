@@ -16,6 +16,8 @@ import {
   Users,
   FileText,
   CreditCard,
+  ExternalLink,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { swalConfirm, swalError, swalToast } from '@/lib/swal';
 import type {
@@ -24,6 +26,14 @@ import type {
   EventDetailDTO,
   RegistrationDTO,
 } from '@/components/event-panel/types';
+
+interface PreviewDocItem {
+  key: string;
+  label: string;
+  shortLabel: string;
+  url: string;
+  kind: 'student_card' | 'payment' | 'photo' | 'attachment';
+}
 
 export default function EventRegistrationsTab({
   event,
@@ -54,6 +64,95 @@ export default function EventRegistrationsTab({
   const [editCertIssued, setEditCertIssued] = useState(false);
   const [editTplId, setEditTplId] = useState('');
   const [savingDetail, setSavingDetail] = useState(false);
+
+  // Modal pratinjau berkas (Kartu Pelajar, Bukti Bayar, Pas Foto, lampiran lain)
+  const [docPreview, setDocPreview] = useState<{
+    reg: RegistrationDTO;
+    docs: PreviewDocItem[];
+    activeKey: string;
+  } | null>(null);
+
+  const collectPreviewDocs = useCallback(
+    (r: RegistrationDTO): PreviewDocItem[] => {
+      const docs: PreviewDocItem[] = [];
+      const seenKeys = new Set<string>();
+
+      for (const f of event.formSchema) {
+        if (f.type !== 'file') continue;
+        const raw = r.answers[f.id];
+        const url = typeof raw === 'string' ? raw.trim() : '';
+        if (!url.startsWith('/uploads/')) continue;
+        const isStudentCard =
+          f.id.toLowerCase().includes('kartu') || /kartu|pelajar|siswa/i.test(f.label);
+        docs.push({
+          key: f.id,
+          label: f.label,
+          shortLabel: isStudentCard ? 'Kartu Siswa' : f.label.slice(0, 22),
+          url,
+          kind: isStudentCard ? 'student_card' : 'attachment',
+        });
+        seenKeys.add(f.id);
+      }
+
+      // Fallback bila ada file di answers (mis. kartu_pelajar) meski field sempat diubah
+      for (const [k, raw] of Object.entries(r.answers || {})) {
+        if (seenKeys.has(k)) continue;
+        const url = typeof raw === 'string' ? raw.trim() : '';
+        if (!url.startsWith('/uploads/')) continue;
+        const isStudentCard = k.toLowerCase().includes('kartu');
+        docs.push({
+          key: k,
+          label: isStudentCard ? 'Bukti Kartu Pelajar / Siswa' : k,
+          shortLabel: isStudentCard ? 'Kartu Siswa' : k.slice(0, 22),
+          url,
+          kind: isStudentCard ? 'student_card' : 'attachment',
+        });
+      }
+
+      if (r.paymentProofUrl) {
+        docs.push({
+          key: '__payment__',
+          label: 'Bukti Transfer Pembayaran',
+          shortLabel: 'Bukti Bayar',
+          url: r.paymentProofUrl,
+          kind: 'payment',
+        });
+      }
+
+      if (r.photoUrl) {
+        docs.push({
+          key: '__photo__',
+          label: 'Pas Foto Peserta',
+          shortLabel: 'Pas Foto',
+          url: r.photoUrl,
+          kind: 'photo',
+        });
+      }
+
+      return docs;
+    },
+    [event.formSchema]
+  );
+
+  const openDocPreview = (r: RegistrationDTO, preferredKey?: string) => {
+    const docs = collectPreviewDocs(r);
+    if (docs.length === 0) return;
+    const matched = preferredKey ? docs.find((d) => d.key === preferredKey) : undefined;
+    setDocPreview({
+      reg: r,
+      docs,
+      activeKey: matched ? matched.key : docs[0].key,
+    });
+  };
+
+  useEffect(() => {
+    if (!docPreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDocPreview(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [docPreview]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -308,6 +407,7 @@ export default function EventRegistrationsTab({
                   <th className="px-4 py-3">Peserta &amp; NISN</th>
                   <th className="px-4 py-3">Cabang Lomba</th>
                   <th className="px-4 py-3">Sekolah</th>
+                  <th className="px-4 py-3 text-center">Berkas</th>
                   <th className="px-4 py-3 text-center">Pembayaran</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3">Predikat &amp; Sertifikat</th>
@@ -315,16 +415,28 @@ export default function EventRegistrationsTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((r) => (
+                {rows.map((r) => {
+                  const rowDocs = collectPreviewDocs(r);
+                  const attachmentDocs = rowDocs.filter(
+                    (d) => d.kind === 'student_card' || d.kind === 'attachment'
+                  );
+                  return (
                   <tr key={r.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {r.photoUrl ? (
-                          <img
-                            src={r.photoUrl}
-                            alt={r.fullName}
-                            className="w-10 h-12 object-cover rounded-lg border border-slate-200 shrink-0"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => openDocPreview(r, '__photo__')}
+                            title="Klik untuk memperbesar pas foto"
+                            className="shrink-0 rounded-lg overflow-hidden border border-slate-200 hover:ring-2 hover:ring-brand-blue transition"
+                          >
+                            <img
+                              src={r.photoUrl}
+                              alt={r.fullName}
+                              className="w-10 h-12 object-cover block"
+                            />
+                          </button>
                         ) : (
                           <div className="w-10 h-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">
                             FOTO
@@ -356,12 +468,34 @@ export default function EventRegistrationsTab({
                       <div className="text-xs text-slate-500">{r.gradeLevel || '-'}</div>
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {attachmentDocs.length > 0 ? (
+                        <div className="flex flex-col items-center gap-1">
+                          {attachmentDocs.map((doc) => (
+                            <button
+                              key={doc.key}
+                              type="button"
+                              onClick={() => openDocPreview(r, doc.key)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-brand-blue-dark text-[11px] font-bold transition whitespace-nowrap"
+                              title={`Klik untuk melihat ${doc.label}`}
+                            >
+                              <FileText className="w-3 h-3 shrink-0" />
+                              <span>{doc.shortLabel}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-400">
+                          Belum Ada
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
                       {r.branch.feeAmount <= 0 ? (
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
                           Gratis
                         </span>
                       ) : (
-                        <div className="space-y-1">
+                        <div className="flex flex-col items-center gap-1">
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                               r.paymentStatus === 'verified'
@@ -382,16 +516,15 @@ export default function EventRegistrationsTab({
                                   : 'Cek Bukti'}
                           </span>
                           {r.paymentProofUrl && (
-                            <div>
-                              <a
-                                href={r.paymentProofUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[11px] text-brand-blue underline"
-                              >
-                                Lihat Bukti
-                              </a>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openDocPreview(r, '__payment__')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold transition whitespace-nowrap"
+                              title="Klik untuk melihat bukti pembayaran"
+                            >
+                              <CreditCard className="w-3 h-3 shrink-0" />
+                              <span>Bukti Bayar</span>
+                            </button>
                           )}
                         </div>
                       )}
@@ -455,7 +588,8 @@ export default function EventRegistrationsTab({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -490,11 +624,18 @@ export default function EventRegistrationsTab({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 border border-slate-200 p-3">
                   {selected.photoUrl ? (
-                    <img
-                      src={selected.photoUrl}
-                      alt={selected.fullName}
-                      className="w-28 h-36 object-cover rounded-lg border"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => openDocPreview(selected, '__photo__')}
+                      title="Klik untuk perbesar pas foto"
+                      className="rounded-lg overflow-hidden border hover:ring-2 hover:ring-brand-blue transition"
+                    >
+                      <img
+                        src={selected.photoUrl}
+                        alt={selected.fullName}
+                        className="w-28 h-36 object-cover block"
+                      />
+                    </button>
                   ) : (
                     <div className="text-xs text-slate-400">Tanpa Pas Foto</div>
                   )}
@@ -520,14 +661,13 @@ export default function EventRegistrationsTab({
                   </div>
                   {selected.paymentProofUrl && (
                     <div className="pt-1">
-                      <a
-                        href={selected.paymentProofUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => openDocPreview(selected, '__payment__')}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold hover:bg-amber-100"
                       >
-                        <CreditCard className="w-3.5 h-3.5" /> Buka Bukti Transfer Pembayaran
-                      </a>
+                        <CreditCard className="w-3.5 h-3.5" /> Lihat Bukti Transfer Pembayaran
+                      </button>
                     </div>
                   )}
                 </div>
@@ -580,14 +720,13 @@ export default function EventRegistrationsTab({
                           <div key={f.id} className="bg-white rounded-lg p-2.5 border border-slate-200">
                             <div className="text-slate-500 font-semibold">{f.label}</div>
                             {f.type === 'file' && str.startsWith('/uploads/') ? (
-                              <a
-                                href={str}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-brand-blue font-bold underline"
+                              <button
+                                type="button"
+                                onClick={() => openDocPreview(selected, f.id)}
+                                className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-brand-blue-dark font-bold"
                               >
-                                Lihat Berkas Lampiran
-                              </a>
+                                <Eye className="w-3.5 h-3.5" /> Lihat Berkas (Modal)
+                              </button>
                             ) : (
                               <div className="text-slate-900 font-medium mt-0.5 break-words">
                                 {str}
@@ -718,6 +857,155 @@ export default function EventRegistrationsTab({
           </div>
         </div>
       )}
+
+      {/* Modal Pratinjau Berkas (Kartu Pelajar, Bukti Pembayaran, Pas Foto) */}
+      {docPreview && (() => {
+        const activeDoc =
+          docPreview.docs.find((d) => d.key === docPreview.activeKey) || docPreview.docs[0];
+        if (!activeDoc) return null;
+        const isPdf = activeDoc.url.toLowerCase().split('?')[0].endsWith('.pdf');
+        return (
+          <div
+            className="fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            onClick={() => setDocPreview(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="bg-brand-night text-white px-5 py-3.5 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-brand-gold-light">
+                    <span>{docPreview.reg.registrationNo}</span>
+                    <span>•</span>
+                    <span>NISN {docPreview.reg.nisn}</span>
+                    {activeDoc.kind === 'payment' && docPreview.reg.branch.feeAmount > 0 && (
+                      <>
+                        <span>•</span>
+                        <span>
+                          Biaya Rp {docPreview.reg.branch.feeAmount.toLocaleString('id-ID')}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold truncate mt-0.5">
+                    {activeDoc.label} — {docPreview.reg.fullName}
+                  </h3>
+                  <p className="text-xs text-slate-300 truncate">
+                    {docPreview.reg.branch.name} ({docPreview.reg.branch.level}) •{' '}
+                    {docPreview.reg.schoolName || '-'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDocPreview(null)}
+                  aria-label="Tutup pratinjau berkas"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Tab Switcher antar berkas peserta */}
+              {docPreview.docs.length > 1 && (
+                <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-1.5">
+                  {docPreview.docs.map((doc) => {
+                    const isActive = doc.key === activeDoc.key;
+                    return (
+                      <button
+                        key={doc.key}
+                        type="button"
+                        onClick={() =>
+                          setDocPreview((prev) =>
+                            prev ? { ...prev, activeKey: doc.key } : null
+                          )
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                          isActive
+                            ? 'bg-brand-night text-white border-brand-night shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-brand-blue'
+                        }`}
+                      >
+                        {doc.kind === 'payment' ? (
+                          <CreditCard className="w-3.5 h-3.5" />
+                        ) : doc.kind === 'photo' ? (
+                          <ImageIcon className="w-3.5 h-3.5" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5" />
+                        )}
+                        <span>{doc.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Konten Pratinjau (Gambar atau PDF) */}
+              <div className="flex-1 overflow-auto p-4 bg-slate-900 flex items-center justify-center min-h-[300px]">
+                {isPdf ? (
+                  <iframe
+                    src={activeDoc.url}
+                    title={activeDoc.label}
+                    className="w-full h-[64vh] rounded-xl border border-slate-700 bg-white"
+                  />
+                ) : (
+                  <img
+                    src={activeDoc.url}
+                    alt={`${activeDoc.label} - ${docPreview.reg.fullName}`}
+                    className="max-w-full max-h-[64vh] w-auto h-auto object-contain rounded-xl shadow-lg bg-white"
+                  />
+                )}
+              </div>
+
+              {/* Footer Aksi */}
+              <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={activeDoc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Buka Tab Baru
+                  </a>
+                  <a
+                    href={activeDoc.url}
+                    download
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Unduh
+                  </a>
+                </div>
+                <div className="flex items-center gap-2">
+                  {!selected && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = docPreview.reg;
+                        setDocPreview(null);
+                        openDetail(target);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-blue hover:bg-brand-blue-dark text-white text-xs font-bold"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Detail &amp; Verifikasi
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDocPreview(null)}
+                    className="px-4 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
