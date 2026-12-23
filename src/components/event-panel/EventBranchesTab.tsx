@@ -414,7 +414,11 @@ export default function EventBranchesTab({
                     <td className="px-4 py-3">
                       {b.participantType === 'tim' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          <Users className="w-3 h-3" /> Tim ({b.teamMinSize}–{b.teamMaxSize} org)
+                          <Users className="w-3 h-3" /> Tim (
+                          {b.teamMinSize === b.teamMaxSize
+                            ? `${b.teamMinSize} org`
+                            : `${b.teamMinSize}–${b.teamMaxSize} org`}
+                          )
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">

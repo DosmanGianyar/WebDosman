@@ -99,6 +99,7 @@ export default function EventPublicPortalClient({
 
   // Form pendaftaran state
   const [branchId, setBranchId] = useState<string>(branches[0] ? String(branches[0].id) : '');
+  const [levelFilter, setLevelFilter] = useState<string>('ALL');
   const [nisn, setNisn] = useState('');
   const [fullName, setFullName] = useState('');
   const [teamName, setTeamName] = useState('');
@@ -130,10 +131,23 @@ export default function EventPublicPortalClient({
   const [lookupError, setLookupError] = useState('');
   const [lookupItems, setLookupItems] = useState<LookupItem[] | null>(null);
 
+  const availableLevels = useMemo(() => {
+    const levels = Array.from(new Set(branches.map((b) => b.level.trim()).filter(Boolean)));
+    return levels;
+  }, [branches]);
+
+  const visibleBranches = useMemo(() => {
+    if (levelFilter === 'ALL') return branches;
+    return branches.filter((b) => b.level.trim() === levelFilter);
+  }, [branches, levelFilter]);
+
   const selectedBranch = useMemo(
     () => branches.find((b) => String(b.id) === branchId) || null,
     [branches, branchId]
   );
+
+  const formatTeamSize = (min: number, max: number) =>
+    min === max ? `${min} org` : `${min}–${max} org`;
 
   // Sesuaikan jumlah baris anggota tim saat cabang bertipe tim dipilih
   useEffect(() => {
@@ -439,62 +453,227 @@ export default function EventPublicPortalClient({
               )}
 
               {/* 1. Pilih Cabang Lomba */}
-              <div className="space-y-3">
-                <h2 className="text-base font-bold text-brand-night border-b border-slate-100 pb-2">
-                  1. Pilih Cabang Lomba / Bidang Mata Pelajaran
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {branches.map((b) => {
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-7 h-7 rounded-full bg-brand-night text-brand-gold-light text-xs font-extrabold flex items-center justify-center shrink-0">
+                      1
+                    </span>
+                    <div>
+                      <h2 className="text-base sm:text-lg font-bold text-brand-night leading-tight">
+                        Pilih Cabang Lomba / Bidang Mata Pelajaran
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Klik salah satu kartu bidang lomba di bawah ini sebelum mengisi data NISN.
+                      </p>
+                    </div>
+                  </div>
+
+                  {availableLevels.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setLevelFilter('ALL')}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                          levelFilter === 'ALL'
+                            ? 'bg-brand-night text-white border-brand-night shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        Semua ({branches.length})
+                      </button>
+                      {availableLevels.map((lvl) => {
+                        const count = branches.filter((b) => b.level.trim() === lvl).length;
+                        const active = levelFilter === lvl;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => setLevelFilter(lvl)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                              active
+                                ? 'bg-brand-blue text-white border-brand-blue shadow-sm'
+                                : 'bg-white text-slate-700 border-slate-300 hover:border-brand-blue hover:text-brand-blue'
+                            }`}
+                          >
+                            {lvl} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {visibleBranches.map((b) => {
                     const selected = String(b.id) === branchId;
                     const full = b.quota !== null && b.usedCount >= b.quota;
+                    const isTeam = b.participantType === 'tim';
+                    const isSmp = b.level.toUpperCase().includes('SMP');
+                    const isSma = b.level.toUpperCase().includes('SMA');
                     return (
                       <button
                         key={b.id}
                         type="button"
                         disabled={full}
                         onClick={() => setBranchId(String(b.id))}
-                        className={`text-left rounded-2xl border p-4 transition ${
+                        className={`group relative text-left rounded-2xl border-2 p-4 transition-all duration-150 ${
                           selected
-                            ? 'border-brand-blue bg-sky-50/70 ring-2 ring-brand-blue/20'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
-                        } ${full ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            ? 'border-brand-blue bg-gradient-to-br from-sky-50 via-white to-blue-50/80 shadow-md ring-2 ring-brand-blue/25'
+                            : 'border-slate-200 bg-white hover:border-brand-blue/60 hover:shadow-sm'
+                        } ${full ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'}`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="font-bold text-sm text-slate-900">{b.name}</div>
-                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                            {b.code}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600">
-                          <span className="inline-flex items-center gap-1 font-semibold">
-                            {b.participantType === 'tim' ? (
-                              <>
-                                <Users className="w-3.5 h-3.5 text-indigo-600" /> Tim (
-                                {b.teamMinSize}–{b.teamMaxSize} org)
-                              </>
-                            ) : (
-                              <>
-                                <User className="w-3.5 h-3.5 text-brand-blue" /> Individu
-                              </>
-                            )}
-                          </span>
-                          <span>• {b.level}</span>
-                          <span>
-                            •{' '}
-                            {b.feeAmount > 0
-                              ? `Rp ${b.feeAmount.toLocaleString('id-ID')}`
-                              : 'Gratis'}
-                          </span>
-                          {b.quota !== null && (
-                            <span className={full ? 'text-rose-600 font-bold' : ''}>
-                              • {full ? 'Penuh' : `Sisa ${b.quota - b.usedCount}`}
+                        {/* Bar aksen kiri */}
+                        <span
+                          aria-hidden="true"
+                          className={`absolute left-0 top-3 bottom-3 w-1.5 rounded-r-full transition-colors ${
+                            selected
+                              ? 'bg-brand-blue'
+                              : isTeam
+                                ? 'bg-indigo-400/70 group-hover:bg-indigo-500'
+                                : 'bg-slate-300 group-hover:bg-brand-blue/70'
+                          }`}
+                        />
+
+                        <div className="pl-2 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <div
+                                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                                  selected
+                                    ? 'bg-brand-night text-brand-gold-light shadow-sm'
+                                    : isTeam
+                                      ? 'bg-indigo-100 text-indigo-700'
+                                      : 'bg-sky-100 text-brand-blue-dark'
+                                }`}
+                              >
+                                {isTeam ? (
+                                  <Users className="w-4 h-4" />
+                                ) : (
+                                  <Trophy className="w-4 h-4" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div
+                                  className={`font-extrabold text-sm sm:text-[15px] leading-snug ${
+                                    selected ? 'text-brand-night' : 'text-slate-900'
+                                  }`}
+                                >
+                                  {b.name}
+                                </div>
+                                {b.description && (
+                                  <p className="text-xs text-slate-600 mt-0.5 line-clamp-1">
+                                    {b.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <span
+                                className={`font-mono text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg tracking-wide ${
+                                  selected
+                                    ? 'bg-brand-night text-brand-gold-light'
+                                    : 'bg-slate-800 text-white'
+                                }`}
+                              >
+                                {b.code}
+                              </span>
+                              {selected && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-blue text-white text-[10px] font-bold shadow-sm">
+                                  <CheckCircle2 className="w-3 h-3" /> Dipilih
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Badge Metadata Kontras */}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                                isTeam
+                                  ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                  : 'bg-sky-50 text-sky-900 border-sky-200'
+                              }`}
+                            >
+                              {isTeam ? (
+                                <>
+                                  <Users className="w-3 h-3" /> Tim (
+                                  {formatTeamSize(b.teamMinSize, b.teamMaxSize)})
+                                </>
+                              ) : (
+                                <>
+                                  <User className="w-3 h-3" /> Individu
+                                </>
+                              )}
                             </span>
-                          )}
+
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                                isSmp
+                                  ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                  : isSma
+                                    ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                    : 'bg-slate-100 text-slate-800 border-slate-200'
+                              }`}
+                            >
+                              {b.level}
+                            </span>
+
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                                b.feeAmount > 0
+                                  ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              }`}
+                            >
+                              {b.feeAmount > 0
+                                ? `Rp ${b.feeAmount.toLocaleString('id-ID')}`
+                                : 'Gratis'}
+                            </span>
+
+                            {b.quota !== null && (
+                              <span
+                                className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                                  full
+                                    ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                                }`}
+                              >
+                                {full ? 'Kuota Penuh' : `Sisa ${b.quota - b.usedCount} kuota`}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Strip Konfirmasi Cabang Terpilih */}
+                {selectedBranch && (
+                  <div className="rounded-2xl bg-brand-night text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs sm:text-sm">
+                      <CheckCircle2 className="w-4 h-4 text-brand-gold-light shrink-0" />
+                      <span>
+                        Cabang dipilih:{' '}
+                        <strong className="text-brand-gold-light">{selectedBranch.name}</strong> (
+                        {selectedBranch.level} •{' '}
+                        {selectedBranch.participantType === 'tim'
+                          ? `Tim ${formatTeamSize(selectedBranch.teamMinSize, selectedBranch.teamMaxSize)}`
+                          : 'Individu'}{' '}
+                        •{' '}
+                        {selectedBranch.feeAmount > 0
+                          ? `Rp ${selectedBranch.feeAmount.toLocaleString('id-ID')}`
+                          : 'Gratis'}
+                        )
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-white/15 text-brand-gold-light">
+                      {selectedBranch.code}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* 2. Identitas Peserta (Primary Key: NISN) */}
