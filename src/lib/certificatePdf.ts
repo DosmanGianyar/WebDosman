@@ -439,7 +439,7 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
           width: kopW,
           height: kopH,
         });
-        cursorY = cursorY - kopH - (isLandscape ? 21 : 30);
+        cursorY = cursorY - kopH - (isLandscape ? 26 : 34);
       } else {
         drawCentered('PEMERINTAH PROVINSI BALI', cursorY - 12, 10, fonts.serif_bold, slate);
         drawCentered('SMA NEGERI 1 GIANYAR', cursorY - 28, 15, fonts.serif_bold, theme.primary);
@@ -450,7 +450,7 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     }
 
     // 5. Judul Piagam Penghargaan + Garis Ornamen Emas
-    const titleSize = isLandscape ? 22 : 21;
+    const titleSize = isLandscape ? 25 : 23;
     const titleW = drawCentered(
       meta.titleText.toUpperCase(),
       cursorY,
@@ -458,7 +458,7 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       fonts.serif_bold,
       theme.primary
     );
-    const wingW = isLandscape ? 48 : 30;
+    const wingW = isLandscape ? 52 : 32;
     const titleMidY = cursorY + titleSize * 0.34;
     if (titleW > 0) {
       const leftStart = (pageW - titleW) / 2 - 14;
@@ -466,69 +466,69 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       page.drawLine({
         start: { x: leftStart - wingW, y: titleMidY },
         end: { x: leftStart, y: titleMidY },
-        thickness: 1.2,
+        thickness: 1.3,
         color: theme.gold,
       });
       page.drawLine({
         start: { x: rightStart, y: titleMidY },
         end: { x: rightStart + wingW, y: titleMidY },
-        thickness: 1.2,
+        thickness: 1.3,
         color: theme.gold,
       });
     }
 
     // 6. Nomor Surat Resmi (Input manual admin atau otomatis)
-    cursorY -= isLandscape ? 17 : 22;
+    cursorY -= isLandscape ? 18 : 24;
     const displayNumber = resolvedLetterNo
       ? /^(no\.?|nomor)/i.test(resolvedLetterNo)
         ? resolvedLetterNo
         : `Nomor : ${resolvedLetterNo}`
       : '';
     if (displayNumber) {
-      drawCentered(displayNumber, cursorY, 9.8, fonts.sans_bold, theme.primarySoft, pageW * 0.8);
+      drawCentered(displayNumber, cursorY, 10.5, fonts.sans_bold, theme.primarySoft, pageW * 0.8);
     }
 
     // 7. Data Penerima (Dinamis dari pendaftar)
-    cursorY -= isLandscape ? 18 : 30;
+    cursorY -= isLandscape ? 22 : 32;
     drawCentered(
       isWinnerDesign
         ? 'Diberikan dengan bangga atas prestasi gemilang kepada :'
         : 'Diberikan dengan hormat kepada :',
       cursorY,
-      10,
+      11,
       fonts.serif_italic,
       slate
     );
 
-    cursorY -= isLandscape ? 28 : 36;
+    cursorY -= isLandscape ? 32 : 40;
     const nameW = drawCentered(
       input.values.NAMA,
       cursorY,
-      isLandscape ? 26 : 24,
+      isLandscape ? 29 : 26,
       fonts.serif_bold,
       theme.primary,
       pageW * 0.78
     );
 
-    // Garis bawah emas (ganda untuk Piagam Juara)
-    const nameRuleW = Math.max(190, Math.min(pageW * 0.56, nameW + 46));
+    // Garis bawah emas (beri ruang untuk descender huruf y/g/p/j)
+    const nameRuleW = Math.max(210, Math.min(pageW * 0.58, nameW + 52));
     page.drawLine({
-      start: { x: (pageW - nameRuleW) / 2, y: cursorY - 6 },
-      end: { x: (pageW + nameRuleW) / 2, y: cursorY - 6 },
+      start: { x: (pageW - nameRuleW) / 2, y: cursorY - 9 },
+      end: { x: (pageW + nameRuleW) / 2, y: cursorY - 9 },
       thickness: isWinnerDesign ? 1.4 : 1.1,
       color: theme.gold,
     });
     if (isWinnerDesign) {
       page.drawLine({
-        start: { x: (pageW - nameRuleW * 0.72) / 2, y: cursorY - 9 },
-        end: { x: (pageW + nameRuleW * 0.72) / 2, y: cursorY - 9 },
-        thickness: 0.6,
+        start: { x: (pageW - nameRuleW * 0.72) / 2, y: cursorY - 12.5 },
+        end: { x: (pageW + nameRuleW * 0.72) / 2, y: cursorY - 12.5 },
+        thickness: 0.7,
         color: theme.goldLight,
       });
     }
 
     // Asal Sekolah (+ Nama Tim bila beregu)
-    cursorY -= isLandscape ? 19 : 24;
+    cursorY -= isLandscape ? 27 : 31;
     const schoolLine = [
       input.values.ASAL_SEKOLAH,
       input.values.NAMA_TIM ? `Tim: ${input.values.NAMA_TIM}` : '',
@@ -536,24 +536,30 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       .filter(Boolean)
       .join('  |  ');
     if (schoolLine) {
-      drawCentered(schoolLine, cursorY, 11, fonts.sans_bold, ink, pageW * 0.78);
+      drawCentered(schoolLine, cursorY, 12.5, fonts.sans_bold, ink, pageW * 0.78);
     }
 
     // 8. Predikat / Peran & Cabang Lomba
-    cursorY -= isLandscape ? 18 : 26;
-    drawCentered(isWinnerDesign ? 'Atas Prestasinya Sebagai :' : 'Sebagai :', cursorY, 9.5, fonts.serif_italic, slate);
+    cursorY -= isLandscape ? 22 : 30;
+    drawCentered(
+      isWinnerDesign ? 'Atas Prestasinya Sebagai :' : 'Sebagai :',
+      cursorY,
+      10.5,
+      fonts.serif_italic,
+      slate
+    );
 
-    cursorY -= isLandscape ? 23 : 28;
     const predikatText = sanitizePdfText(input.values.PREDIKAT || 'Peserta');
     if (isWinnerDesign) {
-      // Pita / Banner Prestasi Emas khusus Piagam Juara
-      const pSize = isLandscape ? 18.5 : 18;
+      // Pita / Banner Prestasi Emas khusus Piagam Juara dengan ruang napas lega
+      const pSize = isLandscape ? 20 : 19;
       const pFont = fonts.serif_bold_italic;
       const pTextW = pFont.widthOfTextAtSize(predikatText, pSize);
-      const pillW = Math.max(168, Math.min(pageW * 0.58, pTextW + 56));
-      const pillH = 28;
+      const pillW = Math.max(186, Math.min(pageW * 0.58, pTextW + 64));
+      const pillH = 32;
       const pillX = (pageW - pillW) / 2;
-      const pillY = cursorY - 7;
+      const pillTop = cursorY - (isLandscape ? 10 : 14);
+      const pillY = pillTop - pillH;
 
       page.drawRectangle({
         x: pillX,
@@ -572,62 +578,63 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
         borderColor: theme.goldLight,
         borderWidth: 0.6,
       });
-      // Permata aksen di kiri & kanan pita juara
       page.drawSvgPath('M 0 -3.5 L 4 0 L 0 3.5 L -4 0 Z', {
-        x: pillX + 12,
+        x: pillX + 14,
         y: pillY + pillH / 2,
         color: theme.gold,
       });
       page.drawSvgPath('M 0 -3.5 L 4 0 L 0 3.5 L -4 0 Z', {
-        x: pillX + pillW - 12,
+        x: pillX + pillW - 14,
         y: pillY + pillH / 2,
         color: theme.gold,
       });
-      drawCentered(predikatText, cursorY + 0.5, pSize, pFont, theme.primary, pillW - 36);
+      drawCentered(predikatText, pillY + 9.5, pSize, pFont, theme.primary, pillW - 40);
+      cursorY = pillY - (isLandscape ? 13 : 18);
     } else {
+      cursorY -= isLandscape ? 26 : 32;
       drawCentered(
         predikatText,
         cursorY,
-        isLandscape ? 19 : 18.5,
+        isLandscape ? 21 : 20,
         fonts.serif_bold_italic,
         theme.goldDark,
         pageW * 0.75
       );
+      cursorY -= isLandscape ? 14 : 18;
     }
 
     // Garis pembatas ornamen dengan permata emas di tengah
-    cursorY -= isLandscape ? 11 : 16;
-    const divW = isLandscape ? 310 : 240;
+    const divW = isLandscape ? 320 : 250;
     page.drawLine({
       start: { x: (pageW - divW) / 2, y: cursorY },
-      end: { x: pageW / 2 - 10, y: cursorY },
-      thickness: 0.8,
+      end: { x: pageW / 2 - 11, y: cursorY },
+      thickness: 0.85,
       color: theme.gold,
     });
     page.drawLine({
-      start: { x: pageW / 2 + 10, y: cursorY },
+      start: { x: pageW / 2 + 11, y: cursorY },
       end: { x: (pageW + divW) / 2, y: cursorY },
-      thickness: 0.8,
+      thickness: 0.85,
       color: theme.gold,
     });
-    page.drawSvgPath('M 0 -4 L 5 0 L 0 4 L -5 0 Z', {
+    page.drawSvgPath('M 0 -4.5 L 5.5 0 L 0 4.5 L -5.5 0 Z', {
       x: pageW / 2,
       y: cursorY,
       color: theme.gold,
     });
 
     // Nama Cabang Lomba & Judul Kegiatan
-    cursorY -= isLandscape ? 17 : 22;
+    cursorY -= isLandscape ? 20 : 26;
     if (input.values.CABANG_LOMBA) {
       drawCentered(
         input.values.CABANG_LOMBA.toUpperCase(),
         cursorY,
-        isLandscape ? 12.5 : 12,
+        isLandscape ? 13.5 : 13,
         fonts.sans_bold,
         theme.primary,
         pageW * 0.78
       );
-      cursorY -= isLandscape ? 15 : 19;
+      cursorY -= isLandscape ? 17 : 21;
     }
 
     const eventBannerTitle = (
@@ -637,14 +644,14 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
     drawCentered(
       eventBannerTitle,
       cursorY,
-      isLandscape ? 11 : 10.5,
+      isLandscape ? 12 : 11.5,
       fonts.sans_bold,
       theme.goldDark,
       pageW * 0.8
     );
 
     // 9. BAGIAN BAWAH: KIRI (QR VERIFIKASI & INFO TTE) + KANAN (TANGGAL & BLOK TTE KEPALA SEKOLAH)
-    const bottomY = isLandscape ? 48 : 64;
+    const bottomY = isLandscape ? 46 : 62;
 
     // 9a. Kiri Bawah — QR Code Verifikasi & Keterangan Keaslian Elektronik (bebas dari pita sudut kiri bawah)
     if (input.layout.qr.enabled && input.verifyUrl) {
@@ -765,7 +772,7 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
 
     // 9b. Kanan Bawah — Tempat/Tanggal & Blok TTE Kepala Sekolah
     const tteBoxW = isLandscape ? 258 : 235;
-    const tteBoxH = 62;
+    const tteBoxH = 60;
     const tteBoxX = pageW - (isLandscape ? 58 : 48) - tteBoxW;
     const tteBoxY = bottomY;
 
@@ -775,25 +782,25 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       ''
     );
 
-    const metaYStart = tteBoxY + tteBoxH + 34;
+    const metaYStart = tteBoxY + tteBoxH + 30;
     page.drawText(`Dikeluarkan di : ${placeStr}`, {
       x: tteBoxX + 4,
       y: metaYStart,
-      size: 8.4,
+      size: 8.2,
       font: fonts.sans,
       color: ink,
     });
     page.drawText(`Pada Tanggal  : ${cleanDate || '-'}`, {
       x: tteBoxX + 4,
-      y: metaYStart - 12,
-      size: 8.4,
+      y: metaYStart - 11,
+      size: 8.2,
       font: fonts.sans,
       color: ink,
     });
     page.drawText('Mengetahui,', {
       x: tteBoxX + 4,
-      y: metaYStart - 24,
-      size: 8.4,
+      y: metaYStart - 22,
+      size: 8.2,
       font: fonts.sans,
       color: ink,
     });

@@ -677,14 +677,14 @@ export default function EventCertificateBuilderTab({
                       <span
                         style={{
                           backgroundColor: activeTheme.goldHex,
-                          width: orientation === 'landscape' ? '48px' : '30px',
+                          width: orientation === 'landscape' ? '52px' : '32px',
                           height: '1.5px',
                         }}
                       />
                       <div
                         style={{
                           color: activeTheme.primaryHex,
-                          fontSize: orientation === 'landscape' ? '28px' : '26px',
+                          fontSize: orientation === 'landscape' ? '30px' : '27px',
                           lineHeight: 1.1,
                         }}
                         className="font-serif font-bold tracking-wide"
@@ -694,7 +694,7 @@ export default function EventCertificateBuilderTab({
                       <span
                         style={{
                           backgroundColor: activeTheme.goldHex,
-                          width: orientation === 'landscape' ? '48px' : '30px',
+                          width: orientation === 'landscape' ? '52px' : '32px',
                           height: '1.5px',
                         }}
                       />
@@ -704,7 +704,7 @@ export default function EventCertificateBuilderTab({
                     <div
                       style={{
                         color: activeTheme.primaryHex,
-                        fontSize: '12.5px',
+                        fontSize: '13px',
                         marginTop: '6px',
                       }}
                       className="font-bold opacity-90"
@@ -715,7 +715,7 @@ export default function EventCertificateBuilderTab({
                     </div>
 
                     <div
-                      style={{ fontSize: '13px', marginTop: '10px' }}
+                      style={{ fontSize: '13.5px', marginTop: '11px' }}
                       className="font-serif italic text-slate-600"
                     >
                       {roleTab === 'juara'
@@ -727,9 +727,9 @@ export default function EventCertificateBuilderTab({
                     <div
                       style={{
                         color: activeTheme.primaryHex,
-                        fontSize: orientation === 'landscape' ? '33px' : '30px',
+                        fontSize: orientation === 'landscape' ? '35px' : '31px',
                         lineHeight: 1.12,
-                        marginTop: '6px',
+                        marginTop: '7px',
                       }}
                       className="font-serif font-bold"
                     >
@@ -738,33 +738,33 @@ export default function EventCertificateBuilderTab({
                     <div
                       style={{
                         backgroundColor: activeTheme.goldHex,
-                        width: '320px',
+                        width: '340px',
                         height: roleTab === 'juara' ? '1.8px' : '1.5px',
-                        marginTop: '5px',
+                        marginTop: '7px',
                       }}
                     />
                     {roleTab === 'juara' && (
                       <div
                         style={{
                           backgroundColor: activeTheme.goldHex,
-                          width: '230px',
+                          width: '245px',
                           height: '0.8px',
                           opacity: 0.6,
-                          marginTop: '2.5px',
+                          marginTop: '3px',
                         }}
                       />
                     )}
 
                     {/* Asal Sekolah */}
                     <div
-                      style={{ fontSize: '14.5px', marginTop: '8px' }}
+                      style={{ fontSize: '15.5px', marginTop: '10px' }}
                       className="font-bold text-slate-900"
                     >
                       {SAMPLE_BASE.ASAL_SEKOLAH}
                     </div>
 
                     <div
-                      style={{ fontSize: '12.5px', marginTop: '7px' }}
+                      style={{ fontSize: '13px', marginTop: '9px' }}
                       className="font-serif italic text-slate-600"
                     >
                       {roleTab === 'juara' ? 'Atas Prestasinya Sebagai :' : 'Sebagai :'}
@@ -777,17 +777,17 @@ export default function EventCertificateBuilderTab({
                           backgroundColor: '#fbf5e4',
                           borderColor: activeTheme.goldHex,
                           color: activeTheme.primaryHex,
-                          marginTop: '5px',
-                          padding: '3px 28px',
+                          marginTop: '9px',
+                          padding: '5px 32px',
                         }}
-                        className="inline-flex items-center gap-3 border-[1.5px] shadow-sm relative"
+                        className="inline-flex items-center gap-3.5 border-[1.5px] shadow-sm relative"
                       >
                         <span
                           style={{ backgroundColor: activeTheme.goldHex, width: '6px', height: '6px' }}
                           className="rotate-45 inline-block"
                         />
                         <span
-                          style={{ fontSize: '23px', lineHeight: 1.15 }}
+                          style={{ fontSize: '25px', lineHeight: 1.15 }}
                           className="font-serif italic font-bold"
                         >
                           {sampleAward}
@@ -801,9 +801,9 @@ export default function EventCertificateBuilderTab({
                       <div
                         style={{
                           color: activeTheme.goldHex,
-                          fontSize: '25px',
+                          fontSize: '26px',
                           lineHeight: 1.15,
-                          marginTop: '3px',
+                          marginTop: '5px',
                         }}
                         className="font-serif italic font-bold"
                       >
@@ -812,22 +812,25 @@ export default function EventCertificateBuilderTab({
                     )}
 
                     {/* Pemisah Permata Emas */}
-                    <div className="flex items-center justify-center gap-2.5 my-2">
+                    <div
+                      style={{ marginTop: '11px', marginBottom: '10px' }}
+                      className="flex items-center justify-center gap-2.5"
+                    >
                       <span
-                        style={{ backgroundColor: activeTheme.goldHex, width: '140px', height: '1px' }}
+                        style={{ backgroundColor: activeTheme.goldHex, width: '150px', height: '1px' }}
                       />
                       <span
                         style={{ backgroundColor: activeTheme.goldHex, width: '7px', height: '7px' }}
                         className="rotate-45 inline-block"
                       />
                       <span
-                        style={{ backgroundColor: activeTheme.goldHex, width: '140px', height: '1px' }}
+                        style={{ backgroundColor: activeTheme.goldHex, width: '150px', height: '1px' }}
                       />
                     </div>
 
                     {/* Cabang Lomba & Judul Kegiatan */}
                     <div
-                      style={{ color: activeTheme.primaryHex, fontSize: '16px', lineHeight: 1.2 }}
+                      style={{ color: activeTheme.primaryHex, fontSize: '17px', lineHeight: 1.2 }}
                       className="font-extrabold tracking-wide uppercase"
                     >
                       {SAMPLE_BASE.CABANG_LOMBA}
@@ -835,8 +838,8 @@ export default function EventCertificateBuilderTab({
                     <div
                       style={{
                         color: activeTheme.goldHex,
-                        fontSize: '14px',
-                        marginTop: '3px',
+                        fontSize: '15px',
+                        marginTop: '4px',
                         lineHeight: 1.2,
                       }}
                       className="font-extrabold tracking-wide uppercase"
