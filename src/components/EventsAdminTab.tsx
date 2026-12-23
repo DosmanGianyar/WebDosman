@@ -388,7 +388,7 @@ export default function EventsAdminTab({ isSuperAdmin }: { isSuperAdmin: boolean
               type="text"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
-              placeholder="Contoh: Malini Academic Competition DOSMAN — Olimpiade Mata Pelajaran Tingkat SMP/SMA"
+              placeholder="Contoh: Malini Academic Championship DOSMAN — Olimpiade Mata Pelajaran Tingkat SMP/SMA"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-blue focus:outline-none"
             />
           </div>

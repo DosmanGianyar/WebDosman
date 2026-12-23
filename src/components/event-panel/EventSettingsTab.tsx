@@ -277,7 +277,7 @@ export default function EventSettingsTab({
             type="text"
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
-            placeholder="Contoh: Malini Academic Competition SMA Negeri 1 Gianyar"
+            placeholder="Contoh: Malini Academic Championship DOSMAN — SMA Negeri 1 Gianyar"
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
           />
         </div>
