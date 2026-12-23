@@ -242,9 +242,9 @@ export const MACDOS_STARTER_FORM_FIELDS: EventFormField[] = [
   {
     id: 'kartu_pelajar',
     type: 'file',
-    label: 'Scan Kartu Pelajar / Surat Keterangan Sekolah',
-    description: 'Format JPG, PNG, WebP, atau PDF (maks. 5 MB).',
-    required: false,
+    label: 'Bukti Kartu Pelajar / Surat Keterangan Sekolah',
+    description: 'Wajib diunggah. Format JPG, PNG, WebP, atau PDF (maks. 5 MB).',
+    required: true,
     acceptedFileTypes: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
     maxFileSizeMb: 5,
   },
@@ -450,7 +450,13 @@ export function validateCustomAnswers(
 
     const strVal = String(rawVal ?? '').trim();
     if (field.required && !strVal) {
-      return { ok: false, error: `Kolom "${field.label}" wajib diisi.` };
+      return {
+        ok: false,
+        error:
+          field.type === 'file'
+            ? `Berkas "${field.label}" wajib diunggah.`
+            : `Kolom "${field.label}" wajib diisi.`,
+      };
     }
     if (!strVal) {
       sanitized[field.id] = '';

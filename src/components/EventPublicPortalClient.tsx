@@ -322,6 +322,31 @@ export default function EventPublicPortalClient({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+
+    if (event.requireParticipantPhoto && !photoUrl) {
+      setFormError('Pas foto peserta wajib diunggah terlebih dahulu.');
+      window.scrollTo({ top: 180, behavior: 'smooth' });
+      return;
+    }
+
+    for (const field of event.formSchema) {
+      if (!field.required || field.type === 'section') continue;
+      const val = answers[field.id];
+      if (field.type === 'file') {
+        if (typeof val !== 'string' || !val.trim()) {
+          setFormError(`Berkas "${field.label}" wajib diunggah sebelum mengirim pendaftaran.`);
+          window.scrollTo({ top: 180, behavior: 'smooth' });
+          return;
+        }
+      } else if (field.type === 'checkbox') {
+        if (!Array.isArray(val) || val.length === 0) {
+          setFormError(`Kolom "${field.label}" wajib dipilih minimal satu.`);
+          window.scrollTo({ top: 180, behavior: 'smooth' });
+          return;
+        }
+      }
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(`/api/public/events/${event.slug}/register`, {
@@ -1211,28 +1236,60 @@ export default function EventPublicPortalClient({
                             })}
                           </div>
                         ) : field.type === 'file' ? (
-                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs text-slate-600 truncate">
-                              {typeof val === 'string' && val ? (
-                                <a
-                                  href={val}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-brand-blue font-bold underline"
-                                >
-                                  Berkas berhasil diunggah (Lihat)
-                                </a>
-                              ) : (
-                                'Belum ada berkas dipilih (JPG/PNG/WebP/PDF, maks. 5 MB)'
+                          <div
+                            className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                              typeof val === 'string' && val
+                                ? 'border-emerald-300 bg-emerald-50/40'
+                                : field.required
+                                  ? 'border-amber-300 bg-amber-50/50'
+                                  : 'border-slate-200 bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {typeof val === 'string' && val && !val.toLowerCase().endsWith('.pdf') && (
+                                <img
+                                  src={val}
+                                  alt={field.label}
+                                  className="w-12 h-12 object-cover rounded-lg border border-emerald-200 bg-white shrink-0"
+                                />
                               )}
+                              <div className="text-xs text-slate-700 min-w-0 space-y-0.5">
+                                {typeof val === 'string' && val ? (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                      <CheckCircle2 className="w-3.5 h-3.5" /> Berkas berhasil diunggah
+                                    </span>
+                                    <a
+                                      href={val}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="text-brand-blue font-bold underline"
+                                    >
+                                      Lihat Berkas
+                                    </a>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-0.5">
+                                    {field.required && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">
+                                        Wajib Diunggah
+                                      </span>
+                                    )}
+                                    <div className="text-slate-600">
+                                      Belum ada berkas dipilih (JPG/PNG/WebP/PDF, maks.{' '}
+                                      {field.maxFileSizeMb || 5} MB)
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-brand-blue text-xs font-bold cursor-pointer">
+                            <label className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-brand-blue text-xs font-bold text-slate-800 cursor-pointer shadow-sm shrink-0">
                               {uploadingKey === field.id ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                               ) : (
                                 <Upload className="w-3.5 h-3.5 text-brand-blue" />
                               )}
-                              Unggah Berkas
+                              {typeof val === 'string' && val ? 'Ganti Berkas' : 'Unggah Berkas'}
                               <input
                                 type="file"
                                 accept=".jpg,.jpeg,.png,.webp,.pdf"
@@ -1244,6 +1301,7 @@ export default function EventPublicPortalClient({
                                       setAnswers((p) => ({ ...p, [field.id]: url }))
                                     );
                                   }
+                                  e.target.value = '';
                                 }}
                               />
                             </label>
