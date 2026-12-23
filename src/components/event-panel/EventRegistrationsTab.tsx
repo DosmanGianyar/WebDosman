@@ -18,7 +18,9 @@ import {
   CreditCard,
   ExternalLink,
   Image as ImageIcon,
-  RotateCcw,
+  ShieldX,
+  IdCard,
+  Receipt,
 } from 'lucide-react';
 import { swalConfirm, swalError, swalToast } from '@/lib/swal';
 import type {
@@ -484,8 +486,10 @@ export default function EventRegistrationsTab({
                         )}
                         <div>
                           <div className="font-bold text-slate-900">{r.fullName}</div>
-                          <div className="text-xs font-mono text-brand-blue">NISN: {r.nisn}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">
+                          <div className="text-xs font-mono text-brand-blue whitespace-nowrap">
+                            NISN: {r.nisn}
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap">
                             {r.registrationNo}
                           </div>
                           {r.teamName && (
@@ -515,10 +519,14 @@ export default function EventRegistrationsTab({
                               key={doc.key}
                               type="button"
                               onClick={() => openDocPreview(r, doc.key)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-brand-blue-dark text-[11px] font-bold transition whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-brand-blue-dark text-[11px] font-bold transition whitespace-nowrap"
                               title={`Klik untuk melihat ${doc.label}`}
                             >
-                              <FileText className="w-3 h-3 shrink-0" />
+                              {doc.kind === 'student_card' ? (
+                                <IdCard className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                              )}
                               <span>{doc.shortLabel}</span>
                             </button>
                           ))}
@@ -562,7 +570,7 @@ export default function EventRegistrationsTab({
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold transition whitespace-nowrap"
                               title="Klik untuk melihat bukti pembayaran"
                             >
-                              <CreditCard className="w-3 h-3 shrink-0" />
+                              <Receipt className="w-3.5 h-3.5 shrink-0" />
                               <span>Bukti Bayar</span>
                             </button>
                           )}
@@ -597,32 +605,34 @@ export default function EventRegistrationsTab({
                         <span className="text-xs text-slate-400">Belum terbit</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
                         {r.status === 'verified' && (
                           <button
                             type="button"
                             onClick={() => handleCancelVerification(r)}
                             title="Batalkan Verifikasi (Kembalikan ke Pending)"
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[11px] font-bold"
+                            aria-label="Batalkan Verifikasi"
+                            className="p-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 transition"
                           >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span className="hidden xl:inline">Batal Verif</span>
+                            <ShieldX className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => openDetail(r)}
                           title="Detail, Verifikasi, Nilai Juara & Sertifikat"
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
+                          aria-label="Detail Peserta"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(r)}
-                          title="Hapus"
-                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                          title="Hapus Peserta"
+                          aria-label="Hapus Peserta"
+                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -884,9 +894,9 @@ export default function EventRegistrationsTab({
                       type="button"
                       disabled={savingDetail}
                       onClick={() => handleCancelVerification(selected)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs sm:text-sm font-bold disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs sm:text-sm font-bold whitespace-nowrap disabled:opacity-60"
                     >
-                      <RotateCcw className="w-4 h-4" /> Batalkan Verifikasi
+                      <ShieldX className="w-4 h-4" /> Batalkan Verifikasi
                     </button>
                   )}
                 </div>
@@ -985,7 +995,9 @@ export default function EventRegistrationsTab({
                         }`}
                       >
                         {doc.kind === 'payment' ? (
-                          <CreditCard className="w-3.5 h-3.5" />
+                          <Receipt className="w-3.5 h-3.5" />
+                        ) : doc.kind === 'student_card' ? (
+                          <IdCard className="w-3.5 h-3.5" />
                         ) : doc.kind === 'photo' ? (
                           <ImageIcon className="w-3.5 h-3.5" />
                         ) : (
