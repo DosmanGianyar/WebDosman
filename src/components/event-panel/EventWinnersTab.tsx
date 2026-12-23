@@ -14,8 +14,11 @@ import {
   Eye,
   CheckCircle2,
   Search,
+  Lock,
+  Unlock,
+  Shield,
 } from 'lucide-react';
-import { swalError, swalToast, swalWarning } from '@/lib/swal';
+import { swalConfirm, swalError, swalToast, swalWarning } from '@/lib/swal';
 import type { EventDetailDTO } from '@/components/event-panel/types';
 
 interface WinnerBranchRow {
@@ -25,6 +28,9 @@ interface WinnerBranchRow {
   level: string;
   participantType: string;
   isActive: boolean;
+  winnersLocked: boolean;
+  winnersLockedAt: string | null;
+  winnersLockedBy: string;
 }
 
 interface WinnerCandidateRow {
@@ -99,18 +105,37 @@ function buildInitialSlots(candidates: WinnerCandidateRow[]): WinnerSlot[] {
   return [...coreSlots, ...extraSlots];
 }
 
+function formatLockedAt(iso: string | null): string {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
 export default function EventWinnersTab({
   event,
+  isSupervisorMode: initialSupervisorMode,
   onOpenWinnerTemplate,
 }: {
   event: EventDetailDTO;
+  isSupervisorMode: boolean;
   onOpenWinnerTemplate: () => void;
 }) {
+  const [isSupervisorMode, setIsSupervisorMode] = useState(initialSupervisorMode);
   const [branches, setBranches] = useState<WinnerBranchRow[]>([]);
   const [registrations, setRegistrations] = useState<WinnerCandidateRow[]>([]);
   const [slotsByBranch, setSlotsByBranch] = useState<Record<number, WinnerSlot[]>>({});
   const [dirtyBranches, setDirtyBranches] = useState<Record<number, boolean>>({});
   const [savingBranchId, setSavingBranchId] = useState<number | null>(null);
+  const [togglingLockBranchId, setTogglingLockBranchId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [searchBranch, setSearchBranch] = useState('');
@@ -121,6 +146,9 @@ export default function EventWinnersTab({
       const res = await fetch(`/api/event-panel/${event.slug}/winners`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal memuat data juara');
+      if (typeof data.isSupervisorMode === 'boolean') {
+        setIsSupervisorMode(data.isSupervisorMode);
+      }
       const brs: WinnerBranchRow[] = data.branches || [];
       const regs: WinnerCandidateRow[] = data.registrations || [];
       setBranches(brs);
@@ -251,6 +279,39 @@ export default function EventWinnersTab({
       idSet.add(w.registrationId);
     }
 
+    if (branch.winnersLocked && !isSupervisorMode) {
+      swalWarning(
+        'Perolehan juara pada cabang ini sudah dikunci. Hanya Super Admin Web yang dapat membuka kunci atau mengubah data juara.',
+        'Perolehan Juara Terkunci'
+      );
+      return;
+    }
+
+    if (payloadWinners.length > 0) {
+      const ok = await swalConfirm({
+        title: branch.winnersLocked
+          ? `Simpan perubahan juara "${branch.name}"?`
+          : `Tetapkan & Kunci Perolehan Juara "${branch.name}"?`,
+        text: branch.winnersLocked
+          ? `${payloadWinners.length} pemenang akan diperbarui oleh Super Admin Web dan cabang tetap dalam status terkunci bagi Admin Kegiatan.`
+          : `Setelah disimpan (${payloadWinners.length} pemenang), perolehan juara cabang ini akan OTOMATIS DIKUNCI sehingga tidak dapat diedit lagi oleh Admin Kegiatan. Hanya Super Admin Web yang dapat membuka kunci atau mengubahnya.`,
+        icon: 'warning',
+        variant: 'warning',
+        confirmText: branch.winnersLocked ? 'Ya, Simpan Perubahan' : 'Ya, Tetapkan & Kunci',
+        cancelText: 'Periksa Kembali',
+      });
+      if (!ok) return;
+    } else if (branch.winnersLocked && isSupervisorMode) {
+      const ok = await swalConfirm({
+        title: `Kosongkan daftar juara "${branch.name}"?`,
+        text: 'Seluruh pemenang di cabang ini akan dikembalikan ke status Peserta dan kunci juara akan dibuka.',
+        icon: 'warning',
+        variant: 'danger',
+        confirmText: 'Ya, Kosongkan',
+      });
+      if (!ok) return;
+    }
+
     setSavingBranchId(branch.id);
     try {
       const res = await fetch(`/api/event-panel/${event.slug}/winners`, {
@@ -265,7 +326,7 @@ export default function EventWinnersTab({
       if (!res.ok) throw new Error(data.error || 'Gagal menyimpan daftar juara');
       swalToast(
         payloadWinners.length > 0
-          ? `Daftar juara "${branch.name}" (${payloadWinners.length} pemenang) tersimpan & Piagam Juara aktif!`
+          ? `Juara "${branch.name}" (${payloadWinners.length} pemenang) tersimpan & dikunci!`
           : `Daftar juara "${branch.name}" diperbarui`
       );
       await loadWinnersData();
@@ -273,6 +334,43 @@ export default function EventWinnersTab({
       swalError(err instanceof Error ? err.message : 'Gagal menyimpan daftar juara');
     } finally {
       setSavingBranchId(null);
+    }
+  };
+
+  const handleToggleLock = async (branch: WinnerBranchRow, nextLocked: boolean) => {
+    if (!isSupervisorMode) return;
+    const ok = await swalConfirm({
+      title: nextLocked
+        ? `Kunci ulang perolehan juara "${branch.name}"?`
+        : `Buka kunci perolehan juara "${branch.name}"?`,
+      text: nextLocked
+        ? 'Admin Kegiatan tidak akan dapat mengubah daftar juara pada cabang ini.'
+        : 'Admin Kegiatan akan dapat mengedit kembali daftar juara pada cabang ini hingga disimpan & dikunci ulang.',
+      icon: 'warning',
+      variant: nextLocked ? 'primary' : 'warning',
+      confirmText: nextLocked ? 'Ya, Kunci' : 'Ya, Buka Kunci',
+    });
+    if (!ok) return;
+
+    setTogglingLockBranchId(branch.id);
+    try {
+      const res = await fetch(`/api/event-panel/${event.slug}/winners`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branchId: branch.id, locked: nextLocked }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal mengubah status kunci juara');
+      swalToast(
+        nextLocked
+          ? `Perolehan juara "${branch.name}" dikunci kembali`
+          : `Kunci juara "${branch.name}" dibuka oleh Super Admin`
+      );
+      await loadWinnersData();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal mengubah status kunci juara');
+    } finally {
+      setTogglingLockBranchId(null);
     }
   };
 
@@ -379,16 +477,22 @@ export default function EventWinnersTab({
             const selectedIds = new Set(
               slots.map((s) => s.registrationId).filter((id): id is number => typeof id === 'number')
             );
-            const savedCount = candidates.filter(
+            const savedWinners = candidates.filter(
               (c) => c.awardLabel && c.awardLabel.trim().toLowerCase() !== 'peserta'
-            ).length;
+            );
+            const savedCount = savedWinners.length;
+            const isLocked = Boolean(branch.winnersLocked);
+            const isLockedReadOnly = isLocked && !isSupervisorMode;
             const isDirty = Boolean(dirtyBranches[branch.id]);
             const isSaving = savingBranchId === branch.id;
+            const isTogglingLock = togglingLockBranchId === branch.id;
 
             return (
               <div
                 key={branch.id}
-                className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col"
+                className={`rounded-2xl bg-white border shadow-sm overflow-hidden flex flex-col ${
+                  isLocked ? 'border-amber-300' : 'border-slate-200'
+                }`}
               >
                 {/* Header Cabang */}
                 <div className="px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-200 flex items-start justify-between gap-3">
@@ -414,22 +518,108 @@ export default function EventWinnersTab({
                     </h3>
                   </div>
 
-                  {savedCount > 0 ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {savedCount} Juara
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 shrink-0">
-                      Belum Diisi
-                    </span>
-                  )}
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {savedCount > 0 ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {savedCount} Juara
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">
+                        Belum Diisi
+                      </span>
+                    )}
+                    {isLocked && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                        <Lock className="w-3 h-3" /> Terkunci
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {/* Slot Pilihan Juara */}
+                {/* Banner Super Admin untuk cabang terkunci */}
+                {isLocked && isSupervisorMode && (
+                  <div className="px-5 py-2.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Shield className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      Terkunci bagi Admin Kegiatan
+                      {branch.winnersLockedBy ? ` • oleh ${branch.winnersLockedBy}` : ''}
+                      {branch.winnersLockedAt ? ` (${formatLockedAt(branch.winnersLockedAt)})` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isTogglingLock}
+                      onClick={() => handleToggleLock(branch, false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold disabled:opacity-60"
+                    >
+                      {isTogglingLock ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Unlock className="w-3 h-3" />
+                      )}
+                      Buka Kunci
+                    </button>
+                  </div>
+                )}
+
+                {/* Slot Pilihan Juara / Tampilan Terkunci */}
                 <div className="p-5 space-y-3 flex-1">
                   {candidates.length === 0 ? (
                     <div className="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
                       Belum ada peserta terdaftar pada cabang <strong>{branch.name}</strong>.
+                    </div>
+                  ) : isLockedReadOnly ? (
+                    <div className="space-y-2.5">
+                      {savedWinners.length === 0 ? (
+                        <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center text-xs text-slate-500">
+                          Cabang ini dikunci tanpa pemenang.
+                        </div>
+                      ) : (
+                        savedWinners.map((w) => (
+                          <div
+                            key={w.id}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 min-w-[88px] justify-center ${getRankBadgeStyle(
+                                  w.awardLabel
+                                )}`}
+                              >
+                                <Trophy className="w-3 h-3" />
+                                {w.awardLabel}
+                              </span>
+                              {w.photoUrl ? (
+                                <img
+                                  src={w.photoUrl}
+                                  alt={w.fullName}
+                                  className="w-8 h-10 object-cover rounded border border-slate-200 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-8 h-10 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0">
+                                  FOTO
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 truncate">
+                                  {w.teamName ? `${w.teamName} (${w.fullName})` : w.fullName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 truncate">
+                                  NISN {w.nisn} • {w.schoolName || '-'}
+                                  {w.members.length > 0 && ` (+${w.members.length} anggota)`}
+                                </div>
+                              </div>
+                            </div>
+                            <a
+                              href={`/api/event-panel/${event.slug}/registrations/${w.id}/certificate`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold shrink-0"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> Piagam PDF
+                            </a>
+                          </div>
+                        ))
+                      )}
                     </div>
                   ) : (
                     <>
@@ -561,32 +751,60 @@ export default function EventWinnersTab({
                   )}
                 </div>
 
-                {/* Footer Simpan per Cabang */}
+                {/* Footer Simpan / Info Terkunci */}
                 {candidates.length > 0 && (
-                  <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500">
-                      {isDirty
-                        ? 'Ada perubahan belum disimpan.'
-                        : 'Otomatis pakai Template Piagam Juara saat peserta unduh.'}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => handleSaveBranchWinners(branch)}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm disabled:opacity-60 ${
-                        isDirty
-                          ? 'bg-brand-blue hover:bg-brand-blue-dark text-white'
-                          : 'bg-brand-night hover:bg-brand-blue-dark text-white'
-                      }`}
-                    >
-                      {isSaving ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Save className="w-3.5 h-3.5" />
-                      )}
-                      Simpan Juara {branch.code}
-                    </button>
-                  </div>
+                  isLockedReadOnly ? (
+                    <div className="px-5 py-3 bg-amber-50/90 border-t border-amber-200 flex items-center gap-2 text-[11px] text-amber-950">
+                      <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span>
+                        Perolehan juara dikunci
+                        {branch.winnersLockedBy ? ` oleh ${branch.winnersLockedBy}` : ''}
+                        {branch.winnersLockedAt ? ` (${formatLockedAt(branch.winnersLockedAt)})` : ''}.{' '}
+                        <strong>Hanya Super Admin Web</strong> yang dapat membuka kunci atau mengubah data juara.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500">
+                        {isDirty
+                          ? 'Ada perubahan belum disimpan.'
+                          : isLocked
+                            ? 'Super Admin dapat mengedit & menyimpan ulang.'
+                            : 'Menyimpan juara akan otomatis mengunci perolehan juara cabang ini.'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {!isLocked && isSupervisorMode && savedCount > 0 && (
+                          <button
+                            type="button"
+                            disabled={isTogglingLock}
+                            onClick={() => handleToggleLock(branch, true)}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold disabled:opacity-60"
+                          >
+                            <Lock className="w-3.5 h-3.5" /> Kunci
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleSaveBranchWinners(branch)}
+                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm disabled:opacity-60 ${
+                            isDirty
+                              ? 'bg-brand-blue hover:bg-brand-blue-dark text-white'
+                              : 'bg-brand-night hover:bg-brand-blue-dark text-white'
+                          }`}
+                        >
+                          {isSaving ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isLocked ? (
+                            <Save className="w-3.5 h-3.5" />
+                          ) : (
+                            <Lock className="w-3.5 h-3.5" />
+                          )}
+                          {isLocked ? `Simpan Perubahan ${branch.code}` : `Simpan & Kunci Juara ${branch.code}`}
+                        </button>
+                      </div>
+                    </div>
+                  )
                 )}
               </div>
             );

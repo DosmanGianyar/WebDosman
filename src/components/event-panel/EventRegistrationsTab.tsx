@@ -27,6 +27,7 @@ import {
   User,
   GraduationCap,
   KeyRound,
+  Lock,
 } from 'lucide-react';
 import { swalConfirm, swalError, swalToast, swalWarning } from '@/lib/swal';
 import { toWhatsappUrl } from '@/lib/tracerStudy';
@@ -60,11 +61,13 @@ export default function EventRegistrationsTab({
   event,
   branches,
   templates,
+  isSupervisorMode = false,
   onCountChange,
 }: {
   event: EventDetailDTO;
   branches: BranchDTO[];
   templates: CertificateTemplateDTO[];
+  isSupervisorMode?: boolean;
   onCountChange: (count: number) => void;
 }) {
   const [rows, setRows] = useState<RegistrationDTO[]>([]);
@@ -815,19 +818,38 @@ export default function EventRegistrationsTab({
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-xs text-slate-800">{r.awardLabel}</div>
-                      {r.certificateIssued ? (
-                        <a
-                          href={`/api/event-panel/${event.slug}/registrations/${r.id}/certificate`}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-brand-blue hover:underline mt-0.5"
-                        >
-                          <Award className="w-3.5 h-3.5" /> Unduh PDF
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400">Belum terbit</span>
-                      )}
+                      <div className="inline-flex items-center gap-1 font-bold text-xs text-slate-800">
+                        <span>{r.awardLabel}</span>
+                        {r.branch.winnersLocked &&
+                          r.awardLabel.trim().toLowerCase() !== 'peserta' && (
+                            <span
+                              title="Perolehan juara cabang ini telah dikunci"
+                              className="inline-flex items-center text-amber-700"
+                            >
+                              <Lock className="w-3 h-3" />
+                            </span>
+                          )}
+                      </div>
+                      <div>
+                        {r.certificateIssued ? (
+                          <a
+                            href={`/api/event-panel/${event.slug}/registrations/${r.id}/certificate`}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-brand-blue hover:underline mt-0.5"
+                          >
+                            <Award className="w-3.5 h-3.5" /> Unduh PDF
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-400">Belum terbit</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {(() => {
+                        const isLockedWinner =
+                          Boolean(r.branch.winnersLocked) &&
+                          r.awardLabel.trim().toLowerCase() !== 'peserta' &&
+                          !isSupervisorMode;
+                        return (
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -838,7 +860,7 @@ export default function EventRegistrationsTab({
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                         </button>
-                        {r.status === 'verified' && (
+                        {r.status === 'verified' && !isLockedWinner && (
                           <button
                             type="button"
                             onClick={() => handleCancelVerification(r)}
@@ -858,16 +880,27 @@ export default function EventRegistrationsTab({
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(r)}
-                          title="Hapus Peserta"
-                          aria-label="Hapus Peserta"
-                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!isLockedWinner ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(r)}
+                            title="Hapus Peserta"
+                            aria-label="Hapus Peserta"
+                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <span
+                            title="Pemenang pada cabang terkunci tidak dapat dihapus oleh Admin Kegiatan"
+                            className="p-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 inline-flex items-center justify-center"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                          </span>
+                        )}
                       </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                   );
@@ -1076,6 +1109,24 @@ export default function EventRegistrationsTab({
               )}
 
               {/* Kontrol Verifikasi, Predikat & Sertifikat */}
+              {(() => {
+                const branchWinnersLockedForNonSuper =
+                  Boolean(selected.branch.winnersLocked) && !isSupervisorMode;
+                const isLockedWinnerDetail =
+                  branchWinnersLockedForNonSuper &&
+                  selected.awardLabel.trim().toLowerCase() !== 'peserta';
+                return (
+              <>
+              {branchWinnersLockedForNonSuper && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950 flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>
+                    Perolehan juara pada cabang <strong>{selected.branch.name}</strong> telah dikunci.
+                    Predikat juara{isLockedWinnerDetail ? ', status verifikasi, dan piagam pemenang' : ''} hanya dapat diubah oleh{' '}
+                    <strong>Super Admin Web</strong>.
+                  </span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1083,10 +1134,11 @@ export default function EventRegistrationsTab({
                   </label>
                   <select
                     value={editStatus}
+                    disabled={isLockedWinnerDetail}
                     onChange={(e) =>
                       setEditStatus(e.target.value as 'pending' | 'verified' | 'rejected')
                     }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   >
                     <option value="pending">Pending (Menunggu)</option>
                     <option value="verified">Terverifikasi</option>
@@ -1116,15 +1168,21 @@ export default function EventRegistrationsTab({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Predikat / Gelar di Sertifikat
+                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                    <span>Predikat / Gelar di Sertifikat</span>
+                    {branchWinnersLockedForNonSuper && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                        <Lock className="w-2.5 h-2.5" /> Terkunci
+                      </span>
+                    )}
                   </label>
                   <input
                     type="text"
                     value={editAward}
+                    disabled={branchWinnersLockedForNonSuper}
                     onChange={(e) => setEditAward(e.target.value)}
                     placeholder="Peserta / Finalis / Juara I / Juara II / Juara III"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -1146,8 +1204,9 @@ export default function EventRegistrationsTab({
                   </label>
                   <select
                     value={editTplId}
+                    disabled={isLockedWinnerDetail}
                     onChange={(e) => setEditTplId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   >
                     <option value="">Template Default Kegiatan</option>
                     {templates.map((t) => (
@@ -1172,10 +1231,15 @@ export default function EventRegistrationsTab({
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50 border border-sky-200 cursor-pointer">
+              <label
+                className={`flex items-center gap-2.5 p-3 rounded-xl bg-sky-50 border border-sky-200 ${
+                  isLockedWinnerDetail ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={editCertIssued}
+                  disabled={isLockedWinnerDetail}
                   onChange={(e) => setEditCertIssued(e.target.checked)}
                   className="rounded border-slate-300"
                 />
@@ -1194,7 +1258,7 @@ export default function EventRegistrationsTab({
                   >
                     <MessageCircle className="w-4 h-4" /> Kirim WA
                   </button>
-                  {selected.status === 'verified' && (
+                  {selected.status === 'verified' && !isLockedWinnerDetail && (
                     <button
                       type="button"
                       disabled={savingDetail}
@@ -1223,6 +1287,9 @@ export default function EventRegistrationsTab({
                   </button>
                 </div>
               </div>
+              </>
+                );
+              })()}
             </form>
           </div>
         </div>

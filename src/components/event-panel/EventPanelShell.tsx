@@ -232,12 +232,14 @@ export default function EventPanelShell({
             event={event}
             branches={branches}
             templates={templates}
+            isSupervisorMode={isSupervisorMode}
             onCountChange={setRegCount}
           />
         )}
         {tab === 'winners' && (
           <EventWinnersTab
             event={event}
+            isSupervisorMode={isSupervisorMode}
             onOpenWinnerTemplate={() => {
               setCertRoleTab('juara');
               setTab('certificates');

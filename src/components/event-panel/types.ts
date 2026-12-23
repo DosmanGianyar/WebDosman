@@ -80,6 +80,7 @@ export interface RegistrationDTO {
     level: string;
     participantType: string;
     feeAmount: number;
+    winnersLocked?: boolean;
   };
   nisn: string;
   registrationNo: string;

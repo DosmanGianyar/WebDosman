@@ -27,7 +27,7 @@ export async function PATCH(
   const existing = await prisma.competitionRegistration.findFirst({
     where: { id, eventId: auth.event.id },
     include: {
-      branch: { select: { code: true, level: true } },
+      branch: { select: { code: true, level: true, winnersLocked: true } },
       event: {
         select: {
           id: true,
@@ -48,7 +48,19 @@ export async function PATCH(
     const body = await req.json();
     const data: Record<string, unknown> = {};
 
+    const isLockedForNonSuper = existing.branch.winnersLocked && !auth.isSupervisorMode;
+    const isExistingWinner = existing.awardLabel.trim().toLowerCase() !== 'peserta';
+
     if (['pending', 'verified', 'rejected'].includes(body.status)) {
+      if (isLockedForNonSuper && isExistingWinner && body.status !== 'verified') {
+        return NextResponse.json(
+          {
+            error:
+              'Status pemenang pada cabang yang sudah dikunci tidak dapat diubah oleh Admin Kegiatan. Hubungi Super Admin Web.',
+          },
+          { status: 403 }
+        );
+      }
       data.status = body.status;
       data.reviewedBy = auth.session.name || auth.session.username;
       data.reviewedAt = new Date();
@@ -81,7 +93,17 @@ export async function PATCH(
       data.reviewNote = body.reviewNote.trim().slice(0, 1000);
     }
     if (typeof body.awardLabel === 'string' && body.awardLabel.trim()) {
-      data.awardLabel = body.awardLabel.trim().slice(0, 120);
+      const nextAward = body.awardLabel.trim().slice(0, 120);
+      if (isLockedForNonSuper && nextAward !== existing.awardLabel) {
+        return NextResponse.json(
+          {
+            error:
+              'Perolehan juara pada cabang ini sudah dikunci. Hanya Super Admin Web yang dapat mengubah predikat juara.',
+          },
+          { status: 403 }
+        );
+      }
+      data.awardLabel = nextAward;
     }
     if (typeof body.fullName === 'string' && body.fullName.trim().length >= 2) {
       data.fullName = body.fullName.trim().slice(0, 191);
@@ -100,6 +122,16 @@ export async function PATCH(
     }
     if (body.certificateTemplateId !== undefined) {
       const tid = Number(body.certificateTemplateId);
+      const nextTplId = tid || null;
+      if (isLockedForNonSuper && isExistingWinner && nextTplId !== existing.certificateTemplateId) {
+        return NextResponse.json(
+          {
+            error:
+              'Template piagam pemenang pada cabang yang sudah dikunci tidak dapat diubah oleh Admin Kegiatan. Hubungi Super Admin Web.',
+          },
+          { status: 403 }
+        );
+      }
       if (!tid) {
         data.certificateTemplateId = null;
       } else {
@@ -117,6 +149,15 @@ export async function PATCH(
       null;
 
     if (typeof body.certificateIssued === 'boolean') {
+      if (isLockedForNonSuper && isExistingWinner && body.certificateIssued === false) {
+        return NextResponse.json(
+          {
+            error:
+              'Piagam pemenang pada cabang yang sudah dikunci tidak dapat dicabut oleh Admin Kegiatan. Hubungi Super Admin Web.',
+          },
+          { status: 403 }
+        );
+      }
       data.certificateIssued = body.certificateIssued;
       if (body.certificateIssued) {
         const prefix = defaultTpl?.numberPrefix || existing.event.slug.toUpperCase().slice(0, 12);
@@ -201,9 +242,24 @@ export async function DELETE(
 
   const existing = await prisma.competitionRegistration.findFirst({
     where: { id, eventId: auth.event.id },
+    include: { branch: { select: { winnersLocked: true } } },
   });
   if (!existing) {
     return NextResponse.json({ error: 'Data pendaftar tidak ditemukan.' }, { status: 404 });
+  }
+
+  if (
+    existing.branch.winnersLocked &&
+    existing.awardLabel.trim().toLowerCase() !== 'peserta' &&
+    !auth.isSupervisorMode
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          'Data pemenang pada cabang yang sudah dikunci tidak dapat dihapus oleh Admin Kegiatan. Hubungi Super Admin Web.',
+      },
+      { status: 403 }
+    );
   }
 
   await prisma.competitionRegistration.delete({ where: { id } });

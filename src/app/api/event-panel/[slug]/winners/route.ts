@@ -27,6 +27,9 @@ export async function GET(
         level: true,
         participantType: true,
         isActive: true,
+        winnersLocked: true,
+        winnersLockedAt: true,
+        winnersLockedBy: true,
       },
     }),
     prisma.competitionRegistration.findMany({
@@ -58,7 +61,11 @@ export async function GET(
   ]);
 
   return NextResponse.json({
-    branches,
+    isSupervisorMode: auth.isSupervisorMode,
+    branches: branches.map((b) => ({
+      ...b,
+      winnersLockedAt: b.winnersLockedAt?.toISOString() || null,
+    })),
     registrations,
   });
 }
@@ -90,6 +97,17 @@ export async function PUT(
     });
     if (!branch) {
       return NextResponse.json({ error: 'Cabang lomba tidak ditemukan.' }, { status: 404 });
+    }
+
+    // Jika cabang sudah dikunci, hanya Super Admin Web (isSupervisorMode) yang boleh mengubah
+    if (branch.winnersLocked && !auth.isSupervisorMode) {
+      return NextResponse.json(
+        {
+          error:
+            'Perolehan juara pada cabang lomba ini sudah dikunci. Hanya Super Admin Web yang dapat mengubah atau membuka kunci.',
+        },
+        { status: 403 }
+      );
     }
 
     const rawWinners = Array.isArray(body.winners) ? body.winners : [];
@@ -223,6 +241,23 @@ export async function PUT(
       }
     }
 
+    // Kunci otomatis perolehan juara cabang setelah ditetapkan (kecuali Super Admin memilih tetap tidak dikunci saat kosong)
+    const shouldLock = cleanedWinners.length > 0;
+    await prisma.competitionBranch.update({
+      where: { id: branch.id },
+      data: shouldLock
+        ? {
+            winnersLocked: true,
+            winnersLockedAt: now,
+            winnersLockedBy: auth.session.name || auth.session.username,
+          }
+        : {
+            winnersLocked: false,
+            winnersLockedAt: null,
+            winnersLockedBy: '',
+          },
+    });
+
     if (cleanedWinners.length > 0 && !event.certificateDownloadEnabled) {
       await prisma.competitionEvent.update({
         where: { id: event.id },
@@ -234,9 +269,76 @@ export async function PUT(
       ok: true,
       branchId: branch.id,
       savedWinnersCount: cleanedWinners.length,
+      winnersLocked: shouldLock,
     });
   } catch (err) {
     console.error('Save event winners error:', err);
     return NextResponse.json({ error: 'Gagal menyimpan daftar juara.' }, { status: 500 });
+  }
+}
+
+/**
+ * Khusus Super Admin Web: membuka kunci atau mengunci ulang perolehan juara suatu cabang lomba.
+ */
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ slug: string }> }
+) {
+  const { slug } = await context.params;
+  const auth = await requireEventAdmin(slug);
+  if (!auth) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  if (!auth.isSupervisorMode) {
+    return NextResponse.json(
+      { error: 'Hanya Super Admin Web yang berhak membuka atau mengubah kunci perolehan juara.' },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const branchId = Number(body.branchId);
+    const lock = Boolean(body.locked);
+    if (!Number.isInteger(branchId) || branchId < 1) {
+      return NextResponse.json({ error: 'Cabang lomba tidak valid.' }, { status: 400 });
+    }
+
+    const branch = await prisma.competitionBranch.findFirst({
+      where: { id: branchId, eventId: auth.event.id },
+    });
+    if (!branch) {
+      return NextResponse.json({ error: 'Cabang lomba tidak ditemukan.' }, { status: 404 });
+    }
+
+    const updated = await prisma.competitionBranch.update({
+      where: { id: branch.id },
+      data: lock
+        ? {
+            winnersLocked: true,
+            winnersLockedAt: new Date(),
+            winnersLockedBy: auth.session.name || auth.session.username,
+          }
+        : {
+            winnersLocked: false,
+            winnersLockedAt: null,
+            winnersLockedBy: '',
+          },
+      select: {
+        id: true,
+        winnersLocked: true,
+        winnersLockedAt: true,
+        winnersLockedBy: true,
+      },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      branch: {
+        ...updated,
+        winnersLockedAt: updated.winnersLockedAt?.toISOString() || null,
+      },
+    });
+  } catch (err) {
+    console.error('Toggle winner lock error:', err);
+    return NextResponse.json({ error: 'Gagal mengubah status kunci juara.' }, { status: 500 });
   }
 }

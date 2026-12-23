@@ -40,6 +40,7 @@ export async function GET(
           level: true,
           participantType: true,
           feeAmount: true,
+          winnersLocked: true,
         },
       },
       members: {

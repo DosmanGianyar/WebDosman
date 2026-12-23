@@ -311,10 +311,13 @@ model CompetitionBranch {
   teamMaxSize     Int      @default(1)
   quota           Int?
   feeAmount       Int      @default(0)
-  description     String   @default("") @db.Text
-  isActive        Boolean  @default(true)
-  sortOrder       Int      @default(0)
-  createdAt       DateTime @default(now())
+  description     String    @default("") @db.Text
+  isActive        Boolean   @default(true)
+  sortOrder       Int       @default(0)
+  winnersLocked   Boolean   @default(false)
+  winnersLockedAt DateTime?
+  winnersLockedBy String    @default("") @db.VarChar(120)
+  createdAt       DateTime  @default(now())
   updatedAt       DateTime @updatedAt
 
   event         CompetitionEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
