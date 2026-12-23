@@ -18,7 +18,9 @@ export type CropAspectPreset = '16:9' | '4:3' | '1:1' | '3:4' | 'original';
 interface ImageCropRotateModalProps {
   imageSrc: string;
   title?: string;
+  subtitle?: string;
   defaultAspect?: CropAspectPreset;
+  guideOverlay?: 'grid' | 'portrait';
   onClose: () => void;
   onApply: (editedFile: File) => Promise<void> | void;
 }
@@ -73,7 +75,9 @@ function computeBaseScale(
 export default function ImageCropRotateModal({
   imageSrc,
   title = 'Rotate & Crop Gambar',
+  subtitle = 'Putar, zoom in/out, geser posisi gambar dengan mouse/sentuhan, lalu simpan.',
   defaultAspect = '16:9',
+  guideOverlay = 'grid',
   onClose,
   onApply,
 }: ImageCropRotateModalProps) {
@@ -191,9 +195,12 @@ export default function ImageCropRotateModal({
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
 
-    // Grid Rule-of-Thirds agar mudah meluruskan & memposisikan wajah/subjek
+    // Grid Rule-of-Thirds & panduan posisi wajah (khusus pas foto)
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.strokeStyle =
+      guideOverlay === 'portrait'
+        ? 'rgba(255, 255, 255, 0.18)'
+        : 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 1;
     for (const frac of [1 / 3, 2 / 3]) {
       const x = Math.round(viewW * frac) + 0.5;
@@ -208,8 +215,47 @@ export default function ImageCropRotateModal({
       ctx.lineTo(viewW, y);
       ctx.stroke();
     }
+
+    if (guideOverlay === 'portrait') {
+      const cx = viewW / 2;
+      const headCy = viewH * 0.37;
+      const headRx = Math.min(viewW, viewH) * 0.24;
+      const headRy = Math.min(viewW, viewH) * 0.3;
+
+      const drawPortraitGuide = (strokeStyle: string, lineWidth: number, dash: number[]) => {
+        ctx.save();
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.setLineDash(dash);
+
+        // Panduan oval wajah
+        ctx.beginPath();
+        ctx.ellipse(cx, headCy, headRx, headRy, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Panduan lengkung bahu
+        ctx.beginPath();
+        ctx.ellipse(cx, viewH * 0.99, viewW * 0.42, viewH * 0.28, 0, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+
+        // Garis bantu tinggi mata (samping kiri & kanan)
+        ctx.setLineDash([]);
+        const eyeY = Math.round(headCy - headRy * 0.06) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - headRx - 14, eyeY);
+        ctx.lineTo(cx - headRx - 4, eyeY);
+        ctx.moveTo(cx + headRx + 4, eyeY);
+        ctx.lineTo(cx + headRx + 14, eyeY);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      // Bayangan tipis gelap + garis putih putus-putus agar jelas di latar terang maupun gelap
+      drawPortraitGuide('rgba(15, 23, 42, 0.55)', 3, [6, 5]);
+      drawPortraitGuide('rgba(255, 255, 255, 0.82)', 1.5, [6, 5]);
+    }
     ctx.restore();
-  }, [loading, loadError, viewport, natSize.w, natSize.h, offset, rad, flipH, baseScale, zoom]);
+  }, [loading, loadError, viewport, natSize.w, natSize.h, offset, rad, flipH, baseScale, zoom, guideOverlay]);
 
   // Zoom via scroll mouse non-passive agar halaman di belakang tidak ikut bergulir
   useEffect(() => {
@@ -358,9 +404,7 @@ export default function ImageCropRotateModal({
             <Crop className="w-4 h-4 text-[#38bdf8] shrink-0" />
             <div className="min-w-0">
               <h3 className="text-sm font-bold truncate">{title}</h3>
-              <p className="text-[11px] text-slate-300 truncate">
-                Putar, zoom in/out, geser posisi gambar dengan mouse/sentuhan, lalu simpan.
-              </p>
+              <p className="text-[11px] text-slate-300 truncate">{subtitle}</p>
             </div>
           </div>
           {!applying && (

@@ -22,7 +22,9 @@ import {
   Plus,
   Trash2,
   AlertCircle,
+  Crop,
 } from 'lucide-react';
+import ImageCropRotateModal from '@/components/ImageCropRotateModal';
 import type {
   EventContactInfo,
   EventFormField,
@@ -116,6 +118,10 @@ export default function EventPublicPortalClient({
   >([]);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [cropPhotoModal, setCropPhotoModal] = useState<{
+    src: string;
+    isObjectUrl: boolean;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successResult, setSuccessResult] = useState<{
@@ -206,12 +212,48 @@ export default function EventPublicPortalClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const closeCropPhotoModal = () => {
+    setCropPhotoModal((prev) => {
+      if (prev?.isObjectUrl) {
+        URL.revokeObjectURL(prev.src);
+      }
+      return null;
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (cropPhotoModal?.isObjectUrl) {
+        URL.revokeObjectURL(cropPhotoModal.src);
+      }
+    };
+  }, [cropPhotoModal]);
+
+  const handleSelectParticipantPhoto = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setFormError('Pas foto wajib berupa file gambar (JPG, PNG, atau WebP).');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setFormError('Ukuran file gambar terlalu besar (maks. 15 MB sebelum dipotong).');
+      return;
+    }
+    setFormError('');
+    const objectUrl = URL.createObjectURL(file);
+    setCropPhotoModal((prev) => {
+      if (prev?.isObjectUrl) {
+        URL.revokeObjectURL(prev.src);
+      }
+      return { src: objectUrl, isObjectUrl: true };
+    });
+  };
+
   const handlePublicUpload = async (
     file: File,
     kind: 'photo' | 'payment' | 'attachment',
     key: string,
     onDone: (url: string) => void
-  ) => {
+  ): Promise<boolean> => {
     setUploadingKey(key);
     setFormError('');
     try {
@@ -225,8 +267,10 @@ export default function EventPublicPortalClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal mengunggah berkas');
       onDone(data.url);
+      return true;
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal unggah berkas');
+      return false;
     } finally {
       setUploadingKey(null);
     }
@@ -907,38 +951,54 @@ export default function EventPublicPortalClient({
                     <img
                       src={photoUrl}
                       alt="Pas Foto"
-                      className="w-20 h-24 object-cover rounded-xl border border-slate-300 shrink-0"
+                      className="w-24 h-32 object-cover rounded-xl border border-slate-300 shadow-sm shrink-0 bg-white"
                     />
                   ) : (
-                    <div className="w-20 h-24 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0 text-center px-1">
-                      PAS FOTO
+                    <div className="w-24 h-32 rounded-xl bg-white border border-dashed border-slate-300 flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-slate-400 shrink-0 text-center px-2">
+                      <User className="w-6 h-6 text-slate-300" />
+                      <span>PAS FOTO 3×4</span>
                     </div>
                   )}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="text-sm font-bold text-slate-800">
                       Upload Pas Foto Peserta {event.requireParticipantPhoto && '*'}
                     </div>
-                    <p className="text-xs text-slate-500">
-                      Foto rapi (JPG/PNG/WebP, maks. 5 MB) untuk ditampilkan pada Kartu Peserta /
-                      Bukti Pendaftaran PDF.
+                    <p className="text-xs text-slate-600">
+                      Pilih foto (JPG/PNG/WebP), lalu <strong>geser, zoom, atau potong (crop)</strong>{' '}
+                      agar posisi wajah pas di bingkai 3×4 untuk Kartu Peserta / Bukti Pendaftaran PDF.
                     </p>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-brand-blue text-xs font-bold text-slate-800 cursor-pointer">
-                      {uploadingKey === 'photo' ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5 text-brand-blue" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-brand-blue text-xs font-bold text-slate-800 cursor-pointer shadow-sm">
+                        {uploadingKey === 'photo' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5 text-brand-blue" />
+                        )}
+                        {photoUrl ? 'Ganti Pas Foto' : 'Pilih & Crop Pas Foto'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleSelectParticipantPhoto(f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCropPhotoModal({ src: photoUrl, isObjectUrl: false })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 hover:bg-sky-100 text-xs font-bold text-brand-blue-dark"
+                        >
+                          <Crop className="w-3.5 h-3.5" />
+                          Atur / Crop Ulang
+                        </button>
                       )}
-                      {photoUrl ? 'Ganti Pas Foto' : 'Pilih Pas Foto'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handlePublicUpload(f, 'photo', 'photo', setPhotoUrl);
-                        }}
-                      />
-                    </label>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1518,6 +1578,21 @@ export default function EventPublicPortalClient({
             </div>
           )}
         </div>
+      )}
+      {/* Modal Crop & Geser Pas Foto Peserta */}
+      {cropPhotoModal && (
+        <ImageCropRotateModal
+          imageSrc={cropPhotoModal.src}
+          title="Atur Posisi Wajah & Crop Pas Foto (3:4)"
+          subtitle="Geser foto dengan mouse/jari, zoom in/out, atau putar agar wajah pas di dalam panduan oval."
+          defaultAspect="3:4"
+          guideOverlay="portrait"
+          onClose={closeCropPhotoModal}
+          onApply={async (editedFile) => {
+            await handlePublicUpload(editedFile, 'photo', 'photo', setPhotoUrl);
+            closeCropPhotoModal();
+          }}
+        />
       )}
     </div>
   );
