@@ -116,6 +116,7 @@ export interface CertificateRenderInput {
   eventName: string;
   eventSlug: string;
   eventYear?: number;
+  templateTargetType?: 'all' | 'peserta' | 'juara' | string;
   backgroundUrl?: string | null;
   pageSize?: string;
   orientation?: string;
@@ -222,10 +223,16 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
   // MODE A: DESAIN PIAGAM PENGHARGAAN RESMI BAWAAN (ELEGAN + KOP SIMAK + TTE)
   // =========================================================================
   if (!bgImage) {
+    const isWinnerDesign =
+      input.templateTargetType === 'juara' ||
+      Boolean(
+        input.values.PREDIKAT && input.values.PREDIKAT.trim().toLowerCase() !== 'peserta'
+      );
     const theme = PIAGAM_THEMES[meta.themeAccent] || PIAGAM_THEMES.navy_gold;
     const ink = rgb(0.09, 0.12, 0.18);
     const slate = rgb(0.31, 0.37, 0.45);
     const white = rgb(1, 1, 1);
+    const champagne = rgb(0.985, 0.96, 0.885);
 
     const drawCentered = (
       raw: string,
@@ -330,6 +337,43 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
 
     drawCornerRibbonTopRight();
     drawCornerRibbonBottomLeft();
+
+    // Sentuhan khusus Piagam Juara: aksen sudut emas tambahan di kiri-atas & kanan-bawah + bingkai dalam berganda
+    if (isWinnerDesign) {
+      const m1 = 44;
+      const m2 = 30;
+      // Kiri atas
+      page.drawSvgPath(`M 0 0 L ${m1} 0 L 0 ${m1} Z`, {
+        x: outerPad,
+        y: pageH - outerPad,
+        color: theme.gold,
+      });
+      page.drawSvgPath(`M 0 0 L ${m2} 0 L 0 ${m2} Z`, {
+        x: outerPad,
+        y: pageH - outerPad,
+        color: theme.primary,
+      });
+      // Kanan bawah
+      page.drawSvgPath(`M ${m1} 0 L ${m1} ${m1} L 0 ${m1} Z`, {
+        x: pageW - outerPad - m1,
+        y: outerPad + m1,
+        color: theme.gold,
+      });
+      page.drawSvgPath(`M ${m2} 0 L ${m2} ${m2} L 0 ${m2} Z`, {
+        x: pageW - outerPad - m2,
+        y: outerPad + m2,
+        color: theme.primary,
+      });
+      // Garis emas tipis ketiga di dalam bingkai untuk kesan eksklusif juara
+      page.drawRectangle({
+        x: innerPad + 3.5,
+        y: innerPad + 3.5,
+        width: pageW - (innerPad + 3.5) * 2,
+        height: pageH - (innerPad + 3.5) * 2,
+        borderColor: theme.goldLight,
+        borderWidth: 0.7,
+      });
+    }
 
     // Ornamen siku geometris emas di 4 sudut bingkai dalam
     const corners: Array<[number, number, number, number]> = [
@@ -446,7 +490,15 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
 
     // 7. Data Penerima (Dinamis dari pendaftar)
     cursorY -= isLandscape ? 18 : 30;
-    drawCentered('Diberikan dengan hormat kepada :', cursorY, 10, fonts.serif_italic, slate);
+    drawCentered(
+      isWinnerDesign
+        ? 'Diberikan dengan bangga atas prestasi gemilang kepada :'
+        : 'Diberikan dengan hormat kepada :',
+      cursorY,
+      10,
+      fonts.serif_italic,
+      slate
+    );
 
     cursorY -= isLandscape ? 28 : 36;
     const nameW = drawCentered(
@@ -458,14 +510,22 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
       pageW * 0.78
     );
 
-    // Garis bawah emas halus di bawah nama penerima
+    // Garis bawah emas (ganda untuk Piagam Juara)
     const nameRuleW = Math.max(190, Math.min(pageW * 0.56, nameW + 46));
     page.drawLine({
       start: { x: (pageW - nameRuleW) / 2, y: cursorY - 6 },
       end: { x: (pageW + nameRuleW) / 2, y: cursorY - 6 },
-      thickness: 1.1,
+      thickness: isWinnerDesign ? 1.4 : 1.1,
       color: theme.gold,
     });
+    if (isWinnerDesign) {
+      page.drawLine({
+        start: { x: (pageW - nameRuleW * 0.72) / 2, y: cursorY - 9 },
+        end: { x: (pageW + nameRuleW * 0.72) / 2, y: cursorY - 9 },
+        thickness: 0.6,
+        color: theme.goldLight,
+      });
+    }
 
     // Asal Sekolah (+ Nama Tim bila beregu)
     cursorY -= isLandscape ? 19 : 24;
@@ -481,17 +541,59 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
 
     // 8. Predikat / Peran & Cabang Lomba
     cursorY -= isLandscape ? 18 : 26;
-    drawCentered('Sebagai :', cursorY, 9.5, fonts.serif_italic, slate);
+    drawCentered(isWinnerDesign ? 'Atas Prestasinya Sebagai :' : 'Sebagai :', cursorY, 9.5, fonts.serif_italic, slate);
 
-    cursorY -= isLandscape ? 21 : 26;
-    drawCentered(
-      input.values.PREDIKAT || 'Peserta',
-      cursorY,
-      isLandscape ? 19 : 18.5,
-      fonts.serif_bold_italic,
-      theme.goldDark,
-      pageW * 0.75
-    );
+    cursorY -= isLandscape ? 23 : 28;
+    const predikatText = sanitizePdfText(input.values.PREDIKAT || 'Peserta');
+    if (isWinnerDesign) {
+      // Pita / Banner Prestasi Emas khusus Piagam Juara
+      const pSize = isLandscape ? 18.5 : 18;
+      const pFont = fonts.serif_bold_italic;
+      const pTextW = pFont.widthOfTextAtSize(predikatText, pSize);
+      const pillW = Math.max(168, Math.min(pageW * 0.58, pTextW + 56));
+      const pillH = 28;
+      const pillX = (pageW - pillW) / 2;
+      const pillY = cursorY - 7;
+
+      page.drawRectangle({
+        x: pillX,
+        y: pillY,
+        width: pillW,
+        height: pillH,
+        color: champagne,
+        borderColor: theme.gold,
+        borderWidth: 1.3,
+      });
+      page.drawRectangle({
+        x: pillX + 3,
+        y: pillY + 3,
+        width: pillW - 6,
+        height: pillH - 6,
+        borderColor: theme.goldLight,
+        borderWidth: 0.6,
+      });
+      // Permata aksen di kiri & kanan pita juara
+      page.drawSvgPath('M 0 -3.5 L 4 0 L 0 3.5 L -4 0 Z', {
+        x: pillX + 12,
+        y: pillY + pillH / 2,
+        color: theme.gold,
+      });
+      page.drawSvgPath('M 0 -3.5 L 4 0 L 0 3.5 L -4 0 Z', {
+        x: pillX + pillW - 12,
+        y: pillY + pillH / 2,
+        color: theme.gold,
+      });
+      drawCentered(predikatText, cursorY + 0.5, pSize, pFont, theme.primary, pillW - 36);
+    } else {
+      drawCentered(
+        predikatText,
+        cursorY,
+        isLandscape ? 19 : 18.5,
+        fonts.serif_bold_italic,
+        theme.goldDark,
+        pageW * 0.75
+      );
+    }
 
     // Garis pembatas ornamen dengan permata emas di tengah
     cursorY -= isLandscape ? 11 : 16;
@@ -607,6 +709,58 @@ export async function generateCertificatePdf(input: CertificateRenderInput): Pro
           color: theme.primarySoft,
         });
       }
+    }
+
+    // 9a-extra. Medali Segel Kehormatan Emas-Zamrud di tengah-bawah (khusus Piagam Juara Landscape)
+    if (isWinnerDesign && isLandscape) {
+      const sealCx = 468;
+      const sealCy = bottomY + 42;
+      // Dua pita ekor medali di bawah lingkaran segel
+      page.drawSvgPath('M -12 0 L -2 0 L -6 28 L -13 22 L -19 28 Z', {
+        x: sealCx,
+        y: sealCy - 18,
+        color: theme.primary,
+      });
+      page.drawSvgPath('M 2 0 L 12 0 L 19 28 L 13 22 L 6 28 Z', {
+        x: sealCx,
+        y: sealCy - 18,
+        color: theme.goldDark,
+      });
+      // Cincin luar emas & inti zamrud
+      page.drawCircle({
+        x: sealCx,
+        y: sealCy,
+        size: 25,
+        color: theme.gold,
+        borderColor: theme.goldDark,
+        borderWidth: 1,
+      });
+      page.drawCircle({
+        x: sealCx,
+        y: sealCy,
+        size: 21,
+        color: theme.primary,
+        borderColor: theme.goldLight,
+        borderWidth: 1,
+      });
+      // Bintang 5 sudut emas di pusat medali
+      page.drawSvgPath(
+        'M 0 -10 L 2.9 -3.2 L 10 -2.6 L 4.6 2.1 L 6.2 9.2 L 0 5.4 L -6.2 9.2 L -4.6 2.1 L -10 -2.6 L -2.9 -3.2 Z',
+        {
+          x: sealCx,
+          y: sealCy + 2,
+          color: theme.goldLight,
+        }
+      );
+      const sealTxt = 'PRESTASI';
+      const sw = fonts.sans_bold.widthOfTextAtSize(sealTxt, 5.4);
+      page.drawText(sealTxt, {
+        x: sealCx - sw / 2,
+        y: sealCy - 13.5,
+        size: 5.4,
+        font: fonts.sans_bold,
+        color: theme.goldLight,
+      });
     }
 
     // 9b. Kanan Bawah — Tempat/Tanggal & Blok TTE Kepala Sekolah

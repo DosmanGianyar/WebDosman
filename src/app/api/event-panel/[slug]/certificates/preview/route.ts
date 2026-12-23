@@ -29,6 +29,7 @@ export async function POST(
       eventName: auth.event.name,
       eventSlug: auth.event.slug,
       eventYear,
+      templateTargetType: String(body.targetType || ''),
       backgroundUrl: String(body.backgroundUrl || ''),
       pageSize: 'A4',
       orientation: body.orientation === 'portrait' ? 'portrait' : 'landscape',

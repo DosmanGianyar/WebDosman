@@ -162,7 +162,7 @@ export async function POST(req: Request) {
                   ...DEFAULT_CERTIFICATE_LAYOUT.meta,
                   titleText: 'PIAGAM PENGHARGAAN',
                   eventDisplayTitle: `${name.toUpperCase()} ${year}`,
-                  themeAccent: 'crimson_gold',
+                  themeAccent: 'emerald_gold',
                 },
               }),
               numberPrefix: slug.toUpperCase().replace(/-/g, '').slice(0, 16) || 'CERT',

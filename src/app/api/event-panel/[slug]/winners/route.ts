@@ -147,7 +147,7 @@ export async function PUT(
             meta: {
               ...baseLayout.meta,
               titleText: 'PIAGAM PENGHARGAAN',
-              themeAccent: 'crimson_gold',
+              themeAccent: 'emerald_gold',
             },
           }),
         },

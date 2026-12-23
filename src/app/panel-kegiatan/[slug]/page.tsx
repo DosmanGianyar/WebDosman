@@ -145,7 +145,7 @@ export default async function EventPanelPage({
           meta: {
             ...baseLayout.meta,
             titleText: 'PIAGAM PENGHARGAAN',
-            themeAccent: 'crimson_gold',
+            themeAccent: 'emerald_gold',
           },
         }),
       },

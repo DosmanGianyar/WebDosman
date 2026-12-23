@@ -115,6 +115,7 @@ export async function GET(
     eventName: event.name,
     eventSlug: event.slug,
     eventYear: event.year,
+    templateTargetType: tpl?.targetType || (isWinner ? 'juara' : 'peserta'),
     backgroundUrl: tpl?.backgroundUrl || '',
     pageSize: tpl?.pageSize || 'A4',
     orientation: tpl?.orientation || 'landscape',

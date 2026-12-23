@@ -177,7 +177,7 @@ export default function EventCertificateBuilderTab({
         meta: {
           ...baseLayout.meta,
           titleText: roleTab === 'juara' ? 'PIAGAM PENGHARGAAN' : 'SERTIFIKAT',
-          themeAccent: roleTab === 'juara' ? 'crimson_gold' : 'navy_gold',
+          themeAccent: roleTab === 'juara' ? 'emerald_gold' : 'navy_gold',
         },
       });
     }
@@ -318,6 +318,7 @@ export default function EventCertificateBuilderTab({
           issueDateText,
           layout,
           sampleAward,
+          targetType: roleTab,
         }),
       });
       if (!res.ok) throw new Error('Gagal membuat preview PDF');
@@ -591,6 +592,47 @@ export default function EventCertificateBuilderTab({
                     className="absolute pointer-events-none"
                   />
 
+                  {/* Sentuhan Khusus Piagam Juara: Aksen Sudut Kiri-Atas & Kanan-Bawah + Bingkai Emas Tambahan */}
+                  {roleTab === 'juara' && (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          top: '14px',
+                          left: '14px',
+                          width: '44px',
+                          height: '44px',
+                          background: `linear-gradient(135deg, ${activeTheme.primaryHex} 0%, ${activeTheme.primaryHex} 34%, ${activeTheme.goldHex} 34%, ${activeTheme.goldHex} 50%, transparent 50%)`,
+                        }}
+                        className="absolute pointer-events-none"
+                      />
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          bottom: '14px',
+                          right: '14px',
+                          width: '44px',
+                          height: '44px',
+                          background: `linear-gradient(315deg, ${activeTheme.primaryHex} 0%, ${activeTheme.primaryHex} 34%, ${activeTheme.goldHex} 34%, ${activeTheme.goldHex} 50%, transparent 50%)`,
+                        }}
+                        className="absolute pointer-events-none"
+                      />
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          top: '38px',
+                          left: '38px',
+                          right: '38px',
+                          bottom: '38px',
+                          borderColor: activeTheme.goldHex,
+                          borderWidth: '1px',
+                          opacity: 0.45,
+                        }}
+                        className="absolute pointer-events-none"
+                      />
+                    </>
+                  )}
+
                   {/* Watermark Logo Tengah */}
                   {meta.watermarkEnabled !== false && (
                     <img
@@ -676,7 +718,9 @@ export default function EventCertificateBuilderTab({
                       style={{ fontSize: '13px', marginTop: '10px' }}
                       className="font-serif italic text-slate-600"
                     >
-                      Diberikan dengan hormat kepada :
+                      {roleTab === 'juara'
+                        ? 'Diberikan dengan bangga atas prestasi gemilang kepada :'
+                        : 'Diberikan dengan hormat kepada :'}
                     </div>
 
                     {/* Nama Peserta */}
@@ -695,10 +739,21 @@ export default function EventCertificateBuilderTab({
                       style={{
                         backgroundColor: activeTheme.goldHex,
                         width: '320px',
-                        height: '1.5px',
+                        height: roleTab === 'juara' ? '1.8px' : '1.5px',
                         marginTop: '5px',
                       }}
                     />
+                    {roleTab === 'juara' && (
+                      <div
+                        style={{
+                          backgroundColor: activeTheme.goldHex,
+                          width: '230px',
+                          height: '0.8px',
+                          opacity: 0.6,
+                          marginTop: '2.5px',
+                        }}
+                      />
+                    )}
 
                     {/* Asal Sekolah */}
                     <div
@@ -712,21 +767,49 @@ export default function EventCertificateBuilderTab({
                       style={{ fontSize: '12.5px', marginTop: '7px' }}
                       className="font-serif italic text-slate-600"
                     >
-                      Sebagai :
+                      {roleTab === 'juara' ? 'Atas Prestasinya Sebagai :' : 'Sebagai :'}
                     </div>
 
-                    {/* Predikat (Peserta / Juara I) */}
-                    <div
-                      style={{
-                        color: activeTheme.goldHex,
-                        fontSize: '25px',
-                        lineHeight: 1.15,
-                        marginTop: '3px',
-                      }}
-                      className="font-serif italic font-bold"
-                    >
-                      {sampleAward}
-                    </div>
+                    {/* Predikat (Peserta biasa vs Pita Prestasi Emas khusus Juara) */}
+                    {roleTab === 'juara' ? (
+                      <div
+                        style={{
+                          backgroundColor: '#fbf5e4',
+                          borderColor: activeTheme.goldHex,
+                          color: activeTheme.primaryHex,
+                          marginTop: '5px',
+                          padding: '3px 28px',
+                        }}
+                        className="inline-flex items-center gap-3 border-[1.5px] shadow-sm relative"
+                      >
+                        <span
+                          style={{ backgroundColor: activeTheme.goldHex, width: '6px', height: '6px' }}
+                          className="rotate-45 inline-block"
+                        />
+                        <span
+                          style={{ fontSize: '23px', lineHeight: 1.15 }}
+                          className="font-serif italic font-bold"
+                        >
+                          {sampleAward}
+                        </span>
+                        <span
+                          style={{ backgroundColor: activeTheme.goldHex, width: '6px', height: '6px' }}
+                          className="rotate-45 inline-block"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          color: activeTheme.goldHex,
+                          fontSize: '25px',
+                          lineHeight: 1.15,
+                          marginTop: '3px',
+                        }}
+                        className="font-serif italic font-bold"
+                      >
+                        {sampleAward}
+                      </div>
+                    )}
 
                     {/* Pemisah Permata Emas */}
                     <div className="flex items-center justify-center gap-2.5 my-2">
@@ -807,6 +890,50 @@ export default function EventCertificateBuilderTab({
                       </div>
                     ) : (
                       <div />
+                    )}
+
+                    {/* Medali Segel Kehormatan Emas-Zamrud di tengah-bawah (khusus Piagam Juara Landscape) */}
+                    {roleTab === 'juara' && orientation === 'landscape' && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: '376px',
+                          bottom: '6px',
+                          transform: 'translateX(-50%)',
+                        }}
+                        className="flex flex-col items-center pointer-events-none"
+                      >
+                        <div
+                          style={{
+                            width: '50px',
+                            height: '50px',
+                            backgroundColor: activeTheme.primaryHex,
+                            borderColor: activeTheme.goldHex,
+                          }}
+                          className="rounded-full border-[4px] shadow flex flex-col items-center justify-center text-center relative z-10"
+                        >
+                          <Trophy
+                            style={{ color: '#f3dc97' }}
+                            className="w-5 h-5"
+                          />
+                          <span
+                            style={{ color: '#f3dc97', fontSize: '6px' }}
+                            className="font-extrabold tracking-widest leading-none mt-0.5"
+                          >
+                            PRESTASI
+                          </span>
+                        </div>
+                        <div className="flex -mt-2 gap-0.5">
+                          <span
+                            style={{ backgroundColor: activeTheme.primaryHex, width: '10px', height: '20px' }}
+                            className="inline-block -rotate-12 rounded-b-sm"
+                          />
+                          <span
+                            style={{ backgroundColor: activeTheme.goldHex, width: '10px', height: '20px' }}
+                            className="inline-block rotate-12 rounded-b-sm"
+                          />
+                        </div>
+                      </div>
                     )}
 
                     {/* Kanan: Tanggal + Blok TTE Kepala Sekolah */}
