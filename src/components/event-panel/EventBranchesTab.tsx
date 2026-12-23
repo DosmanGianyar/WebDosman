@@ -36,7 +36,7 @@ export default function EventBranchesTab({
   branches: BranchDTO[];
   onBranchesChange: (next: BranchDTO[]) => void;
 }) {
-  const [editingId, setEditingId] = useState<number | null>(null);
+  // State form tambah baru
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [level, setLevel] = useState('SMP/MTs');
@@ -48,8 +48,21 @@ export default function EventBranchesTab({
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const resetForm = () => {
-    setEditingId(null);
+  // State modal edit cabang (langsung muncul di tengah layar)
+  const [editingBranch, setEditingBranch] = useState<BranchDTO | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editCode, setEditCode] = useState('');
+  const [editLevel, setEditLevel] = useState('SMP/MTs');
+  const [editType, setEditType] = useState<'individu' | 'tim'>('individu');
+  const [editMinSize, setEditMinSize] = useState('2');
+  const [editMaxSize, setEditMaxSize] = useState('3');
+  const [editQuota, setEditQuota] = useState('');
+  const [editFee, setEditFee] = useState('0');
+  const [editDesc, setEditDesc] = useState('');
+  const [editActive, setEditActive] = useState(true);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const resetAddForm = () => {
     setName('');
     setCode('');
     setLevel('SMP/MTs');
@@ -69,7 +82,7 @@ export default function EventBranchesTab({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
@@ -84,37 +97,69 @@ export default function EventBranchesTab({
         feeAmount: Number(feeAmount) || 0,
         description,
       };
-      const url = editingId
-        ? `/api/event-panel/${slug}/branches/${editingId}`
-        : `/api/event-panel/${slug}/branches`;
-      const res = await fetch(url, {
-        method: editingId ? 'PATCH' : 'POST',
+      const res = await fetch(`/api/event-panel/${slug}/branches`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal menyimpan cabang lomba');
-      swalToast(editingId ? 'Cabang lomba diperbarui' : 'Cabang lomba ditambahkan');
-      resetForm();
+      if (!res.ok) throw new Error(data.error || 'Gagal menambahkan cabang lomba');
+      swalToast('Cabang lomba ditambahkan');
+      resetAddForm();
       await reloadBranches();
     } catch (err) {
-      swalError(err instanceof Error ? err.message : 'Gagal menyimpan cabang');
+      swalError(err instanceof Error ? err.message : 'Gagal menambahkan cabang');
     } finally {
       setSaving(false);
     }
   };
 
-  const startEdit = (b: BranchDTO) => {
-    setEditingId(b.id);
-    setName(b.name);
-    setCode(b.code);
-    setLevel(b.level);
-    setParticipantType(b.participantType);
-    setTeamMinSize(String(Math.max(2, b.teamMinSize || 2)));
-    setTeamMaxSize(String(Math.max(2, b.teamMaxSize || 3)));
-    setQuota(b.quota ? String(b.quota) : '');
-    setFeeAmount(String(b.feeAmount || 0));
-    setDescription(b.description || '');
+  const openEditModal = (b: BranchDTO) => {
+    setEditingBranch(b);
+    setEditName(b.name);
+    setEditCode(b.code);
+    setEditLevel(b.level);
+    setEditType(b.participantType);
+    setEditMinSize(String(Math.max(2, b.teamMinSize || 2)));
+    setEditMaxSize(String(Math.max(2, b.teamMaxSize || 3)));
+    setEditQuota(b.quota ? String(b.quota) : '');
+    setEditFee(String(b.feeAmount || 0));
+    setEditDesc(b.description || '');
+    setEditActive(b.isActive);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBranch) return;
+    setSavingEdit(true);
+    try {
+      const payload = {
+        name: editName,
+        code: editCode,
+        level: editLevel,
+        participantType: editType,
+        teamMinSize: editType === 'tim' ? Number(editMinSize) : 1,
+        teamMaxSize: editType === 'tim' ? Number(editMaxSize) : 1,
+        quota: editQuota.trim() === '' ? null : Number(editQuota),
+        feeAmount: Number(editFee) || 0,
+        description: editDesc,
+        isActive: editActive,
+      };
+      const res = await fetch(`/api/event-panel/${slug}/branches/${editingBranch.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui cabang lomba');
+      swalToast(`Cabang "${data.branch.name}" berhasil diperbarui`);
+      setEditingBranch(null);
+      await reloadBranches();
+    } catch (err) {
+      swalError(err instanceof Error ? err.message : 'Gagal memperbarui cabang');
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const handleToggleActive = async (b: BranchDTO) => {
@@ -183,25 +228,14 @@ export default function EventBranchesTab({
 
   return (
     <div className="space-y-6">
-      {/* Form Tambah / Edit Cabang */}
+      {/* Form Tambah Cabang Baru */}
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleAddSubmit}
         className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-4"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">
-            {editingId ? 'Edit Cabang Lomba / Bidang Mapel' : 'Tambah Cabang Lomba / Bidang Mapel'}
-          </h2>
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800"
-            >
-              <X className="w-3.5 h-3.5" /> Batal Edit
-            </button>
-          )}
-        </div>
+        <h2 className="text-base font-bold text-slate-900">
+          Tambah Cabang Lomba / Bidang Mapel
+        </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="md:col-span-2">
@@ -293,7 +327,7 @@ export default function EventBranchesTab({
             <input
               type="number"
               min={0}
-              step={1000}
+              step={1}
               value={feeAmount}
               onChange={(e) => setFeeAmount(e.target.value)}
               placeholder="0 = Gratis"
@@ -335,14 +369,8 @@ export default function EventBranchesTab({
             disabled={saving}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
           >
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : editingId ? (
-              <Save className="w-4 h-4" />
-            ) : (
-              <Plus className="w-4 h-4" />
-            )}
-            {editingId ? 'Simpan Perubahan Cabang' : 'Tambah Cabang Lomba'}
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+            Tambah Cabang Lomba
           </button>
         </div>
       </form>
@@ -450,14 +478,14 @@ export default function EventBranchesTab({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => startEdit(b)}
-                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700"
-                          title="Edit"
+                          onClick={() => openEditModal(b)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-brand-blue-dark text-xs font-bold"
+                          title="Edit Cabang Lomba"
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
+                          <Edit3 className="w-3.5 h-3.5" /> Edit
                         </button>
                         <button
                           type="button"
@@ -484,6 +512,192 @@ export default function EventBranchesTab({
           </div>
         )}
       </div>
+
+      {/* Pop-up Modal Edit Cabang Lomba */}
+      {editingBranch && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-brand-night text-white px-6 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-mono text-brand-gold-light uppercase">
+                  Edit Cabang • Kode {editingBranch.code}
+                </p>
+                <h3 className="text-lg font-bold">{editingBranch.name}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingBranch(null)}
+                className="p-1.5 rounded-lg hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSaveEdit}
+              className="p-6 space-y-4 max-h-[82vh] overflow-y-auto"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nama Cabang / Mata Pelajaran *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Kode Cabang *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editCode}
+                    onChange={(e) =>
+                      setEditCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Jenjang</label>
+                  <input
+                    type="text"
+                    value={editLevel}
+                    onChange={(e) => setEditLevel(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Biaya Pendaftaran (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={editFee}
+                    onChange={(e) => setEditFee(e.target.value)}
+                    placeholder="0 = Gratis"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Kuota (Kosong = Bebas)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editQuota}
+                    onChange={(e) => setEditQuota(e.target.value)}
+                    placeholder="Tanpa batas"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Tipe Peserta
+                  </label>
+                  <select
+                    value={editType}
+                    onChange={(e) => setEditType(e.target.value as 'individu' | 'tim')}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="individu">Individu (1 NISN)</option>
+                    <option value="tim">Tim / Beregu (Multi-NISN)</option>
+                  </select>
+                </div>
+                {editType === 'tim' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Min. Anggota Tim
+                      </label>
+                      <input
+                        type="number"
+                        min={2}
+                        max={10}
+                        value={editMinSize}
+                        onChange={(e) => setEditMinSize(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Maks. Anggota Tim
+                      </label>
+                      <input
+                        type="number"
+                        min={2}
+                        max={15}
+                        value={editMaxSize}
+                        onChange={(e) => setEditMaxSize(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Keterangan Singkat (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editActive}
+                  onChange={(e) => setEditActive(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                Cabang lomba aktif (tampil di formulir pendaftaran publik)
+              </label>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingBranch(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold disabled:opacity-60"
+                >
+                  {savingEdit ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
