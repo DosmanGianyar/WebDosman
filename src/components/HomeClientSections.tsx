@@ -228,10 +228,30 @@ const REMOVED_LEGACY_APP_KEYWORDS = [
   'ppdb',
 ];
 
+function isInsecureRawIpHttpUrl(url: string): boolean {
+  const trimmed = String(url || '').trim();
+  return (
+    /^http:\/\/\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/|$)/i.test(trimmed) ||
+    /^http:\/\/localhost(?::\d+)?(?:\/|$)/i.test(trimmed)
+  );
+}
+
+function isExternalTeacherSite(app: AppShortcutDTO): boolean {
+  const combined = `${app.name} ${app.targetUrl}`.toLowerCase();
+  return (
+    combined.includes('mathdosman') ||
+    combined.includes('sumartika') ||
+    combined.includes('blogspot.com')
+  );
+}
+
 export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
   const activeApps = apps.filter((a) => {
     const lower = a.name.toLowerCase();
-    return !REMOVED_LEGACY_APP_KEYWORDS.some((kw) => lower.includes(kw));
+    if (REMOVED_LEGACY_APP_KEYWORDS.some((kw) => lower.includes(kw))) return false;
+    // Blokir defensif tautan HTTP ke alamat IP mentah (kredensial tidak terenkripsi)
+    if (isInsecureRawIpHttpUrl(a.targetUrl)) return false;
+    return true;
   });
 
   const existingSimak = activeApps.find((a) => a.name.toLowerCase().includes('simak'));
@@ -265,7 +285,7 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
     sortOrder: 2,
   };
 
-  const restApps = activeApps
+  const mappedRestApps = activeApps
     .filter((a) => {
       const lower = a.name.toLowerCase();
       return (
@@ -293,11 +313,14 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
       return a;
     });
 
+  const restOfficialApps = mappedRestApps.filter((a) => !isExternalTeacherSite(a));
+  const teacherLinks = mappedRestApps.filter((a) => isExternalTeacherSite(a));
+
   const orderedApps: AppShortcutDTO[] = [
     simakApp,
     ...(examApp ? [examApp] : []),
     osisApp,
-    ...restApps,
+    ...restOfficialApps,
   ];
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -669,8 +692,55 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
                 </button>
               </div>
               <span className="text-xs text-slate-600 font-medium">
-                Geser atau gunakan tombol panah • {orderedApps.length} aplikasi
+                Geser atau gunakan tombol panah • {orderedApps.length} aplikasi resmi
               </span>
+            </div>
+          </div>
+        )}
+
+        {teacherLinks.length > 0 && (
+          <div className="max-w-5xl mx-auto mt-10 pt-8 border-t border-slate-200/80 space-y-4">
+            <div className="text-center space-y-1">
+              <h3 className="text-sm sm:text-base font-bold text-brand-night">
+                Tautan Website Guru (Eksternal / Pribadi)
+              </h3>
+              <p className="text-xs text-slate-600">
+                Dikelola mandiri oleh pendidik SMA Negeri 1 Gianyar di luar sistem resmi sekolah.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-2xl mx-auto">
+              {teacherLinks.map((site) => (
+                <a
+                  key={site.id}
+                  href={site.targetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group rounded-2xl border border-slate-200 bg-white hover:border-brand-blue/40 hover:shadow-sm p-3.5 flex items-center gap-3 transition-all"
+                >
+                  {site.imageUrl.startsWith('/images/') ? (
+                    <img
+                      src={site.imageUrl}
+                      alt={site.name}
+                      width={44}
+                      height={44}
+                      className="w-11 h-11 rounded-xl border border-slate-200 object-cover shrink-0 bg-white"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                      <Globe className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                      Situs Eksternal • Pribadi
+                    </span>
+                    <div className="text-sm font-bold text-brand-night group-hover:text-brand-blue-dark truncate">
+                      {site.name}
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-slate-500 group-hover:text-brand-blue-dark shrink-0" />
+                </a>
+              ))}
             </div>
           </div>
         )}

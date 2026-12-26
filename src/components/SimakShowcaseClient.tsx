@@ -108,10 +108,10 @@ const MOBILE_SCREENS: MobileScreenItem[] = [
     roleBadgeClass: 'bg-sky-50 text-brand-blue-dark border-sky-200',
     image: '/images/simak/mobile-login.webp',
     summary:
-      'Satu pintu masuk aman berbasis NIS, NIP, atau Email dengan identitas resmi SMA Negeri 1 Gianyar, slogan Widya Wahana Bhakti, serta proteksi penguncian perangkat (Device Lock / Biometrik).',
+      'Satu pintu masuk resmi bagi siswa, guru, dan orang tua dengan identitas SMA Negeri 1 Gianyar serta slogan Widya Wahana Bhakti.',
     highlights: [
-      'Deteksi peran otomatis (Admin, Guru, Siswa, Orang Tua)',
-      'Pengajuan lupa kata sandi terverifikasi langsung dari aplikasi',
+      'Deteksi peran otomatis (Guru, Siswa, Orang Tua)',
+      'Alur bantuan lupa kata sandi terverifikasi melalui pengelola sekolah',
       'Desain bersih dengan sentuhan identitas Aksara Bali sekolah',
     ],
   },
@@ -128,7 +128,7 @@ const MOBILE_SCREENS: MobileScreenItem[] = [
     highlights: [
       'Banner akses cepat manajemen program kerja untuk Pengurus OSIS / MPK',
       'Kartu Pelajar Digital siap pindai QR dengan identitas Aksara Bali',
-      'Tombol tengah Presensi Kamera GPS + Live Face Verification',
+      'Tombol tengah Presensi Harian berbasis lokasi area sekolah',
     ],
   },
   {
@@ -188,7 +188,7 @@ const MOBILE_SCREENS: MobileScreenItem[] = [
     roleBadgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     image: '/images/simak/mobile-guru.webp',
     summary:
-      'Ruang kerja utama pendidik di SIMAK Mobile v1.6: dilengkapi banner Pembina OSIS untuk Kelola Organisasi & Persetujuan Anggota, status presensi guru, Piket Gerbang, Scan Kartu Pelajar QR, Pembina Ekstrakurikuler, dan jadwal mengajar hari ini.',
+      'Ruang kerja utama pendidik di aplikasi mobile SIMAK: dilengkapi akses Pembina OSIS untuk koordinasi organisasi, status presensi guru, Piket Gerbang, pindai Kartu Pelajar, Pembina Ekstrakurikuler, dan jadwal mengajar hari ini.',
     highlights: [
       'Banner Pembina OSIS: Kelola Organisasi & Persetujuan Anggota OSIS/MPK',
       'Akses 1-klik Piket Gerbang, Scan Kartu QR, dan Pembina Ekstrakurikuler',
@@ -366,7 +366,7 @@ export default function SimakShowcaseClient() {
               Pratinjau Antarmuka Siswa, Guru &amp; Orang Tua
             </h2>
             <p className="text-sm sm:text-base text-slate-600">
-              Pilih peran portal di bawah ini untuk melihat tampilan asli SIMAK DOSMAN versi terbaru di perangkat Android dan iPhone. Klik layar ponsel atau gambar mana pun untuk memperbesar.
+              Pilih peran portal di bawah ini untuk melihat ilustrasi antarmuka aplikasi mobile SIMAK DOSMAN (data tampilan bersifat simulasi/ilustrasi). Klik layar ponsel untuk memperbesar.
             </p>
             <div className="ornament-divider-light justify-center pt-1">
               <span />

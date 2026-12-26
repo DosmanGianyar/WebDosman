@@ -28,11 +28,11 @@ const EXAM_SCREENS: ExamScreenItem[] = [
     badgeClass: 'bg-sky-50 text-brand-blue-dark border-sky-200',
     image: '/images/exam/mobile-login-qr.webp',
     summary:
-      'Siswa dapat masuk ke ruang ujian dengan sekali pindai Barcode pada Kartu Peserta Ujian yang dicetak dari Dashboard Pengawas atau melalui kredensial akun Moodle resmi.',
+      'Siswa dapat masuk ke ruang ujian dengan memindai Barcode pada Kartu Peserta Ujian atau menggunakan akun ujian resmi sekolah.',
     highlights: [
-      'Pemindai kamera QR Kartu Peserta instan tanpa salah ketik username',
-      'Dukungan login manual akun Moodle siswa sebagai opsi cadangan',
-      'Identitas resmi SMA Negeri 1 Gianyar & informasi versi rilis aplikasi',
+      'Pemindai kamera QR Kartu Peserta instan tanpa salah ketik nama pengguna',
+      'Dukungan login manual akun ujian siswa sebagai opsi cadangan',
+      'Identitas resmi SMA Negeri 1 Gianyar untuk memastikan aplikasi yang tepat',
     ],
   },
   {
@@ -42,7 +42,7 @@ const EXAM_SCREENS: ExamScreenItem[] = [
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     image: '/images/exam/mobile-beranda.webp',
     summary:
-      'Menampilkan identitas peserta, status penguncian layar aktif (Semat Layar / LockTask), antrean ujian tersimpan lokal yang siap dikirim, pencarian cepat, serta daftar mata pelajaran ujian.',
+      'Menampilkan identitas peserta, status fokus layar ujian, antrean jawaban yang menunggu pengiriman, pencarian cepat, serta daftar mata pelajaran ujian.',
     highlights: [
       'Indikator real-time status penguncian layar & riwayat pengerjaan kuis',
       'Peringatan Ujian Tersimpan Menunggu jika ada jawaban tertunda kirim',
@@ -65,16 +65,16 @@ const EXAM_SCREENS: ExamScreenItem[] = [
   },
   {
     id: 'ujian-katex',
-    title: 'Render Rumus Matematika KaTeX Offline Instan',
-    badge: 'KaTeX Offline',
+    title: 'Tampilan Rumus Matematika & Sains Jernih',
+    badge: 'Rumus Presisi',
     badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     image: '/images/exam/mobile-soal-katex.webp',
     summary:
-      'Bundel mesin penampil rumus matematika & sains KaTeX tertanam langsung di dalam aplikasi (offline), memastikan notasi integral, limit, matriks, pecahan, dan simbol kimia tampil tajam tanpa akses internet.',
+      'Penampil notasi matematika dan sains terintegrasi langsung di dalam aplikasi, memastikan simbol integral, limit, matriks, pecahan, dan persamaan kimia tampil tajam.',
     highlights: [
-      'Notasi LaTeX/KaTeX dirender murni di perangkat tanpa CDN eksternal',
+      'Notasi matematika dan sains dirender tajam langsung di perangkat',
       'Mendukung soal Matematika, Fisika, Kimia, & Ekonomi secara presisi',
-      'Tetap menampilkan nama siswa, kelas, & waktu tersisa secara jelas',
+      'Tetap menampilkan identitas peserta & waktu tersisa secara jelas',
     ],
   },
   {
@@ -84,11 +84,11 @@ const EXAM_SCREENS: ExamScreenItem[] = [
     badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
     image: '/images/exam/mobile-bukti-kirim.webp',
     summary:
-      'Setelah jawaban berhasil diterima server Moodle, aplikasi menerbitkan resi bukti digital resmi lengkap dengan nama siswa, kelas, jumlah soal terjawab, stempel waktu WITA, dan nomor tiket permanen di perangkat.',
+      'Setelah jawaban berhasil diterima server ujian sekolah, aplikasi menerbitkan resi bukti digital berisi ringkasan peserta, jumlah soal terjawab, stempel waktu WITA, dan nomor tiket.',
     highlights: [
-      'Konfirmasi verifikasi resmi server Moodle beserta ID tiket (#)',
-      'Salinan bukti tersimpan permanen di HP sebagai arsip siswa & pengawas',
-      'Auto-retry setiap 5 detik bila sinyal putus tepat di detik pengiriman',
+      'Konfirmasi resmi penerimaan jawaban dari server ujian sekolah',
+      'Salinan bukti tersimpan di perangkat sebagai arsip siswa & pengawas',
+      'Percobaan pengiriman ulang otomatis bila sinyal terganggu saat selesai',
     ],
   },
 ];
@@ -130,7 +130,7 @@ export default function ExamShowcaseClient() {
             Pratinjau Antarmuka Ujian di Ponsel Siswa
           </h2>
           <p className="text-sm sm:text-base text-slate-600">
-            Alur pengerjaan ujian dari login barcode kartu peserta hingga penerbitan resi bukti terkirim. Klik layar ponsel untuk memperbesar tampilan.
+            Ilustrasi alur pengerjaan ujian dari pemindaian kartu peserta hingga penerbitan resi bukti terkirim (menggunakan data simulasi). Klik layar ponsel untuk memperbesar tampilan.
           </p>
           <div className="ornament-divider-light justify-center pt-1">
             <span />

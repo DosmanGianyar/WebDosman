@@ -43,7 +43,8 @@ export {
 
 export const SESSION_COOKIE_NAME = 'dosman_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 hari
-const LAST_SEEN_TOUCH_MS = 15 * 60 * 1000; // 15 menit
+const SESSION_IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 jam tidak aktif otomatis keluar
+const LAST_SEEN_TOUCH_MS = 5 * 60 * 1000; // perbarui aktivitas tiap 5 menit
 const DEV_FALLBACK_SECRET = 'dosman-dev-only-session-secret-do-not-use-in-production-32bytes';
 
 let warnedDevSecret = false;
@@ -218,12 +219,22 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
       if (Number.isNaN(expMs) || expMs <= now.getTime()) {
         return null;
       }
+      const lastSeenMs = Date.parse(record.lastSeenAt || record.createdAt);
+      if (!Number.isNaN(lastSeenMs) && now.getTime() - lastSeenMs > SESSION_IDLE_TIMEOUT_MS) {
+        record.revokedAt = now.toISOString();
+        writeLocalStore(store);
+        return null;
+      }
       if (!safeHashEqual(expectedHash, record.tokenHash)) {
         return null;
       }
       const user = store.users.find((u) => u.id === record.userId);
       if (!user || user.isActive === false) {
         return null;
+      }
+      if (Number.isNaN(lastSeenMs) || now.getTime() - lastSeenMs > LAST_SEEN_TOUCH_MS) {
+        record.lastSeenAt = now.toISOString();
+        writeLocalStore(store);
       }
 
       return {
@@ -279,6 +290,16 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
     }
 
     if (!safeHashEqual(expectedHash, record.tokenHash)) {
+      return null;
+    }
+
+    if (now.getTime() - record.lastSeenAt.getTime() > SESSION_IDLE_TIMEOUT_MS) {
+      prisma.userSession
+        .update({
+          where: { id: record.id },
+          data: { revokedAt: now },
+        })
+        .catch(() => {});
       return null;
     }
 

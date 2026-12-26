@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { SiteSettingsMap } from '@/lib/data';
 import SchoolSocialLinks, { SCHOOL_MAPS_URL } from '@/components/SchoolSocialLinks';
+import FooterMapEmbed from '@/components/FooterMapEmbed';
 
 interface SiteFooterProps {
   settings: SiteSettingsMap;
@@ -200,15 +201,9 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
             <div className="w-8 h-0.5 rounded-full bg-gradient-to-r from-brand-gold-dark to-brand-blue mt-1.5 mb-4" />
           </div>
 
-          <div className="rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-white h-48 w-full">
-            <iframe
-              title="Lokasi SMA Negeri 1 Gianyar"
-              src="https://maps.google.com/maps?hl=id&q=SMA+Negeri+1+Gianyar,+Jl.+Ratna,+Tegal+Tugu,+Gianyar,+Bali&t=m&z=15&ie=UTF8&iwloc=&output=embed"
-              className="w-full h-full border-0"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
+          <FooterMapEmbed
+            address={settings.address || 'Jl. Ratna Tegal Tugu, Gianyar, Bali'}
+          />
 
           <a
             href={SCHOOL_MAPS_URL}
@@ -223,15 +218,30 @@ export default function SiteFooter({ settings }: SiteFooterProps) {
         </div>
       </div>
 
-      {/* Copyright Bar */}
-      <div className="relative bg-brand-night text-slate-300 border-t border-brand-gold/25 text-xs py-4">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 text-center sm:text-left">
+      {/* Copyright & Legal Bar */}
+      <div className="relative bg-brand-night text-slate-200 border-t border-brand-gold/25 text-xs py-4">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <p className="leading-relaxed">
             © {new Date().getFullYear()} SMA Negeri 1 Gianyar — Widya Wahana Bhakti.
           </p>
-          <p className="text-xs text-slate-300">
-            Dikelola oleh Tim IT SMA Negeri 1 Gianyar
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+            <Link
+              href="/kebijakan-privasi"
+              className="text-slate-200 hover:text-brand-gold-light underline-offset-2 hover:underline transition-colors"
+            >
+              Kebijakan Privasi
+            </Link>
+            <Link
+              href="/syarat-ketentuan"
+              className="text-slate-200 hover:text-brand-gold-light underline-offset-2 hover:underline transition-colors"
+            >
+              Syarat &amp; Ketentuan
+            </Link>
+            <span className="hidden sm:inline text-slate-400" aria-hidden="true">•</span>
+            <span className="text-slate-300">
+              Dikelola oleh Tim IT SMA Negeri 1 Gianyar
+            </span>
+          </div>
         </div>
       </div>
     </footer>

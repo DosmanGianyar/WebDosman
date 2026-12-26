@@ -179,6 +179,7 @@ export default function TracerStudyClient({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [cropPhotoSrc, setCropPhotoSrc] = useState<string | null>(null);
   const [showInDirectory, setShowInDirectory] = useState(true);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   const closeCropModal = () => {
     if (cropPhotoSrc && cropPhotoSrc.startsWith('blob:')) {
@@ -404,6 +405,7 @@ export default function TracerStudyClient({
       setSuggestion(item.suggestion || '');
       setPhotoUrl(item.photoUrl || '');
       setShowInDirectory(item.showInDirectory !== false);
+      setPrivacyAccepted(true);
       setStep(1);
     } catch {
       setFormError('Gagal menghubungi server saat mencari kode.');
@@ -476,6 +478,12 @@ export default function TracerStudyClient({
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateStep1() || !validateStep2()) return;
+    if (!editingRecordId && !privacyAccepted) {
+      setFormError(
+        'Mohon centang persetujuan pengolahan data sesuai Kebijakan Privasi sebelum mengirim.'
+      );
+      return;
+    }
     setSubmitting(true);
     setFormError('');
     setDuplicateConflict(null);
@@ -2090,6 +2098,37 @@ export default function TracerStudyClient({
                           </div>
                         </label>
 
+                        <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={privacyAccepted}
+                            onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                            required={!editingRecordId}
+                            className="mt-0.5 rounded border-slate-300 text-brand-blue"
+                          />
+                          <span className="text-xs sm:text-sm leading-relaxed text-slate-700">
+                            Saya menyetujui pengolahan data Tracer Study oleh SMA Negeri 1 Gianyar untuk keperluan pemetaan alumni dan akreditasi sekolah sesuai{' '}
+                            <a
+                              href="/kebijakan-privasi"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-bold text-brand-blue-dark underline underline-offset-2 hover:text-brand-night"
+                            >
+                              Kebijakan Privasi
+                            </a>{' '}
+                            dan{' '}
+                            <a
+                              href="/syarat-ketentuan"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-bold text-brand-blue-dark underline underline-offset-2 hover:text-brand-night"
+                            >
+                              Syarat &amp; Ketentuan
+                            </a>
+                            .
+                          </span>
+                        </label>
+
                         <div className="flex items-center justify-between gap-3 pt-2">
                           <button
                             type="button"
@@ -2100,7 +2139,7 @@ export default function TracerStudyClient({
                           </button>
                           <button
                             type="submit"
-                            disabled={submitting || uploadingPhoto}
+                            disabled={submitting || uploadingPhoto || (!editingRecordId && !privacyAccepted)}
                             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm px-6 py-3 shadow-sm transition disabled:opacity-60"
                           >
                             {submitting ? (
