@@ -34,6 +34,7 @@ import {
   FolderOpen,
   Images,
   Vote,
+  Lock,
 } from 'lucide-react';
 import type { AppShortcutDTO, GalleryDTO, SiteSettingsMap, StatSlide } from '@/lib/data';
 import { groupGalleriesIntoFolders, type GalleryFolder } from '@/lib/galleryFolders';
@@ -478,23 +479,30 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
   }, [canScroll, paused, isDragging, orderedApps.length]);
 
   const renderAppCard = (app: AppShortcutDTO) => {
-    const isExt = app.targetUrl.startsWith('http');
+    const isDisabledLink = !app.targetUrl || app.targetUrl.trim() === '#';
+    const isExt = !isDisabledLink && app.targetUrl.startsWith('http');
     const isSimak = app.name.toLowerCase().includes('simak');
     const hasCustomLogo = app.imageUrl.startsWith('/images/');
     const { Icon, category, description, iconBoxClass, badgeClass } = getAppVisual(app.name);
 
     const cardBody = (
       <div
-        className={`group h-full rounded-2xl border p-5 shadow-sm hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(1,146,220,0.12)] hover:border-brand-blue/40 transition-all duration-200 flex flex-col justify-between gap-4 ${
-          isSimak
-            ? 'border-brand-blue/35 ring-1 ring-brand-blue/10 bg-gradient-to-b from-white to-[#F5FAFF]'
-            : 'bg-white border-slate-200/90'
+        className={`group h-full rounded-2xl border p-5 shadow-sm transition-all duration-200 flex flex-col justify-between gap-4 ${
+          isDisabledLink
+            ? 'bg-slate-50/85 border-slate-200/90 opacity-95'
+            : isSimak
+            ? 'hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(1,146,220,0.12)] hover:border-brand-blue/40 border-brand-blue/35 ring-1 ring-brand-blue/10 bg-gradient-to-b from-white to-[#F5FAFF]'
+            : 'hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(1,146,220,0.12)] hover:border-brand-blue/40 bg-white border-slate-200/90'
         }`}
       >
         <div className="space-y-3.5">
           <div className="flex items-start justify-between gap-3">
             {hasCustomLogo ? (
-              <div className="w-14 h-14 rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden shrink-0 group-hover:scale-105 transition-transform duration-200">
+              <div
+                className={`w-14 h-14 rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden shrink-0 ${
+                  isDisabledLink ? '' : 'group-hover:scale-105 transition-transform duration-200'
+                }`}
+              >
                 <img
                   src={app.imageUrl}
                   alt={app.name}
@@ -518,7 +526,11 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
           </div>
 
           <div className="space-y-1">
-            <h3 className="font-bold text-[15px] text-brand-night group-hover:text-brand-blue-dark transition-colors leading-snug">
+            <h3
+              className={`font-bold text-[15px] text-brand-night leading-snug ${
+                isDisabledLink ? '' : 'group-hover:text-brand-blue-dark transition-colors'
+              }`}
+            >
               {app.name}
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
@@ -527,22 +539,37 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[13px] font-semibold text-brand-blue-dark group-hover:text-brand-night">
-          <span>
-            {isSimak || app.targetUrl.startsWith('/aplikasi/')
-              ? 'Detail & Fitur Aplikasi'
-              : isExt
-              ? 'Buka Layanan'
-              : 'Lihat Halaman'}
-          </span>
-          {isExt ? (
-            <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-          ) : (
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-          )}
-        </div>
+        {isDisabledLink ? (
+          <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[13px] font-semibold text-slate-600">
+            <span>Akses Internal Sekolah</span>
+            <Lock className="w-4 h-4 shrink-0" />
+          </div>
+        ) : (
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[13px] font-semibold text-brand-blue-dark group-hover:text-brand-night">
+            <span>
+              {isSimak || app.targetUrl.startsWith('/aplikasi/')
+                ? 'Detail & Fitur Aplikasi'
+                : isExt
+                ? 'Buka Layanan'
+                : 'Lihat Halaman'}
+            </span>
+            {isExt ? (
+              <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+            ) : (
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            )}
+          </div>
+        )}
       </div>
     );
+
+    if (isDisabledLink) {
+      return (
+        <div key={app.id} aria-disabled="true" className="block h-full select-none">
+          {cardBody}
+        </div>
+      );
+    }
 
     return isExt ? (
       <a
