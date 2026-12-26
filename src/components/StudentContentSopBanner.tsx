@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink, Newspaper, ShieldCheck, Trophy } from 'lucide-react';
+import { ExternalLink, Newspaper, PenLine, ShieldCheck, Trophy } from 'lucide-react';
 
 interface StudentContentSopBannerProps {
   compact?: boolean;
@@ -71,6 +71,32 @@ export default function StudentContentSopBanner({
                 Gunakan halaman ini untuk liputan kegiatan ekstrakurikuler, latihan, rapat/program kerja, kegiatan OSIS/MPK, serta dokumentasi foto. Isi tanggal kegiatan berlangsung (dari–sampai), maks. 10 foto per artikel, lalu kirim untuk persetujuan <strong>Pembina / Admin Guru</strong>.
               </p>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className={`rounded-lg border border-slate-200/90 bg-white/95 ${
+          compact ? 'p-2.5' : 'p-3.5'
+        }`}
+      >
+        <div className="flex items-start gap-2">
+          <PenLine className="w-4 h-4 text-[#015F91] shrink-0 mt-0.5" />
+          <div className="min-w-0 space-y-1">
+            <div className="text-xs font-extrabold text-[#06285a]">
+              Panduan Gaya Editorial Resmi
+            </div>
+            <ul className="text-[11px] leading-relaxed text-slate-700 list-disc pl-4 space-y-0.5">
+              <li>
+                <strong>Judul (Sentence case):</strong> huruf kapital di awal kalimat &amp; nama diri; hindari HURUF KAPITAL SEMUA (kecuali akronim resmi seperti OSIS, MPK, SPMB, PTN).
+              </li>
+              <li>
+                <strong>Sapaan &amp; Emoji:</strong> gunakan bahasa formal yang hangat; hindari emoji dan sapaan santai (mis. &ldquo;Haloo, Sobatt!!&rdquo;) pada judul, ringkasan, dan kategori.
+              </li>
+              <li>
+                <strong>Proofreading:</strong> baca ulang ejaan, penulisan nama &amp; gelar, serta istilah sebelum terbit.
+              </li>
+            </ul>
           </div>
         </div>
       </div>

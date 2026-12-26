@@ -186,7 +186,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               href={SCHOOL_MAPS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden md:inline-flex items-center gap-1.5 text-slate-300 hover:text-brand-gold-light transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors"
               title="Buka Lokasi di Google Maps"
             >
               <MapPin className="w-3.5 h-3.5 text-brand-gold shrink-0" />
@@ -250,7 +250,7 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
               <div className="font-display font-extrabold text-brand-night text-[15px] sm:text-base lg:text-[18px] xl:text-[20px] tracking-tight truncate group-hover:text-brand-blue transition-colors">
                 {settings.siteName || 'SMA Negeri 1 Gianyar'}
               </div>
-              <div className="text-[10px] sm:text-[11px] xl:text-[12px] font-bold text-brand-gold-dark tracking-[0.12em] sm:tracking-[0.15em] uppercase mt-0.5 truncate">
+              <div className="text-xs font-bold text-brand-gold-text tracking-[0.12em] sm:tracking-[0.15em] uppercase mt-0.5 truncate">
                 {settings.siteSubtitle || 'Widya Wahana Bhakti'}
               </div>
             </div>

@@ -36,6 +36,7 @@ module.exports = {
           gold: '#F5C404',
           'gold-light': '#FFE066',
           'gold-dark': '#C99A00',
+          'gold-text': '#8A6500',
           red: '#D9251D',
           ink: '#04121F',
           night: '#061A2E',

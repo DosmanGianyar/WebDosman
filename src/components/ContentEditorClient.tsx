@@ -164,6 +164,36 @@ function getStatusLabel(status: ContentStatus): string {
   return 'Draf';
 }
 
+const EDITORIAL_EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+const EDITORIAL_CASUAL_RE = /\bhal+o+\b.*\bsobat/i;
+const EDITORIAL_MULTI_BANG_RE = /!{2,}/;
+
+function getEditorialWarnings(rawText: string, options?: { checkAllCaps?: boolean }): string[] {
+  const text = rawText.trim();
+  if (!text) return [];
+  const warnings: string[] = [];
+  if (options?.checkAllCaps) {
+    const letters = text.match(/[A-Za-z]/g) || [];
+    const upper = text.match(/[A-Z]/g) || [];
+    if (letters.length >= 12 && upper.length / letters.length >= 0.7) {
+      warnings.push(
+        'Hindari huruf kapital semua pada judul; gunakan sentence case (kecuali akronim resmi seperti OSIS, MPK, SPMB, PTN).'
+      );
+    }
+  }
+  if (EDITORIAL_EMOJI_RE.test(text)) {
+    warnings.push(
+      'Sebaiknya tidak menggunakan emoji pada judul atau ringkasan situs resmi (gunakan di media sosial).'
+    );
+  }
+  if (EDITORIAL_CASUAL_RE.test(text) || EDITORIAL_MULTI_BANG_RE.test(text)) {
+    warnings.push(
+      'Gunakan sapaan formal dan hangat serta hindari tanda seru berlebih.'
+    );
+  }
+  return warnings;
+}
+
 export default function ContentEditorClient({
   adminName,
   adminRole,
@@ -666,7 +696,19 @@ export default function ContentEditorClient({
           </div>
         </section>
 
-        {adminRole === 'kontributor_siswa' && <StudentContentSopBanner />}
+        {adminRole === 'kontributor_siswa' ? (
+          <StudentContentSopBanner />
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-white/95 px-4 py-3 text-xs text-slate-700 shadow-2xs flex flex-wrap items-start gap-x-6 gap-y-1.5">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#06285a] shrink-0">
+              <FileText className="h-3.5 w-3.5 text-[#015F91]" />
+              <span>Panduan Gaya Editorial:</span>
+            </span>
+            <span className="leading-relaxed">
+              Gunakan <strong>sentence case</strong> pada judul (hindari huruf kapital semua kecuali akronim resmi), bahasa formal hangat tanpa emoji atau sapaan santai, serta cek ejaan/nama sebelum terbit.
+            </span>
+          </div>
+        )}
 
         {recoveryDraft && (
           <section className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -732,7 +774,27 @@ export default function ContentEditorClient({
                     }
                     className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base font-semibold text-[#061A2E] outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
                   />
-                  <div className="mt-1 text-right text-[11px] text-slate-400">{title.length}/180</div>
+                  <div className="mt-1 text-right text-[11px] text-slate-500">{title.length}/180</div>
+                  {(() => {
+                    const titleWarnings = getEditorialWarnings(title, { checkAllCaps: true });
+                    if (titleWarnings.length === 0) return null;
+                    return (
+                      <div
+                        role="status"
+                        className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1"
+                      >
+                        <div className="flex items-center gap-1.5 font-bold">
+                          <ShieldAlert className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                          <span>Saran gaya editorial (tidak memblokir penyimpanan):</span>
+                        </div>
+                        <ul className="list-disc pl-5 space-y-0.5 leading-relaxed">
+                          {titleWarnings.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -881,6 +943,26 @@ export default function ContentEditorClient({
                     className="w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm leading-relaxed outline-none focus:border-[#058fd3] focus:ring-4 focus:ring-sky-100"
                   />
                   <p className="mt-1 text-xs text-slate-500">Ringkasan tampil pada kartu berita dan bagian atas halaman artikel.</p>
+                  {(() => {
+                    const excerptWarnings = getEditorialWarnings(excerpt);
+                    if (excerptWarnings.length === 0) return null;
+                    return (
+                      <div
+                        role="status"
+                        className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1"
+                      >
+                        <div className="flex items-center gap-1.5 font-bold">
+                          <ShieldAlert className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                          <span>Saran gaya editorial ringkasan:</span>
+                        </div>
+                        <ul className="list-disc pl-5 space-y-0.5 leading-relaxed">
+                          {excerptWarnings.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

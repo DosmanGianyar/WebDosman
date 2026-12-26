@@ -90,7 +90,7 @@ export default function HeroBanner({ settings }: HeroBannerProps) {
           Widya Wahana Bhakti
         </p>
 
-        <p className="text-slate-600 font-medium text-[clamp(0.8rem,1.9vh,1rem)] [@media(max-height:560px)]:hidden animate-fade-up [animation-delay:520ms]">
+        <p className="text-slate-700 font-medium text-[clamp(0.85rem,1.9vh,1rem)] [@media(max-height:560px)]:hidden animate-fade-up [animation-delay:520ms]">
           {settings.heroTagline || 'Learn, Innovate and Build The Future'}
         </p>
 
@@ -113,7 +113,7 @@ export default function HeroBanner({ settings }: HeroBannerProps) {
       {/* Indikator Gulir */}
       <a
         href="#konten"
-        className="absolute bottom-[clamp(0.75rem,3vh,2rem)] left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-xs text-slate-500 hover:text-brand-blue transition-colors"
+        className="absolute bottom-[clamp(0.75rem,3vh,2rem)] left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-xs sm:text-sm font-medium text-slate-600 hover:text-brand-blue-dark transition-colors"
       >
         <span className="[@media(max-height:560px)]:hidden">Gulir untuk menjelajah</span>
         <ChevronDown className="w-5 h-5 animate-bounce" />

@@ -306,6 +306,7 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
   const [paused, setPaused] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [stopCount, setStopCount] = useState(Math.max(1, orderedApps.length - 2));
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const canScroll = orderedApps.length > 3;
 
   const getStepWidth = (el: HTMLDivElement) => {
@@ -331,32 +332,58 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
     return () => ro.disconnect();
   }, [canScroll, orderedApps.length]);
 
-  const scrollStep = (dir: 1 | -1) => {
+  const scrollStep = (dir: 1 | -1, announce = false) => {
     const el = trackRef.current;
     if (!el) return;
     const step = getStepWidth(el);
     const maxScroll = el.scrollWidth - el.clientWidth;
+    let nextIdx = activeSlide;
     if (dir === 1) {
       if (el.scrollLeft >= maxScroll - 8) {
+        nextIdx = 0;
         el.scrollTo({ left: 0, behavior: 'smooth' });
       } else {
+        nextIdx = Math.min(stopCount - 1, activeSlide + 1);
         el.scrollBy({ left: step, behavior: 'smooth' });
       }
     } else {
       if (el.scrollLeft <= 8) {
+        nextIdx = Math.max(0, stopCount - 1);
         el.scrollTo({ left: maxScroll, behavior: 'smooth' });
       } else {
+        nextIdx = Math.max(0, activeSlide - 1);
         el.scrollBy({ left: -step, behavior: 'smooth' });
       }
     }
+    setActiveSlide(nextIdx);
+    if (announce) {
+      setLiveAnnouncement(`Menampilkan posisi ${nextIdx + 1} dari ${stopCount}`);
+    }
   };
 
-  const scrollToSlide = (idx: number) => {
+  const scrollToSlide = (idx: number, announce = false) => {
     const el = trackRef.current;
     if (!el) return;
     const step = getStepWidth(el);
     const maxScroll = el.scrollWidth - el.clientWidth;
-    el.scrollTo({ left: Math.min(idx * step, maxScroll), behavior: 'smooth' });
+    const clampedIdx = Math.max(0, Math.min(stopCount - 1, idx));
+    el.scrollTo({ left: Math.min(clampedIdx * step, maxScroll), behavior: 'smooth' });
+    setActiveSlide(clampedIdx);
+    if (announce) {
+      setLiveAnnouncement(`Menampilkan posisi ${clampedIdx + 1} dari ${stopCount}`);
+    }
+  };
+
+  const handleTrackKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      scrollStep(1, true);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      scrollStep(-1, true);
+    }
   };
 
   const handleTrackScroll = () => {
@@ -461,23 +488,23 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
               </div>
             )}
             <span
-              className={`text-[10.5px] font-bold px-2.5 py-1 rounded-full border text-right leading-tight ${badgeClass}`}
+              className={`text-xs font-bold px-2.5 py-1 rounded-full border text-right leading-tight ${badgeClass}`}
             >
               {category}
             </span>
           </div>
 
           <div className="space-y-1">
-            <h3 className="font-bold text-[15px] text-brand-night group-hover:text-brand-blue transition-colors leading-snug">
+            <h3 className="font-bold text-[15px] text-brand-night group-hover:text-brand-blue-dark transition-colors leading-snug">
               {app.name}
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+            <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
               {description}
             </p>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-brand-blue-dark group-hover:text-brand-blue">
+        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[13px] font-semibold text-brand-blue-dark group-hover:text-brand-night">
           <span>
             {isSimak || app.targetUrl.startsWith('/aplikasi/')
               ? 'Detail & Fitur Aplikasi'
@@ -546,40 +573,47 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
           </div>
         ) : (
           <div
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Daftar Aplikasi Pendukung Pembelajaran"
             className="relative max-w-5xl mx-auto"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => {
               setPaused(false);
               endMouseDrag();
             }}
+            onFocusCapture={() => setPaused(true)}
+            onBlurCapture={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setPaused(false);
+              }
+            }}
             onTouchStart={() => setPaused(true)}
             onTouchEnd={() => setPaused(false)}
           >
-            <button
-              type="button"
-              onClick={() => scrollStep(-1)}
-              aria-label="Geser aplikasi sebelumnya"
-              className="hidden md:flex items-center justify-center absolute -left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-brand-night shadow-md hover:border-brand-blue hover:text-brand-blue transition-colors"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-
             <div
               ref={trackRef}
+              tabIndex={0}
+              role="group"
+              aria-label="Daftar kartu aplikasi"
+              onKeyDown={handleTrackKeyDown}
               onScroll={handleTrackScroll}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={endMouseDrag}
               onClickCapture={handleClickCapture}
-              className={`flex gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-0.5 select-none ${
+              className={`flex gap-5 overflow-x-auto overscroll-x-contain touch-manipulation [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-0.5 rounded-2xl select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue-dark ${
                 isDragging
                   ? 'cursor-grabbing scroll-auto snap-none'
                   : 'cursor-grab scroll-smooth snap-x snap-mandatory'
               }`}
             >
-              {orderedApps.map((app) => (
+              {orderedApps.map((app, idx) => (
                 <div
                   key={app.id}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${idx + 1} dari ${orderedApps.length}`}
                   className="snap-start shrink-0 w-full sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)] py-2"
                 >
                   {renderAppCard(app)}
@@ -587,51 +621,55 @@ export function AppsCarousel({ apps }: { apps: AppShortcutDTO[] }) {
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => scrollStep(1)}
-              aria-label="Geser aplikasi berikutnya"
-              className="hidden md:flex items-center justify-center absolute -right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-brand-night shadow-md hover:border-brand-blue hover:text-brand-blue transition-colors"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
+            <p className="sr-only" role="status" aria-live="polite">
+              {liveAnnouncement}
+            </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => scrollStep(-1)}
-                  aria-label="Sebelumnya"
-                  className="p-2 rounded-full bg-white border border-slate-200 text-brand-night hover:border-brand-blue hover:text-brand-blue transition-colors shadow-sm"
+                  onClick={() => scrollStep(-1, true)}
+                  aria-label="Aplikasi sebelumnya"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-white border border-slate-300 text-brand-night hover:border-brand-blue-dark hover:text-brand-blue-dark transition-colors shadow-sm touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue-dark"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
-                <div className="flex items-center gap-1.5">
-                  {Array.from({ length: stopCount }).map((_, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => scrollToSlide(idx)}
-                      aria-label={`Geser ke posisi ${idx + 1}`}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === activeSlide
-                          ? 'w-6 bg-brand-blue'
-                          : 'w-2 bg-slate-300 hover:bg-slate-400'
-                      }`}
-                    />
-                  ))}
+                <div role="group" aria-label="Pilih posisi aplikasi" className="flex items-center gap-0.5">
+                  {Array.from({ length: stopCount }).map((_, idx) => {
+                    const isActive = idx === activeSlide;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => scrollToSlide(idx, true)}
+                        aria-label={`Geser ke posisi ${idx + 1} dari ${stopCount}`}
+                        aria-current={isActive ? 'true' : undefined}
+                        className="min-w-[28px] min-h-[44px] px-1.5 inline-flex items-center justify-center rounded-full touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue-dark"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2.5 rounded-full transition-all ${
+                            isActive
+                              ? 'w-7 bg-brand-blue-dark'
+                              : 'w-2.5 bg-slate-400 hover:bg-slate-600'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
                 <button
                   type="button"
-                  onClick={() => scrollStep(1)}
-                  aria-label="Berikutnya"
-                  className="p-2 rounded-full bg-white border border-slate-200 text-brand-night hover:border-brand-blue hover:text-brand-blue transition-colors shadow-sm"
+                  onClick={() => scrollStep(1, true)}
+                  aria-label="Aplikasi berikutnya"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-white border border-slate-300 text-brand-night hover:border-brand-blue-dark hover:text-brand-blue-dark transition-colors shadow-sm touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue-dark"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
-              <span className="text-xs text-slate-500 font-medium">
-                Geser ke kiri / kanan • Menampilkan {orderedApps.length} aplikasi
+              <span className="text-xs text-slate-600 font-medium">
+                Geser atau gunakan tombol panah • {orderedApps.length} aplikasi
               </span>
             </div>
           </div>
@@ -760,6 +798,35 @@ export function GallerySection({
     },
   ];
 
+  const missingArchiveYearsLabel = useMemo(() => {
+    const numericYears = Array.from(new Set([currentYear, ...availableYears])).sort((a, b) => a - b);
+    if (numericYears.length < 2) return '';
+    const minY = numericYears[0];
+    const maxY = numericYears[numericYears.length - 1];
+    const present = new Set(availableYears);
+    const missing: number[] = [];
+    for (let y = minY; y <= maxY; y++) {
+      if (!present.has(y) && y !== currentYear) {
+        missing.push(y);
+      }
+    }
+    if (missing.length === 0) return '';
+    const ranges: string[] = [];
+    let start = missing[0];
+    let prev = missing[0];
+    for (let i = 1; i < missing.length; i++) {
+      if (missing[i] === prev + 1) {
+        prev = missing[i];
+      } else {
+        ranges.push(start === prev ? String(start) : `${start}–${prev}`);
+        start = missing[i];
+        prev = missing[i];
+      }
+    }
+    ranges.push(start === prev ? String(start) : `${start}–${prev}`);
+    return ranges.join(', ');
+  }, [availableYears, currentYear]);
+
   const yearFiltered = useMemo(
     () =>
       selectedYear === 'all'
@@ -857,8 +924,8 @@ export function GallerySection({
         {/* Heading + Link Arsip */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
           <div className="space-y-2.5">
-            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
-              <Camera className="w-3.5 h-3.5 text-brand-blue" />
+            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
+              <Camera className="w-3.5 h-3.5 text-brand-blue-dark" />
               <span>Galeri Kegiatan Siswa</span>
             </span>
             <h2 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
@@ -887,9 +954,9 @@ export function GallerySection({
         <div className="rounded-2xl bg-white/95 backdrop-blur-sm border border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] p-4 sm:p-5 space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">
-                <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
-                <span>Tahun Terbit:</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 mr-1">
+                <Calendar className="w-3.5 h-3.5 text-brand-gold-text" />
+                <span>Arsip Tahun Tersedia:</span>
               </span>
               {yearTabs.map((t) => {
                 const active = selectedYear === t.value;
@@ -906,8 +973,8 @@ export function GallerySection({
                   >
                     <span>{t.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
-                        active ? 'bg-white/20 text-white' : 'bg-white text-slate-500 border border-slate-200'
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                        active ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
                       }`}
                     >
                       {t.count}
@@ -917,7 +984,7 @@ export function GallerySection({
               })}
             </div>
 
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-600">
               Menampilkan {visibleFolders.length}
               {filteredFolders.length > visibleFolders.length
                 ? ` dari ${filteredFolders.length}`
@@ -926,11 +993,18 @@ export function GallerySection({
             </span>
           </div>
 
+          {missingArchiveYearsLabel && (
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Menampilkan tahun yang sudah memiliki dokumentasi tayang. Arsip foto tahun{' '}
+              <strong className="text-brand-night">{missingArchiveYearsLabel}</strong> belum tersedia di galeri digital.
+            </p>
+          )}
+
           {albumFolderCounts.length > 0 && (
             <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
               <label
                 htmlFor="gallery-album-filter"
-                className="text-xs font-semibold text-slate-500 shrink-0"
+                className="text-xs font-semibold text-slate-600 shrink-0"
               >
                 Ekskul / Kategori:
               </label>
@@ -1044,16 +1118,16 @@ export function GallerySection({
                       <div className="absolute inset-0 bg-gradient-to-t from-brand-night/70 via-transparent to-transparent opacity-85 group-hover:opacity-95 transition-opacity" />
 
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                        <span className="max-w-[66%] truncate px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[10.5px] font-bold text-brand-blue-dark border border-brand-blue/20 shadow-sm">
+                        <span className="max-w-[66%] truncate px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-xs font-bold text-brand-blue-dark border border-brand-blue/20 shadow-sm">
                           {folder.album}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-brand-night/75 backdrop-blur-sm text-[10.5px] font-bold text-brand-gold-light border border-white/15 shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-brand-night/80 backdrop-blur-sm text-xs font-bold text-brand-gold-light border border-white/15 shrink-0">
                           {folder.year}
                         </span>
                       </div>
 
                       <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-black/65 backdrop-blur-xs px-2.5 py-1 text-[10.5px] font-bold text-white border border-white/15">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-xs px-2.5 py-1 text-xs font-bold text-white border border-white/15">
                           <Images className="w-3 h-3 text-brand-gold-light" />
                           <span>{folder.photos.length} Foto</span>
                         </span>
@@ -1083,7 +1157,7 @@ export function GallerySection({
                       <h3 className="font-bold text-sm text-brand-night line-clamp-2 min-h-[2.5rem] leading-snug group-hover:text-brand-blue transition-colors">
                         {folder.title}
                       </h3>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                      <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5">
                         <span className="truncate pr-2">
                           {folder.postSlug ? 'Tertaut Artikel' : `Album ${folder.album}`}
                         </span>
@@ -1143,14 +1217,14 @@ export function GallerySection({
             <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-slate-100 flex items-start justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold text-brand-blue-dark bg-brand-blue/10 px-2.5 py-0.5 rounded-full">
+                  <span className="text-xs font-bold text-brand-blue-dark bg-brand-blue/10 px-2.5 py-0.5 rounded-full">
                     {activeFolder.album}
                   </span>
-                  <span className="text-[11px] font-bold text-brand-gold-dark">
+                  <span className="text-xs font-bold text-brand-gold-text">
                     Tahun {activeFolder.year}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                    <Images className="w-3 h-3 text-brand-blue" />
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
+                    <Images className="w-3 h-3 text-brand-blue-dark" />
                     <span>{activeFolder.photos.length} Foto</span>
                   </span>
                 </div>
@@ -1455,11 +1529,11 @@ export function MarsAudioPlayer({
           <div className="flex items-center gap-1.5 min-w-0">
             <Music className="w-3.5 h-3.5 text-brand-blue shrink-0" />
             <span className="text-xs font-bold text-brand-night truncate">{title}</span>
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-gold/15 text-brand-gold-dark border border-brand-gold/30 shrink-0">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-brand-gold-text border border-amber-300/80 shrink-0">
               Himne Resmi
             </span>
           </div>
-          <span className="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0">
+          <span className="text-xs font-semibold text-slate-600 tabular-nums shrink-0">
             {formatAudioTime(currentTime)} / {duration > 0 ? formatAudioTime(duration) : '--:--'}
           </span>
         </div>

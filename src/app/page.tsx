@@ -63,19 +63,19 @@ export default async function HomePage() {
                   <div className="text-sm sm:text-base font-extrabold text-brand-night leading-tight">
                     Berdiri 1963
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">60+ Tahun Mengabdi</div>
+                  <div className="text-xs text-slate-600 truncate">60+ Tahun Mengabdi</div>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 rounded-2xl bg-amber-50/60 border border-amber-200/70 px-3.5 py-2.5">
-                <div className="w-9 h-9 rounded-xl bg-brand-gold/20 text-brand-gold-dark flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-brand-gold/20 text-brand-gold-text flex items-center justify-center shrink-0">
                   <Award className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm sm:text-base font-extrabold text-brand-night leading-tight">
                     Akreditasi A
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">Unggul (BAN-S/M)</div>
+                  <div className="text-xs text-slate-600 truncate">Unggul (BAN-S/M)</div>
                 </div>
               </div>
 
@@ -90,7 +90,7 @@ export default async function HomePage() {
                   <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-brand-blue-dark leading-tight">
                     {schoolFacts.staffCount} Pendidik
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">Guru &amp; Pegawai</div>
+                  <div className="text-xs text-slate-600 truncate">Guru &amp; Pegawai</div>
                 </div>
               </Link>
 
@@ -105,7 +105,7 @@ export default async function HomePage() {
                   <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-brand-blue-dark leading-tight">
                     {schoolFacts.extraCount} Ekstra
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">Minat &amp; Bakat Aktif</div>
+                  <div className="text-xs text-slate-600 truncate">Minat &amp; Bakat Aktif</div>
                 </div>
               </Link>
 
@@ -113,14 +113,14 @@ export default async function HomePage() {
                 href="/berita?kategori=Prestasi"
                 className="group col-span-2 sm:col-span-1 flex items-center gap-3 rounded-2xl bg-slate-50/80 hover:bg-amber-50/70 border border-slate-200/70 hover:border-amber-300/60 px-3.5 py-2.5 transition-colors"
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-800 flex items-center justify-center shrink-0">
                   <Trophy className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-amber-800 leading-tight">
+                  <div className="text-sm sm:text-base font-extrabold text-brand-night group-hover:text-amber-900 leading-tight">
                     {schoolFacts.achievementCount}+ Prestasi
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">Terverifikasi SIMAK</div>
+                  <div className="text-xs text-slate-600 truncate">Terverifikasi SIMAK</div>
                 </div>
               </Link>
             </div>
@@ -136,8 +136,8 @@ export default async function HomePage() {
             <div className="max-w-7xl mx-auto px-4 space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-blue-dark">
-                    <Calendar className="w-3.5 h-3.5 text-brand-gold-dark" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-blue-dark">
+                    <Calendar className="w-3.5 h-3.5 text-brand-gold-text" />
                     <span>Kalender Kegiatan</span>
                   </span>
                   <h2 className="font-display text-xl sm:text-2xl font-extrabold text-brand-night mt-0.5">
@@ -164,7 +164,7 @@ export default async function HomePage() {
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
                         {agenda.category && (
-                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-brand-blue-dark bg-brand-blue/10 px-2 py-0.5 rounded-full">
+                          <span className="inline-block text-xs font-bold uppercase tracking-wider text-brand-blue-dark bg-brand-blue/10 px-2 py-0.5 rounded-full">
                             {agenda.category}
                           </span>
                         )}
@@ -172,8 +172,8 @@ export default async function HomePage() {
                           {agenda.title}
                         </h3>
                         {agenda.location && (
-                          <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
-                            <MapPin className="w-3 h-3 text-brand-gold-dark shrink-0" />
+                          <p className="text-xs text-slate-600 flex items-center gap-1 truncate">
+                            <MapPin className="w-3.5 h-3.5 text-brand-gold-text shrink-0" />
                             <span className="truncate">{agenda.location}</span>
                           </p>
                         )}
@@ -213,7 +213,7 @@ export default async function HomePage() {
           />
 
           <div className="max-w-4xl mx-auto px-4 text-center space-y-5">
-            <div className="inline-flex flex-wrap items-center justify-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 px-4 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.2em]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-[0.2em]">
               <span className="text-white/95">Visi SMA Negeri 1 Gianyar</span>
               <span className="w-1.5 h-1.5 rotate-45 bg-brand-gold shrink-0" aria-hidden="true" />
               <span className="text-brand-gold-light">Better · Bigger · Faster</span>
@@ -292,8 +292,8 @@ export default async function HomePage() {
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/95 border border-brand-gold/40 shadow-sm text-[11px] font-bold uppercase tracking-[0.16em] text-brand-night">
-                      <span className="w-1.5 h-1.5 rounded-full bg-brand-gold-dark" />
+                    <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/95 border border-brand-gold/40 shadow-sm text-xs font-bold uppercase tracking-[0.16em] text-brand-night">
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-gold-text" />
                       <span>Kepala Sekolah</span>
                     </span>
                   </div>
@@ -303,10 +303,10 @@ export default async function HomePage() {
                 <div className="relative lg:col-span-8 p-7 sm:p-10 lg:p-11 flex flex-col justify-between gap-6">
                   <div className="space-y-4">
                     <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-brand-gold/15 text-brand-gold-dark border border-brand-gold/30 shrink-0">
+                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-brand-gold-text border border-amber-300/70 shrink-0">
                         <Quote className="w-4 h-4" />
                       </span>
-                      <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-blue-dark">
+                      <span className="text-xs font-bold uppercase tracking-[0.2em] text-brand-blue-dark">
                         Sambutan Kepala Sekolah
                       </span>
                       <div className="hidden sm:block h-px flex-1 bg-gradient-to-r from-brand-gold/50 to-transparent" />
@@ -317,7 +317,7 @@ export default async function HomePage() {
                     </h2>
 
                     <div className="pl-4 sm:pl-5 border-l-2 border-brand-gold/75">
-                      <p className="text-slate-600 leading-[1.85] text-[15px] sm:text-base">
+                      <p className="text-slate-700 leading-[1.85] text-[15px] sm:text-base">
                         &ldquo;{cleanKepsekMessage}&rdquo;
                       </p>
                     </div>
@@ -329,11 +329,11 @@ export default async function HomePage() {
                         <p className="font-bold text-brand-night text-base sm:text-lg">
                           {settings.kepsekName || 'I Wayan Sudra Astra, S.Pd., M.Pd'}
                         </p>
-                        <p className="text-xs font-medium text-slate-500">
+                        <p className="text-xs sm:text-sm font-medium text-slate-600">
                           Kepala SMA Negeri 1 Gianyar
                         </p>
                       </div>
-                      <span className="inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full bg-brand-blue/10 border border-brand-blue/20 text-[11px] font-semibold text-brand-blue-dark">
+                      <span className="inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full bg-brand-blue/10 border border-brand-blue/20 text-xs font-semibold text-brand-blue-dark">
                         Widya Wahana Bhakti
                       </span>
                     </div>
@@ -365,14 +365,14 @@ export default async function HomePage() {
           <div className="relative max-w-7xl mx-auto px-4">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 sm:mb-12">
               <div className="space-y-2.5">
-                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-gold-dark bg-brand-gold/15 border border-brand-gold/35 px-3.5 py-1.5 rounded-full">
-                  <Trophy className="w-3.5 h-3.5 text-brand-gold-dark" />
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-text bg-amber-50 border border-amber-300/80 px-3.5 py-1.5 rounded-full">
+                  <Trophy className="w-3.5 h-3.5 text-brand-gold-text" />
                   <span>Prestasi · Unggul · Berdaya Saing</span>
                 </div>
                 <h2 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
                   Prestasi Siswa
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600 max-w-2xl">
+                <p className="text-sm sm:text-base text-slate-700 max-w-2xl">
                   Jejak kebanggaan dan capaian gemilang peserta didik SMA Negeri 1 Gianyar di bidang akademik maupun non-akademik.
                 </p>
                 <div className="flex items-center gap-2 pt-1" aria-hidden="true">
@@ -430,7 +430,7 @@ export default async function HomePage() {
                         }`}
                       >
                         {isCurated && (
-                          <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[10px] font-extrabold tracking-wide shadow-md">
+                          <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[11px] font-extrabold tracking-wide shadow-md">
                             <Award className="w-3 h-3 text-[#F59E0B] shrink-0" />
                             <span>Kurasi Puspresnas</span>
                           </span>
@@ -455,23 +455,23 @@ export default async function HomePage() {
                       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200/80 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0">
+                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-amber-300/80 px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0">
                               <Trophy className="w-3 h-3 shrink-0" />
                               <span>{post.category}</span>
                             </span>
-                            <span className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 text-right">
-                              <Calendar className="w-3 h-3 text-brand-gold-dark shrink-0" />
+                            <span className="text-xs text-slate-600 font-medium inline-flex items-center gap-1 text-right">
+                              <Calendar className="w-3 h-3 text-brand-gold-text shrink-0" />
                               <span>{formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}</span>
                             </span>
                           </div>
 
                           <Link href={`/berita/${post.slug}`} className="block">
-                            <h3 className="font-bold text-brand-night text-[15px] sm:text-base leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-brand-blue transition-colors">
+                            <h3 className="font-bold text-brand-night text-[15px] sm:text-base leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-brand-blue-dark transition-colors">
                               {post.title}
                             </h3>
                           </Link>
 
-                          <p className="text-xs sm:text-[13px] text-slate-600 line-clamp-2 leading-relaxed">
+                          <p className="text-sm text-slate-700 line-clamp-2 leading-relaxed">
                             {post.excerpt}
                           </p>
                         </div>
@@ -479,10 +479,10 @@ export default async function HomePage() {
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                           <Link
                             href={`/berita/${post.slug}`}
-                            className="inline-flex items-center justify-between w-full text-xs font-bold text-brand-night group-hover:text-brand-blue transition-colors"
+                            className="inline-flex items-center justify-between w-full text-[13px] sm:text-sm font-bold text-brand-night group-hover:text-brand-blue-dark transition-colors"
                           >
                             <span>Baca Selengkapnya</span>
-                            <span className="w-7 h-7 rounded-full bg-brand-gold/15 text-brand-gold-dark flex items-center justify-center group-hover:bg-brand-night group-hover:text-white transition-all">
+                            <span className="w-7 h-7 rounded-full bg-amber-100/80 text-brand-gold-text flex items-center justify-center group-hover:bg-brand-night group-hover:text-white transition-all">
                               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                             </span>
                           </Link>
@@ -522,14 +522,14 @@ export default async function HomePage() {
           <div className="relative max-w-7xl mx-auto px-4">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10 sm:mb-12">
               <div className="space-y-2.5">
-                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
-                  <Newspaper className="w-3.5 h-3.5 text-brand-blue" />
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-3.5 py-1.5 rounded-full">
+                  <Newspaper className="w-3.5 h-3.5 text-brand-blue-dark" />
                   <span>Update · Aktual · Jaya</span>
                 </div>
                 <h2 className="font-display text-2xl sm:text-4xl font-bold text-brand-night tracking-tight">
                   Dosman Ter-Update
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600 max-w-2xl">
+                <p className="text-sm sm:text-base text-slate-700 max-w-2xl">
                   Warta kegiatan terbaru, agenda sekolah, dan pengumuman resmi SMA Negeri 1 Gianyar.
                 </p>
                 <div className="flex items-center gap-2 pt-1" aria-hidden="true">
@@ -596,29 +596,29 @@ export default async function HomePage() {
                                 <span>{orgMeta.shortLabel}</span>
                               </span>
                             ) : (
-                              <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-2.5 py-0.5 rounded-full text-[11px] shrink-0">
+                              <span className="font-bold text-brand-blue-dark bg-brand-blue/10 border border-brand-blue/20 px-2.5 py-0.5 rounded-full text-xs shrink-0">
                                 {post.category}
                               </span>
                             )}
                             {orgMeta && post.category.toUpperCase() !== orgMeta.shortLabel && (
-                              <span className="font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full text-[10px] truncate">
+                              <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full text-xs truncate">
                                 {post.category}
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 text-right shrink-0">
-                            <Calendar className="w-3 h-3 text-brand-gold-dark shrink-0" />
+                          <span className="text-xs text-slate-600 font-medium inline-flex items-center gap-1 text-right shrink-0">
+                            <Calendar className="w-3 h-3 text-brand-gold-text shrink-0" />
                             <span>{formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}</span>
                           </span>
                         </div>
 
                         <Link href={`/berita/${post.slug}`} className="block">
-                          <h3 className="font-bold text-brand-night text-[15px] sm:text-base leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-brand-blue transition-colors">
+                          <h3 className="font-bold text-brand-night text-[15px] sm:text-base leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-brand-blue-dark transition-colors">
                             {post.title}
                           </h3>
                         </Link>
 
-                        <p className="text-xs sm:text-[13px] text-slate-600 line-clamp-2 leading-relaxed">
+                        <p className="text-sm text-slate-700 line-clamp-2 leading-relaxed">
                           {post.excerpt}
                         </p>
                       </div>
@@ -626,10 +626,10 @@ export default async function HomePage() {
                       <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                         <Link
                           href={`/berita/${post.slug}`}
-                          className="inline-flex items-center justify-between w-full text-xs font-bold text-brand-blue-dark group-hover:text-brand-blue transition-colors"
+                          className="inline-flex items-center justify-between w-full text-[13px] sm:text-sm font-bold text-brand-blue-dark group-hover:text-brand-night transition-colors"
                         >
                           <span>Baca Selengkapnya</span>
-                          <span className="w-7 h-7 rounded-full bg-brand-blue/10 text-brand-blue flex items-center justify-center group-hover:bg-brand-blue group-hover:text-white transition-all">
+                          <span className="w-7 h-7 rounded-full bg-brand-blue/10 text-brand-blue-dark flex items-center justify-center group-hover:bg-brand-blue-dark group-hover:text-white transition-all">
                             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                           </span>
                         </Link>
