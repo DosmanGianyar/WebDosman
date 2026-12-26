@@ -977,11 +977,15 @@ export default function ContentEditorClient({
                   <p className="text-xs text-slate-500">Pilih gambar yang jelas; gambar akan dikompresi menjadi WebP.</p>
                 </div>
               </div>
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                 {coverImage ? (
-                  <img src={coverImage} alt="Pratinjau gambar sampul" className="max-h-72 w-full object-cover" />
+                  <img
+                    src={coverImage}
+                    alt="Pratinjau gambar sampul"
+                    className="w-full h-full object-cover object-[50%_25%]"
+                  />
                 ) : (
-                  <div className="grid h-48 place-items-center text-sm text-slate-400">Belum ada gambar sampul</div>
+                  <div className="grid h-full w-full place-items-center text-sm text-slate-500">Belum ada gambar sampul</div>
                 )}
               </div>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -1007,7 +1011,7 @@ export default function ContentEditorClient({
                     }}
                   />
                 </label>
-                {canApprove && coverImage && (
+                {coverImage && (
                   <button
                     type="button"
                     disabled={uploading}
@@ -1019,7 +1023,9 @@ export default function ContentEditorClient({
                   </button>
                 )}
               </div>
-              <p className="mt-2 text-[11px] text-slate-500">Format gambar umum, maksimal 12 MB. Cover dapat diganti kapan saja.</p>
+              <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                Standar foto kartu: rasio <strong>4:3</strong> (disarankan lanskap min. 1200×900 px, maks. 12 MB). Gunakan <strong>Rotate &amp; Crop</strong> untuk mengatur titik fokus agar wajah/subjek utama tidak terpotong.
+              </p>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 space-y-4">
@@ -1313,7 +1319,7 @@ export default function ContentEditorClient({
         <ImageCropRotateModal
           imageSrc={coverImage}
           title="Rotate & Crop Gambar Sampul"
-          defaultAspect="16:9"
+          defaultAspect="4:3"
           onClose={() => setCropOpen(false)}
           onApply={async (editedFile) => {
             await uploadCover(editedFile);

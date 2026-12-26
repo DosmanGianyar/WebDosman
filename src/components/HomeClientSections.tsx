@@ -876,7 +876,7 @@ export function GallerySection({
     [filteredFolders, currentPage]
   );
   const visibleFolders =
-    mode === 'home' ? filteredFolders.slice(0, 8) : galleryPagination.pageItems;
+    mode === 'home' ? filteredFolders.slice(0, 4) : galleryPagination.pageItems;
   const folderPhotos = activeFolder?.photos ?? [];
   const safePhotoIdx =
     folderPhotos.length > 0 ? Math.min(activePhotoIdx, folderPhotos.length - 1) : 0;
@@ -1016,7 +1016,7 @@ export function GallerySection({
                   setActiveFolder(null);
                   setActivePhotoIdx(0);
                 }}
-                className="min-w-[220px] max-w-full sm:max-w-xs rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-night shadow-2xs focus:outline-none focus:border-brand-blue"
+                className="w-full sm:w-auto sm:min-w-[220px] max-w-full sm:max-w-xs rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-night shadow-2xs focus:outline-none focus:border-brand-blue"
               >
                 <option value="Semua">
                   Semua Ekskul / Kategori ({yearFilteredFolders.length} album)
@@ -1087,9 +1087,7 @@ export function GallerySection({
                     setActiveFolder(folder);
                     setActivePhotoIdx(0);
                   }}
-                  className={`group relative pt-3 text-left flex-col ${
-                    mode === 'home' && idx >= 3 ? 'hidden sm:flex' : 'flex'
-                  }`}
+                  className="group relative pt-3 text-left flex flex-col"
                 >
                   {/* Tab Folder Kiri Atas */}
                   <span
@@ -1188,8 +1186,8 @@ export function GallerySection({
           />
         )}
 
-        {mode === 'home' && filteredFolders.length > 3 && (
-          <div className={`text-center pt-2 ${filteredFolders.length > 8 ? '' : 'sm:hidden'}`}>
+        {mode === 'home' && filteredFolders.length > 4 && (
+          <div className="text-center pt-2">
             <Link
               href="/galeri"
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-brand-blue-dark via-brand-blue to-brand-blue-light text-white font-bold px-5 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm shadow-[0_10px_25px_rgba(1,146,220,0.28)] hover:scale-[1.02] transition"

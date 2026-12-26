@@ -100,7 +100,7 @@ export default function SchoolSocialLinks({
 
   if (variant === 'dark') {
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-0.5 sm:gap-1">
         {list.map((item) => (
           <a
             key={item.id}
@@ -109,7 +109,7 @@ export default function SchoolSocialLinks({
             rel="noopener noreferrer"
             title={item.label}
             aria-label={item.label}
-            className={`p-1.5 rounded-full transition-colors ${item.darkClass}`}
+            className={`p-1 sm:p-1.5 rounded-full transition-colors ${item.darkClass}`}
           >
             <SocialIcon id={item.id} className="w-3.5 h-3.5" />
           </a>

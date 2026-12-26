@@ -626,8 +626,8 @@ export async function getHomeData() {
   const [settings, nonAchievementPosts, achievementPosts, galleries, apps, schoolFacts] =
     await Promise.all([
       getSiteSettings(),
-      getPosts({ excludeCategory: 'Prestasi', limit: 8 }),
-      getPosts({ categoryContains: 'Prestasi', limit: 8 }),
+      getPosts({ excludeCategory: 'Prestasi', limit: 4 }),
+      getPosts({ categoryContains: 'Prestasi', limit: 4 }),
       getGalleries(),
       getAppShortcuts(),
       (async () => {
@@ -649,7 +649,7 @@ export async function getHomeData() {
       })(),
     ]);
   const posts =
-    nonAchievementPosts.length > 0 ? nonAchievementPosts : await getPosts({ limit: 8 });
+    nonAchievementPosts.length > 0 ? nonAchievementPosts : await getPosts({ limit: 4 });
 
   let stats: StatSlide[] = [];
   try {

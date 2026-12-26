@@ -34,6 +34,8 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
   const router = useRouter();
   const pathname = usePathname() || '/';
   const headerRef = useRef<HTMLElement>(null);
+  const utilityRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMobileSub, setOpenMobileSub] = useState<string | null>(null);
   const [openDesktopId, setOpenDesktopId] = useState<string | null>(null);
@@ -42,19 +44,35 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const el = headerRef.current;
-    if (!el) return;
-    const updateHeight = () => {
-      document.documentElement.style.setProperty('--site-header-h', `${el.offsetHeight}px`);
+    const headerEl = headerRef.current;
+    const utilityEl = utilityRef.current;
+    if (!headerEl) return;
+    const updateHeights = () => {
+      const navH = headerEl.offsetHeight;
+      const utilH = utilityEl?.offsetHeight || 0;
+      document.documentElement.style.setProperty('--site-header-h', `${navH}px`);
+      document.documentElement.style.setProperty('--site-header-initial-h', `${utilH + navH}px`);
     };
-    updateHeight();
-    const ro = new ResizeObserver(updateHeight);
-    ro.observe(el);
+    updateHeights();
+    const ro = new ResizeObserver(updateHeights);
+    ro.observe(headerEl);
+    if (utilityEl) ro.observe(utilityEl);
     return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const sentinel = sentinelRef.current;
+    if (sentinel && typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          setScrolled(!entry.isIntersecting);
+        },
+        { threshold: 0 }
+      );
+      observer.observe(sentinel);
+      return () => observer.disconnect();
+    }
+    const onScroll = () => setScrolled(window.scrollY > 36);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -132,129 +150,153 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
   const announcementHref = (settings.announcementUrl || '').trim();
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-40 w-full">
-      {/* Pita Pengumuman Cepat (Opsional ON/OFF dari Admin) */}
-      {showAnnouncement && (
-        <div className={`text-xs ${announcementStyle}`}>
-          <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-center gap-2 text-center">
-            <Megaphone className="w-3.5 h-3.5 shrink-0 opacity-90" />
-            <span className="font-semibold leading-snug">
-              {settings.announcementText}
-            </span>
-            {announcementHref &&
-              (isExternalUrl(announcementHref) ? (
-                <a
-                  href={announcementHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-0.5 underline underline-offset-2 font-bold shrink-0 hover:opacity-80"
-                >
-                  <span>Selengkapnya</span>
-                  <ArrowUpRight className="w-3 h-3" />
-                </a>
-              ) : (
-                <Link
-                  href={announcementHref}
-                  className="inline-flex items-center gap-0.5 underline underline-offset-2 font-bold shrink-0 hover:opacity-80"
-                >
-                  <span>Selengkapnya →</span>
-                </Link>
-              ))}
+    <>
+      {/* Blok Utilitas Non-Sticky: ikut tergulir hilang saat halaman digulir */}
+      <div ref={utilityRef} className="w-full">
+        {/* Pita Pengumuman Cepat (Opsional ON/OFF dari Admin) */}
+        {showAnnouncement && (
+          <div className={`text-xs ${announcementStyle}`}>
+            <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-center gap-2 text-center">
+              <Megaphone className="w-3.5 h-3.5 shrink-0 opacity-90" />
+              <span className="font-semibold leading-snug">
+                {settings.announcementText}
+              </span>
+              {announcementHref &&
+                (isExternalUrl(announcementHref) ? (
+                  <a
+                    href={announcementHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 underline underline-offset-2 font-bold shrink-0 hover:opacity-80"
+                  >
+                    <span>Selengkapnya</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <Link
+                    href={announcementHref}
+                    className="inline-flex items-center gap-0.5 underline underline-offset-2 font-bold shrink-0 hover:opacity-80"
+                  >
+                    <span>Selengkapnya →</span>
+                  </Link>
+                ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Topbar Brand Night */}
-      <div className="bg-brand-night text-white text-xs border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-x-4 sm:gap-x-5 min-w-0">
-            <a
-              href={`tel:${(settings.phone || '(0361) 943034').replace(/[^0-9+]/g, '')}`}
-              className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-200 hover:text-brand-gold-light transition-colors whitespace-nowrap"
-            >
-              <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-brand-gold shrink-0" />
-              <span>{settings.phone || '(0361) 943034'}</span>
-            </a>
-            <a
-              href={`mailto:${settings.email || 'sman1.gianyar1963@gmail.com'}`}
-              className="hidden sm:inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors truncate"
-            >
-              <Mail className="w-3.5 h-3.5 text-brand-gold shrink-0" />
-              <span>{settings.email || 'sman1.gianyar1963@gmail.com'}</span>
-            </a>
-            <a
-              href={SCHOOL_MAPS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden md:inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors"
-              title="Buka Lokasi di Google Maps"
-            >
-              <MapPin className="w-3.5 h-3.5 text-brand-gold shrink-0" />
-              <span>{settings.address || 'Jl. Ratna Tegal Tugu, Gianyar, Bali'}</span>
-            </a>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <form
-              onSubmit={handleSearch}
-              className="hidden sm:flex items-center bg-white/10 hover:bg-white/15 focus-within:bg-white/15 rounded-full px-3.5 py-1 border border-white/15 focus-within:border-brand-gold/70 focus-within:ring-2 focus-within:ring-brand-gold/20 transition-all"
-            >
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari berita..."
-                className="bg-transparent text-white placeholder-slate-300 text-xs focus:outline-none w-32 lg:w-44"
-              />
-              <button
-                type="submit"
-                aria-label="Cari"
-                className="text-slate-200 hover:text-brand-gold transition-colors"
+        {/* Topbar Brand Night */}
+        <div className="bg-brand-night text-white text-xs border-b border-white/10">
+          <div className="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-x-2 sm:gap-x-5 min-w-0">
+              <a
+                href={`tel:${(settings.phone || '(0361) 943034').replace(/[^0-9+]/g, '')}`}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-200 hover:text-brand-gold-light transition-colors whitespace-nowrap"
               >
-                <Search className="w-3.5 h-3.5" />
-              </button>
-            </form>
+                <Phone className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+                <span>{settings.phone || '(0361) 943034'}</span>
+              </a>
+              <a
+                href={`mailto:${settings.email || 'sman1.gianyar1963@gmail.com'}`}
+                className="hidden sm:inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors truncate"
+              >
+                <Mail className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+                <span>{settings.email || 'sman1.gianyar1963@gmail.com'}</span>
+              </a>
+              <a
+                href={SCHOOL_MAPS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden md:inline-flex items-center gap-1.5 text-slate-200 hover:text-brand-gold-light transition-colors"
+                title="Buka Lokasi di Google Maps"
+              >
+                <MapPin className="w-3.5 h-3.5 text-brand-gold shrink-0" />
+                <span>{settings.address || 'Jl. Ratna Tegal Tugu, Gianyar, Bali'}</span>
+              </a>
+            </div>
 
-            <SchoolSocialLinks variant="dark" includeMaps={false} />
-            <Link
-              href="/login"
-              title="Portal Pengelola & Kontributor"
-              className="inline-flex items-center gap-1 rounded-full bg-brand-gold/15 text-brand-gold-light border border-brand-gold/30 hover:bg-brand-gold hover:text-brand-ink px-2 sm:px-3 py-1 text-[11px] font-semibold transition-all shrink-0"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Portal</span>
-            </Link>
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <form
+                onSubmit={handleSearch}
+                className="hidden sm:flex items-center bg-white/10 hover:bg-white/15 focus-within:bg-white/15 rounded-full px-3.5 py-1 border border-white/15 focus-within:border-brand-gold/70 focus-within:ring-2 focus-within:ring-brand-gold/20 transition-all"
+              >
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari berita..."
+                  className="bg-transparent text-white placeholder-slate-300 text-xs focus:outline-none w-32 lg:w-44"
+                />
+                <button
+                  type="submit"
+                  aria-label="Cari"
+                  className="text-slate-200 hover:text-brand-gold transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              </form>
+
+              <SchoolSocialLinks variant="dark" includeMaps={false} />
+              <Link
+                href="/login"
+                title="Portal Pengelola & Kontributor"
+                className="inline-flex items-center gap-1 rounded-full bg-brand-gold/15 text-brand-gold-light border border-brand-gold/30 hover:bg-brand-gold hover:text-brand-ink px-2 sm:px-3 py-1 text-xs font-semibold transition-all shrink-0"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Portal</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Main Glass Navbar */}
-      <nav
-        className={`transition-all duration-200 border-b ${
-          scrolled
-            ? 'bg-white/90 backdrop-blur-xl border-brand-blue/15 shadow-[0_8px_30px_rgba(6,26,46,0.08)]'
-            : 'bg-white/95 backdrop-blur-md border-slate-200/80 shadow-sm'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-16 sm:h-[78px] flex items-center justify-between gap-3 sm:gap-4">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
-            <img
-              src={logoSrc}
-              alt="Logo SMA Negeri 1 Gianyar"
-              width={52}
-              height={52}
-              className="h-10 w-10 sm:h-12 sm:w-12 xl:h-[52px] xl:w-[52px] shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(1,95,145,0.14)] group-hover:scale-105 transition-transform duration-200"
-            />
-            <div className="min-w-0 leading-tight">
-              <div className="font-display font-extrabold text-brand-night text-[15px] sm:text-base lg:text-[18px] xl:text-[20px] tracking-tight truncate group-hover:text-brand-blue transition-colors">
-                {settings.siteName || 'SMA Negeri 1 Gianyar'}
+      {/* Sentinel untuk deteksi stuck header */}
+      <div ref={sentinelRef} aria-hidden="true" className="h-px w-full -mb-px pointer-events-none" />
+
+      {/* Main Glass Navbar (Satu-satunya baris yang sticky) */}
+      <header ref={headerRef} className="sticky top-0 z-40 w-full">
+        <nav
+          aria-label="Navigasi utama"
+          className={`transition-all duration-200 border-b ${
+            scrolled
+              ? 'bg-white/95 backdrop-blur-xl border-brand-blue/15 shadow-[0_8px_28px_rgba(6,26,46,0.10)]'
+              : 'bg-white/95 backdrop-blur-md border-slate-200/80 shadow-sm'
+          }`}
+        >
+          <div
+            className={`max-w-7xl mx-auto px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 transition-all duration-200 ${
+              scrolled ? 'h-14 sm:h-[62px]' : 'h-16 sm:h-[76px]'
+            }`}
+          >
+            {/* Logo */}
+            <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
+              <img
+                src={logoSrc}
+                alt="Logo SMA Negeri 1 Gianyar"
+                width={52}
+                height={52}
+                className={`shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(1,95,145,0.14)] group-hover:scale-105 transition-all duration-200 ${
+                  scrolled ? 'h-9 w-9 sm:h-10 sm:w-10' : 'h-10 w-10 sm:h-12 sm:w-12'
+                }`}
+              />
+              <div className="min-w-0 leading-tight">
+                <div
+                  className={`font-display font-extrabold text-brand-night tracking-tight truncate group-hover:text-brand-blue transition-all ${
+                    scrolled
+                      ? 'text-[14px] sm:text-[15px] lg:text-[16px] xl:text-[18px]'
+                      : 'text-[15px] sm:text-base lg:text-[18px] xl:text-[20px]'
+                  }`}
+                >
+                  {settings.siteName || 'SMA Negeri 1 Gianyar'}
+                </div>
+                <div
+                  className={`text-xs font-bold text-brand-gold-text tracking-[0.12em] sm:tracking-[0.15em] uppercase truncate transition-all ${
+                    scrolled ? 'mt-0 hidden sm:block' : 'mt-0.5'
+                  }`}
+                >
+                  {settings.siteSubtitle || 'Widya Wahana Bhakti'}
+                </div>
               </div>
-              <div className="text-xs font-bold text-brand-gold-text tracking-[0.12em] sm:tracking-[0.15em] uppercase mt-0.5 truncate">
-                {settings.siteSubtitle || 'Widya Wahana Bhakti'}
-              </div>
-            </div>
-          </Link>
+            </Link>
 
           {/* Desktop Nav */}
           <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
@@ -521,7 +563,8 @@ export default function SiteHeader({ settings, menus }: SiteHeaderProps) {
             </div>
           </div>
         )}
-      </nav>
-    </header>
+        </nav>
+      </header>
+    </>
   );
 }

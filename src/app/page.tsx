@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, ArrowRight, Newspaper, Quote, Trophy, Award, Users, Sparkles, MapPin } from 'lucide-react';
+import { Calendar, ArrowRight, ArrowUpRight, Newspaper, Quote, Trophy, Award, Users, Sparkles, MapPin, Megaphone } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import HeroBanner from '@/components/HeroBanner';
@@ -38,17 +38,139 @@ export default async function HomePage() {
       ? '/audio/mars-sman1-gianyar.mp3'
       : settings.kepsekAudio;
 
+  const showAnnouncementHighlight =
+    settings.announcementActive === '1' && Boolean(settings.announcementText?.trim());
+  const announcementUrl = (settings.announcementUrl || '').trim();
+  const isAnnouncementExternal = /^https?:\/\//i.test(announcementUrl);
+  const announcementTone = settings.announcementTone || 'gold';
+  const announcementSectionClass =
+    announcementTone === 'blue'
+      ? 'bg-sky-50 border-b border-sky-200/90 text-brand-night'
+      : announcementTone === 'emerald'
+        ? 'bg-emerald-50 border-b border-emerald-200/90 text-brand-night'
+        : 'bg-amber-50/90 border-b border-amber-200/90 text-brand-night';
+  const announcementBadgeClass =
+    announcementTone === 'blue'
+      ? 'bg-brand-blue-dark text-white'
+      : announcementTone === 'emerald'
+        ? 'bg-emerald-800 text-white'
+        : 'bg-brand-night text-brand-gold-light';
+  const announcementBtnClass =
+    announcementTone === 'blue'
+      ? 'bg-brand-blue-dark hover:bg-brand-night text-white'
+      : announcementTone === 'emerald'
+        ? 'bg-emerald-800 hover:bg-emerald-900 text-white'
+        : 'bg-brand-night hover:bg-brand-blue-dark text-white';
+
   return (
     <div className="min-h-screen flex flex-col bg-white overflow-x-clip">
       {/* Section 1: Topbar + Navbar */}
       <SiteHeader settings={settings} menus={menus} />
 
       <main className="flex-1">
-        {/* Section 2: Hero Banner Utama Full-Viewport (CSS Murni) */}
+        {/* 1. Hero — identitas dan sambutan visual sekolah */}
         <HeroBanner settings={settings} />
         <div id="konten" style={{ scrollMarginTop: 'var(--site-header-h)' }} />
 
-        {/* Pita Fakta Singkat Sekolah (Otomatis dari Database) */}
+        {/* 2. Sorotan Pengumuman / SPMB (hanya tampil bila diaktifkan di Admin) */}
+        {showAnnouncementHighlight && (
+          <section aria-label="Pengumuman Resmi" className={announcementSectionClass}>
+            <div className="max-w-7xl mx-auto px-4 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-5">
+              <div className="flex items-start gap-3 min-w-0">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider shrink-0 mt-0.5 ${announcementBadgeClass}`}
+                >
+                  <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>Pengumuman</span>
+                </span>
+                <p className="text-sm sm:text-[15px] font-semibold leading-snug text-brand-night">
+                  {settings.announcementText}
+                </p>
+              </div>
+              {announcementUrl &&
+                (isAnnouncementExternal ? (
+                  <a
+                    href={announcementUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex items-center justify-center gap-1.5 self-start sm:self-center rounded-full px-4 py-2 text-xs sm:text-sm font-bold shrink-0 transition-colors ${announcementBtnClass}`}
+                  >
+                    <span>Selengkapnya</span>
+                    <ArrowUpRight className="w-4 h-4 shrink-0" />
+                  </a>
+                ) : (
+                  <Link
+                    href={announcementUrl}
+                    className={`inline-flex items-center justify-center gap-1.5 self-start sm:self-center rounded-full px-4 py-2 text-xs sm:text-sm font-bold shrink-0 transition-colors ${announcementBtnClass}`}
+                  >
+                    <span>Selengkapnya</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </Link>
+                ))}
+            </div>
+          </section>
+        )}
+
+        {/* Agenda Kegiatan Mendatang (hanya tampil bila ada agenda mendatang) */}
+        {upcomingAgendas.length > 0 && (
+          <section
+            aria-label="Agenda Kegiatan Sekolah"
+            className="bg-[#F8FBFF] border-b border-slate-200/75 py-8 sm:py-10"
+          >
+            <div className="max-w-7xl mx-auto px-4 space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-blue-dark">
+                    <Calendar className="w-3.5 h-3.5 text-brand-gold-text" />
+                    <span>Kalender Kegiatan</span>
+                  </span>
+                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-brand-night mt-0.5">
+                    Agenda Terdekat SMA Negeri 1 Gianyar
+                  </h2>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {upcomingAgendas.map((agenda, idx) => {
+                  const badge = formatAgendaDateBadge(agenda.date);
+                  return (
+                    <div
+                      key={agenda.id}
+                      className={`rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs items-start gap-3.5 ${
+                        idx >= 3 ? 'hidden sm:flex' : 'flex'
+                      }`}
+                    >
+                      <div className="w-12 rounded-xl bg-gradient-to-b from-brand-blue-dark to-brand-night text-white text-center py-1.5 shrink-0 shadow-xs">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-brand-gold-light">
+                          {badge.month}
+                        </div>
+                        <div className="text-lg font-extrabold leading-tight">{badge.day}</div>
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        {agenda.category && (
+                          <span className="inline-block text-xs font-bold uppercase tracking-wider text-brand-blue-dark bg-brand-blue/10 px-2 py-0.5 rounded-full">
+                            {agenda.category}
+                          </span>
+                        )}
+                        <h3 className="text-sm font-bold text-brand-night leading-snug line-clamp-2">
+                          {agenda.title}
+                        </h3>
+                        {agenda.location && (
+                          <p className="text-xs text-slate-600 flex items-center gap-1 truncate">
+                            <MapPin className="w-3.5 h-3.5 text-brand-gold-text shrink-0" />
+                            <span className="truncate">{agenda.location}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 3. Identitas Sekolah — Pita Fakta Singkat, Visi, dan Sambutan Kepala Sekolah */}
         <section
           aria-label="Fakta Singkat Sekolah"
           className="relative bg-white border-b border-slate-200/80"
@@ -127,69 +249,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Agenda Kegiatan Mendatang (Hanya tampil jika ada agenda mendatang) */}
-        {upcomingAgendas.length > 0 && (
-          <section
-            aria-label="Agenda Kegiatan Sekolah"
-            className="bg-[#F8FBFF] border-b border-slate-200/75 py-8 sm:py-10"
-          >
-            <div className="max-w-7xl mx-auto px-4 space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-blue-dark">
-                    <Calendar className="w-3.5 h-3.5 text-brand-gold-text" />
-                    <span>Kalender Kegiatan</span>
-                  </span>
-                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-brand-night mt-0.5">
-                    Agenda Terdekat SMA Negeri 1 Gianyar
-                  </h2>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {upcomingAgendas.map((agenda, idx) => {
-                  const badge = formatAgendaDateBadge(agenda.date);
-                  return (
-                    <div
-                      key={agenda.id}
-                      className={`rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs items-start gap-3.5 ${
-                        idx >= 3 ? 'hidden sm:flex' : 'flex'
-                      }`}
-                    >
-                      <div className="w-12 rounded-xl bg-gradient-to-b from-brand-blue-dark to-brand-night text-white text-center py-1.5 shrink-0 shadow-xs">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-brand-gold-light">
-                          {badge.month}
-                        </div>
-                        <div className="text-lg font-extrabold leading-tight">{badge.day}</div>
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        {agenda.category && (
-                          <span className="inline-block text-xs font-bold uppercase tracking-wider text-brand-blue-dark bg-brand-blue/10 px-2 py-0.5 rounded-full">
-                            {agenda.category}
-                          </span>
-                        )}
-                        <h3 className="text-sm font-bold text-brand-night leading-snug line-clamp-2">
-                          {agenda.title}
-                        </h3>
-                        {agenda.location && (
-                          <p className="text-xs text-slate-600 flex items-center gap-1 truncate">
-                            <MapPin className="w-3.5 h-3.5 text-brand-gold-text shrink-0" />
-                            <span className="truncate">{agenda.location}</span>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* Section 3: Aplikasi Pendukung Pembelajaran (12 Slides) */}
-        <AppsCarousel apps={apps} />
-
-        {/* Section 4 & 5: Visi Sekolah (Plakat Royal Navy & Gold) */}
+        {/* Visi Sekolah (Plakat Royal Navy & Gold) */}
         <section className="relative isolate overflow-hidden py-14 sm:py-16 bg-gradient-to-br from-brand-night via-brand-deep to-brand-blue-dark text-white">
           <div
             aria-hidden="true"
@@ -280,7 +340,7 @@ export default async function HomePage() {
                         className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-brand-gold-dark rounded-br-md"
                       />
 
-                      <div className="w-56 sm:w-60 aspect-[4/5] rounded-xl overflow-hidden bg-slate-100">
+                      <div className="w-48 sm:w-60 max-w-full aspect-[4/5] rounded-xl overflow-hidden bg-slate-100">
                         <img
                           src={
                             settings.kepsekPhoto ||
@@ -398,16 +458,14 @@ export default async function HomePage() {
             ) : (
               <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-                {achievementPosts.slice(0, 8).map((post, idx) => {
+                {achievementPosts.slice(0, 4).map((post) => {
                   const coverSrc =
                     post.coverImage || DEFAULT_POST_COVER_IMAGE;
                   const isCurated = Boolean(post.isCurated);
                   return (
                     <article
                       key={post.id}
-                      className={`group rounded-2xl border transition-all duration-300 overflow-hidden flex-col hover:-translate-y-1.5 ${
-                        idx >= 3 ? 'hidden sm:flex' : 'flex'
-                      } ${
+                      className={`group rounded-2xl border transition-all duration-300 overflow-hidden flex flex-col hover:-translate-y-1.5 ${
                         isCurated
                           ? 'bg-gradient-to-b from-[#FFFDF5] via-white to-white border-amber-300/95 ring-1 ring-amber-200/70 shadow-[0_14px_36px_-12px_rgba(212,175,55,0.28)] hover:shadow-[0_24px_48px_-12px_rgba(212,175,55,0.38)] hover:border-amber-400'
                           : 'bg-white border-slate-200/85 shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:shadow-[0_22px_44px_-12px_rgba(212,175,55,0.22)] hover:border-brand-gold/60'
@@ -423,11 +481,7 @@ export default async function HomePage() {
                       />
                       <Link
                         href={`/berita/${post.slug}`}
-                        className={`relative h-56 sm:h-60 w-full overflow-hidden border-b p-3 flex items-center justify-center ${
-                          isCurated
-                            ? 'bg-gradient-to-br from-[#FFF6D6] via-[#FFFDF5] to-[#EEF5FF] border-amber-200/70'
-                            : 'bg-gradient-to-br from-[#FFF9EB] via-[#F6FAFF] to-[#EDF5FF] border-slate-100'
-                        }`}
+                        className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-100 block"
                       >
                         {isCurated && (
                           <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[11px] font-extrabold tracking-wide shadow-md">
@@ -437,24 +491,15 @@ export default async function HomePage() {
                         )}
                         <img
                           src={coverSrc}
-                          alt=""
-                          aria-hidden="true"
-                          className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-25 pointer-events-none select-none"
-                        />
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.7)_0%,rgba(253,248,236,0.45)_100%)] pointer-events-none"
-                        />
-                        <img
-                          src={coverSrc}
                           alt={post.title}
-                          className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-lg shadow-[0_8px_22px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
+                          loading="lazy"
+                          className="w-full h-full object-cover object-[50%_25%] group-hover:scale-105 transition-transform duration-500"
                         />
                       </Link>
 
                       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
                         <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                             <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-amber-300/80 px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0">
                               <Trophy className="w-3 h-3 shrink-0" />
                               <span>{post.category}</span>
@@ -492,7 +537,7 @@ export default async function HomePage() {
                   );
                 })}
               </div>
-              {achievementPosts.length > 3 && (
+              {achievementPosts.length > 0 && (
                 <div className="mt-6 text-center sm:hidden">
                   <Link
                     href="/berita?kategori=Prestasi"
@@ -549,16 +594,14 @@ export default async function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
-              {posts.slice(0, 8).map((post, idx) => {
+              {posts.slice(0, 4).map((post) => {
                 const coverSrc =
                   post.coverImage || DEFAULT_POST_COVER_IMAGE;
                 const orgMeta = getPostOrgBadgeMeta(post);
                 return (
                   <article
                     key={post.id}
-                    className={`group bg-white rounded-2xl border shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] transition-all duration-300 overflow-hidden flex-col ${
-                      idx >= 3 ? 'hidden sm:flex' : 'flex'
-                    } ${
+                    className={`group bg-white rounded-2xl border shadow-[0_12px_32px_-12px_rgba(6,26,46,0.08)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-12px_rgba(1,146,220,0.18)] transition-all duration-300 overflow-hidden flex flex-col ${
                       orgMeta ? orgMeta.cardBorderClass : 'border-slate-200/85 hover:border-brand-blue/40'
                     }`}
                   >
@@ -567,28 +610,19 @@ export default async function HomePage() {
                     )}
                     <Link
                       href={`/berita/${post.slug}`}
-                      className="relative h-56 sm:h-60 w-full overflow-hidden bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-b border-slate-100 p-3 flex items-center justify-center"
+                      className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-100 block"
                     >
                       <img
                         src={coverSrc}
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
-                      />
-                      <img
-                        src={coverSrc}
                         alt={post.title}
-                        className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-lg shadow-[0_8px_22px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
+                        loading="lazy"
+                        className="w-full h-full object-cover object-[50%_25%] group-hover:scale-105 transition-transform duration-500"
                       />
                     </Link>
 
                     <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
                       <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             {orgMeta ? (
                               <span className={orgMeta.badgeClass}>
@@ -639,7 +673,7 @@ export default async function HomePage() {
                 );
               })}
             </div>
-            {posts.length > 3 && (
+            {posts.length > 0 && (
               <div className="mt-6 text-center sm:hidden">
                 <Link
                   href="/berita"
@@ -653,7 +687,10 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Section 9-13: Galeri TGM & SISPALA */}
+        {/* 5. Aplikasi Pendukung Pembelajaran */}
+        <AppsCarousel apps={apps} />
+
+        {/* 6. Galeri Kegiatan Siswa */}
         <GallerySection galleries={galleries} />
       </main>
 

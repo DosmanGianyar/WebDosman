@@ -190,37 +190,24 @@ export default async function BeritaListPage({
                   ) : null}
                   <Link
                     href={`/berita/${post.slug}`}
-                    className={`relative h-64 sm:h-72 w-full overflow-hidden border-b p-3 flex items-center justify-center ${
-                      isCurated
-                        ? 'bg-gradient-to-br from-[#FFF6D6] via-[#FFFDF5] to-[#EEF5FF] border-amber-200/70'
-                        : 'bg-gradient-to-br from-[#EAF4FF] via-[#F5FAFF] to-[#FFFDF5] border-slate-100'
-                    }`}
+                    className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-100 block"
                   >
                     {isCurated && (
-                      <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[10px] font-extrabold tracking-wide shadow-md">
+                      <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1F3A] to-[#132F55] text-[#FEF3C7] border border-[#D4AF37]/80 px-2.5 py-1 text-[11px] font-extrabold tracking-wide shadow-md">
                         <Award className="w-3 h-3 text-[#F59E0B] shrink-0" />
                         <span>Kurasi Puspresnas</span>
                       </span>
                     )}
                     <img
                       src={coverSrc}
-                      alt=""
-                      aria-hidden="true"
-                      className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-30 pointer-events-none select-none"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.68)_0%,rgba(241,247,255,0.42)_100%)] pointer-events-none"
-                    />
-                    <img
-                      src={coverSrc}
                       alt={post.title}
-                      className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain rounded-xl shadow-[0_10px_28px_-6px_rgba(6,26,46,0.18)] ring-1 ring-black/[0.06] group-hover:scale-[1.03] transition-transform duration-300"
+                      loading="lazy"
+                      className="w-full h-full object-cover object-[50%_25%] group-hover:scale-105 transition-transform duration-500"
                     />
                   </Link>
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-xs">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {orgMeta && (
                             <span className={orgMeta.badgeClass}>
@@ -228,30 +215,30 @@ export default async function BeritaListPage({
                               <span>{orgMeta.shortLabel}</span>
                             </span>
                           )}
-                          <span className="font-semibold text-[#058fd3] bg-[#058fd3]/10 px-2.5 py-0.5 rounded-full">
+                          <span className="font-semibold text-brand-blue-dark bg-brand-blue/10 px-2.5 py-0.5 rounded-full">
                             {post.category}
                           </span>
                           {post.unit && !orgMeta && (
-                            <span className="font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">
+                            <span className="font-semibold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">
                               {post.unit}
                             </span>
                           )}
                         </div>
-                        <span className="text-slate-500 inline-flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
+                        <span className="text-slate-600 inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3 shrink-0" />
                           {formatEventDateRange(post.eventStartDate, post.eventEndDate, post.publishedAt)}
                         </span>
                       </div>
                       <Link href={`/berita/${post.slug}`}>
-                        <h2 className="font-bold text-[#16163f] text-base line-clamp-2 hover:text-[#058fd3]">
+                        <h2 className="font-bold text-[#16163f] text-base line-clamp-2 hover:text-brand-blue-dark">
                           {post.title}
                         </h2>
                       </Link>
-                      <p className="text-sm text-slate-600 line-clamp-3">{post.excerpt}</p>
+                      <p className="text-sm text-slate-700 line-clamp-3">{post.excerpt}</p>
                     </div>
                     <Link
                       href={`/berita/${post.slug}`}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#058fd3] hover:text-[#16163f]"
+                      className="inline-flex items-center gap-1 text-xs sm:text-[13px] font-bold text-brand-blue-dark hover:text-[#16163f]"
                     >
                       <span>Baca Selengkapnya</span>
                       <ArrowRight className="w-3.5 h-3.5" />
